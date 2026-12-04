@@ -45,7 +45,7 @@ body{
 /* --- tarjeta base --- */
 .card{
   position:relative;height:100%;scroll-snap-align:start;
-  padding:78px 26px 30px;display:flex;flex-direction:column;
+  padding:78px 26px calc(72px + env(safe-area-inset-bottom, 0px));display:flex;flex-direction:column;
   justify-content:space-between;overflow:hidden;isolation:isolate;background:var(--ink);
 }
 .card::before,.card::after{
