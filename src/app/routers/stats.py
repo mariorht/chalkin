@@ -1,7 +1,7 @@
 """
 Stats router - user statistics and analytics (the Strava-like magic).
 """
-from typing import List
+from typing import List, Optional
 from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from app.models.ascent import Ascent, AscentStatus
 from app.models.grade import Grade
 from app.models.gym import Gym
 from app.schemas.stats import UserStats, GradeDistribution, WeeklyStats, GymStats
+from app.services import wrapped as wrapped_service
 
 router = APIRouter(prefix="/stats", tags=["Statistics"])
 
@@ -375,6 +376,44 @@ def get_yearly_stats(
         "max_difficulty": max_difficulty,
         "monthly_stats": monthly_stats
     }
+
+
+@router.get("/wrapped/summary")
+def get_wrapped_summary(
+    year: Optional[int] = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description="Year (default: latest year with activity)",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Light summary for the dashboard banner: key numbers of the annual wrap.
+    """
+    return wrapped_service.summary(db, current_user, year)
+
+
+@router.get("/wrapped")
+def get_wrapped(
+    year: Optional[int] = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description="Year (default: latest year with activity)",
+    ),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Everything the annual wrap needs in one request.
+
+    Includes totals, gyms, grades, monthly activity, consistency, accepted
+    friends and the leagues the user took part in. Slides are built client-side
+    from this payload.
+    """
+    return wrapped_service.build(db, current_user, year)
 
 
 @router.get("/friends-comparison")

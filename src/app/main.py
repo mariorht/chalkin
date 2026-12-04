@@ -216,6 +216,12 @@ def serve_stats():
     return os.path.join(template_dir, "stats.html")
 
 
+@app.get("/wrapped", response_class=FileResponse)
+def serve_wrapped():
+    """Serve the annual Chalkin Wrapped page."""
+    return os.path.join(template_dir, "wrapped.html")
+
+
 @app.get("/competitions", response_class=FileResponse)
 def serve_competitions():
     """Serve the competitions (league) page."""

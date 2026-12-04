@@ -1,6 +1,8 @@
 """
 Tests for stats endpoints.
 """
+from datetime import date
+
 import pytest
 
 
@@ -101,3 +103,99 @@ class TestStats:
         assert "total_sessions" in data
         assert "total_ascents" in data
         assert "monthly_stats" in data
+
+    def test_wrapped_empty(self, client, auth_headers):
+        """Wrapped exists but is empty before the first session."""
+        response = client.get("/api/stats/wrapped", headers=auth_headers)
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["year"] == date.today().year
+        assert data["available"] is False
+        assert data["totals"]["sessions"] == 0
+        assert data["totals"]["blocks"] == 0
+        assert data["tribe"] is None
+        assert data["league"] is None
+
+    def test_wrapped_summary(self, client, auth_headers, test_session, test_ascents):
+        """The dashboard teaser gets the key numbers in one call."""
+        response = client.get("/api/stats/wrapped/summary", headers=auth_headers)
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["available"] is True
+        assert data["sessions"] == 1
+        assert data["blocks"] == 3  # 1 flash + 2 sends (the project does not count)
+        assert data["gyms"] == 1
+        assert data["max_grade"] == "Azul"
+
+    def test_wrapped_with_data(
+        self, client, auth_headers, test_session, test_ascents, test_grades
+    ):
+        """The full wrapped payload reflects the year's activity."""
+        response = client.get("/api/stats/wrapped", headers=auth_headers)
+
+        assert response.status_code == 200
+        data = response.json()
+
+        assert data["available"] is True
+        assert data["totals"]["sessions"] == 1
+        assert data["totals"]["blocks"] == 3
+        assert data["totals"]["gyms"] == 1
+        assert data["status"]["flash_pct"] == 33  # 1 flash out of 3 blocks
+
+        assert data["top_gym"]["name"] == "Test Climbing Gym"
+        assert data["top_gym"]["share_pct"] == 100
+
+        # The most repeated grade is Azul (2 ascents).
+        assert data["top_grade"]["label"] == "Azul"
+        assert data["top_grade"]["count"] == 2
+
+        # The hardest sent grade is Azul; Rojo was only a project.
+        assert data["hardest_grade"]["label"] == "Azul"
+        assert data["first_grade"]["label"] == "Verde"
+
+        # The current month contains the three blocks and the best day.
+        current_month = date.today().month
+        assert data["months"][current_month - 1]["blocks"] == 3
+        assert data["best_month"]["month"] == current_month
+        assert data["best_day"]["blocks"] == 3
+
+        # One active week and one session day.
+        assert data["totals"]["weeks_active"] == 1
+        assert data["totals"]["days_active"] == 1
+        assert data["tribe"] is None
+        assert data["league"] is None
+
+    def test_wrapped_year_filter(
+        self, client, auth_headers, test_session, test_ascents
+    ):
+        """Another year has no activity, so the wrap is empty."""
+        response = client.get(
+            "/api/stats/wrapped?year=2000", headers=auth_headers
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["year"] == 2000
+        assert data["available"] is False
+
+    def test_wrapped_defaults_to_latest_active_year(
+        self, client, auth_headers, test_session, db
+    ):
+        """In January the dashboard still finds last year's wrap."""
+        last_year = date.today().year - 1
+        test_session.date = date(last_year, 6, 15)
+        db.commit()
+
+        response = client.get("/api/stats/wrapped", headers=auth_headers)
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["year"] == last_year
+        assert data["available"] is True
+
+    def test_wrapped_unauthorized(self, client):
+        """Wrapped requires authentication."""
+        assert client.get("/api/stats/wrapped").status_code == 401
+        assert client.get("/api/stats/wrapped/summary").status_code == 401

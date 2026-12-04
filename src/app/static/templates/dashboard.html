@@ -182,6 +182,160 @@
             font-size: 0.9rem;
         }
 
+        /* --- Chalkin Wrapped --- */
+        .wrapped-banner {
+            position: relative;
+            overflow: hidden;
+            background: #0B0B12;
+            color: #F6F1E7;
+            padding: 1.15rem 1.2rem;
+            margin-bottom: 1.25rem;
+            display: none;
+        }
+        .wrapped-banner::before {
+            content: "";
+            position: absolute;
+            width: 220px;
+            height: 220px;
+            right: -70px;
+            top: -95px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 107, 53, .42), transparent 68%);
+            filter: blur(18px);
+            pointer-events: none;
+        }
+        .wrapped-banner::after {
+            content: "";
+            position: absolute;
+            width: 160px;
+            height: 160px;
+            left: -70px;
+            bottom: -100px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(46, 196, 182, .3), transparent 70%);
+            filter: blur(16px);
+            pointer-events: none;
+        }
+        .wrapped-banner-close {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            z-index: 2;
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            color: rgba(246, 241, 231, .55);
+            font-size: 1.25rem;
+            line-height: 1;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .wrapped-banner-close:hover {
+            color: #F6F1E7;
+            background: rgba(246, 241, 231, .08);
+        }
+        .wrapped-banner-kicker {
+            position: relative;
+            z-index: 1;
+            font-size: .62rem;
+            font-weight: 800;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+            color: var(--primary);
+        }
+        .wrapped-banner-title {
+            position: relative;
+            z-index: 1;
+            margin: .35rem 0 .3rem;
+            font-size: 1.55rem;
+            line-height: 1.02;
+            font-weight: 800;
+            letter-spacing: -.03em;
+            max-width: 84%;
+        }
+        .wrapped-banner-title em {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-style: italic;
+            font-weight: 400;
+            letter-spacing: -.02em;
+        }
+        .wrapped-banner-meta {
+            position: relative;
+            z-index: 1;
+            margin: 0;
+            font-size: .82rem;
+            color: rgba(246, 241, 231, .62);
+        }
+        .wrapped-banner-cta {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+            margin-top: .95rem;
+            padding: .6rem .9rem;
+            background: var(--primary);
+            color: #fff;
+            border-radius: 8px;
+            font-size: .82rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background .2s;
+        }
+        .wrapped-banner-cta:hover { background: var(--primary-dark); }
+        .wrapped-banner-number {
+            position: absolute;
+            right: .7rem;
+            bottom: .2rem;
+            z-index: 0;
+            font-size: 4.2rem;
+            font-weight: 900;
+            line-height: 1;
+            letter-spacing: -.06em;
+            color: transparent;
+            -webkit-text-stroke: 1px rgba(246, 241, 231, .14);
+            pointer-events: none;
+        }
+        @media (max-width: 420px) {
+            .wrapped-banner-number { font-size: 3.4rem; right: .5rem; }
+        }
+        .wrapped-link {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            margin: 1.25rem 0;
+            padding: .9rem 0;
+            border-top: 1px solid #E5E7EB;
+            border-bottom: 1px solid #E5E7EB;
+            text-decoration: none;
+            color: var(--dark);
+        }
+        .wrapped-link small {
+            display: block;
+            font-size: .6rem;
+            font-weight: 800;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            color: var(--primary);
+        }
+        .wrapped-link strong {
+            display: block;
+            font-size: .95rem;
+            font-weight: 700;
+            margin-top: .15rem;
+        }
+        .wrapped-link-arrow {
+            font-size: 1.25rem;
+            color: var(--gray);
+            transition: transform .2s, color .2s;
+        }
+        .wrapped-link:hover .wrapped-link-arrow {
+            transform: translateX(3px);
+            color: var(--primary);
+        }
+
         /* Admin tools (solo administradores) */
         .admin-tools-card {
             background: white;
@@ -963,6 +1117,16 @@
     <!-- Header y navegación se inyectan por app-shell.js -->
 
     <main class="main-container">
+        <!-- Chalkin Wrapped: banner de bienvenida (solo la primera vez) -->
+        <section class="wrapped-banner" id="wrappedBanner" aria-label="Chalkin Wrapped">
+            <button class="wrapped-banner-close" id="wrappedBannerClose" aria-label="Cerrar">×</button>
+            <div class="wrapped-banner-kicker" id="wrappedBannerKicker">Chalkin Wrapped</div>
+            <div class="wrapped-banner-title" id="wrappedBannerTitle">Tu año, <em>en vertical.</em></div>
+            <p class="wrapped-banner-meta" id="wrappedBannerMeta"></p>
+            <a class="wrapped-banner-cta" id="wrappedBannerCta" href="/wrapped">Ver mi wrap <span>→</span></a>
+            <span class="wrapped-banner-number" id="wrappedBannerNumber" aria-hidden="true"></span>
+        </section>
+
         <h2 class="section-kicker">Resumen</h2>
         <section class="stats-grid" id="statsGrid">
             <div class="stat-card highlight">
@@ -1014,6 +1178,15 @@
                 <svg viewBox="0 0 24 24" fill="#4A5568" style="width:22px;height:22px;"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
             </a>
         </section>
+
+        <!-- Enlace permanente al wrap (después de la primera visita) -->
+        <a class="wrapped-link" id="wrappedLink" href="/wrapped">
+            <span>
+                <small id="wrappedLinkKicker">Chalkin Wrapped</small>
+                <strong>Vuelve a ver tu año en vertical</strong>
+            </span>
+            <span class="wrapped-link-arrow" aria-hidden="true">→</span>
+        </a>
 
         <!-- Ligas en tus gimnasios (arriba, para verlas al entrar) -->
         <section id="leagueSection" style="display: none;">
@@ -1139,6 +1312,81 @@
                 document.getElementById('statMaxGrade').textContent = stats.max_grade_label || '-';
             } catch (error) {
                 console.error('Error loading stats:', error);
+            }
+        }
+
+        // --- Chalkin Wrapped: banner la primera vez y enlace permanente ---
+        let wrappedTeaserYear = null;
+
+        function wrappedSeenKey(year) {
+            return `chalkin_wrapped_seen_${year}`;
+        }
+
+        function markWrappedSeen() {
+            const year = wrappedTeaserYear || new Date().getFullYear();
+            try {
+                localStorage.setItem(wrappedSeenKey(year), '1');
+            } catch (error) {
+                /* modo privado sin storage: no pasa nada */
+            }
+            const banner = document.getElementById('wrappedBanner');
+            const link = document.getElementById('wrappedLink');
+            if (banner) banner.style.display = 'none';
+            if (link) link.style.display = 'flex';
+        }
+
+        function syncWrappedVisibility() {
+            if (!wrappedTeaserYear) return;
+            if (localStorage.getItem(wrappedSeenKey(wrappedTeaserYear)) !== '1') return;
+            const banner = document.getElementById('wrappedBanner');
+            const link = document.getElementById('wrappedLink');
+            if (banner) banner.style.display = 'none';
+            if (link && link.getAttribute('href')) link.style.display = 'flex';
+        }
+
+        window.addEventListener('pageshow', syncWrappedVisibility);
+
+        async function loadWrappedTeaser() {
+            try {
+                const response = await fetchWithAuth(`${API_URL}/stats/wrapped/summary`);
+                if (!response || !response.ok) return;
+                const wrapped = await response.json();
+                if (!wrapped.available) return;
+                wrappedTeaserYear = wrapped.year;
+
+                const url = `/wrapped?year=${wrapped.year}`;
+                const banner = document.getElementById('wrappedBanner');
+                const link = document.getElementById('wrappedLink');
+
+                document.getElementById('wrappedBannerKicker').textContent = `Chalkin Wrapped · ${wrapped.year}`;
+                document.getElementById('wrappedBannerTitle').innerHTML = `Tu ${wrapped.year}, <em>en vertical.</em>`;
+                document.getElementById('wrappedBannerMeta').textContent =
+                    `${wrapped.sessions} sesiones · ${wrapped.blocks} bloques` +
+                    (wrapped.max_grade ? ` · máx. ${wrapped.max_grade}` : '');
+                document.getElementById('wrappedBannerNumber').textContent = wrapped.blocks;
+                document.getElementById('wrappedLinkKicker').textContent = `Chalkin Wrapped ${wrapped.year}`;
+                document.getElementById('wrappedBannerCta').href = url;
+                link.href = url;
+
+                const seen = localStorage.getItem(wrappedSeenKey(wrapped.year)) === '1';
+                if (seen) {
+                    link.style.display = 'flex';
+                } else {
+                    banner.style.display = 'block';
+                    link.style.display = 'none';
+                    try {
+                        // El banner es de una sola vez: las próximas visitas
+                        // encuentran directamente el enlace permanente.
+                        localStorage.setItem(wrappedSeenKey(wrapped.year), '1');
+                    } catch (error) {
+                        /* sin storage, el banner se repetirá */
+                    }
+                }
+
+                document.getElementById('wrappedBannerClose').addEventListener('click', markWrappedSeen);
+                document.getElementById('wrappedBannerCta').addEventListener('click', markWrappedSeen);
+            } catch (error) {
+                console.error('Error loading wrapped teaser:', error);
             }
         }
 
@@ -1770,6 +2018,7 @@
         loadFriendRequests();
         loadAdminStatus();
         loadActiveLeague();
+        loadWrappedTeaser();
         
         // Redimensionar gráfico al cambiar tamaño de ventana
         let resizeTimeout;

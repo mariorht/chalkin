@@ -1,0 +1,1233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chalkin Wrapped</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/logoChalkin_invertido_32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/logoChalkin_invertido_180.png">
+<meta name="theme-color" content="#0B0B12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{
+  --ink:#0B0B12;
+  --cream:#F6F1E7;
+  --orange:#FF6B35;
+  --teal:#2EC4B6;
+  --green:#22C55E;
+  --amber:#F5B301;
+  --yellow:#EAB308;
+  --muted:rgba(246,241,231,.55);
+  --line:rgba(246,241,231,.14);
+  --serif:Georgia,'Times New Roman',serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  background:#05050A;color:var(--cream);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  display:grid;place-items:center;min-height:100dvh;
+}
+.phone{
+  position:relative;width:min(100vw,430px);height:100dvh;
+  overflow:hidden;background:var(--ink);
+}
+@media (min-width:700px){
+  .phone{height:min(900px,94vh);border-radius:36px;border:1px solid rgba(246,241,231,.1);box-shadow:0 30px 80px rgba(0,0,0,.65)}
+}
+.deck{
+  position:relative;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;
+  scrollbar-width:none;scroll-behavior:smooth;
+}
+.deck::-webkit-scrollbar{display:none}
+
+/* --- tarjeta base --- */
+.card{
+  position:relative;height:100%;scroll-snap-align:start;
+  padding:78px 26px 30px;display:flex;flex-direction:column;
+  justify-content:space-between;overflow:hidden;isolation:isolate;background:var(--ink);
+}
+.card::before,.card::after{
+  content:"";position:absolute;border-radius:50%;filter:blur(55px);
+  z-index:-2;pointer-events:none;
+}
+.card::before{
+  width:75%;aspect-ratio:1;top:-18%;right:-28%;
+  background:radial-gradient(circle,var(--accent) 0%,transparent 68%);
+  opacity:.34;animation:blob 18s ease-in-out infinite alternate;
+}
+.card::after{
+  width:65%;aspect-ratio:1;bottom:-22%;left:-28%;
+  background:radial-gradient(circle,var(--accent2,var(--teal)) 0%,transparent 70%);
+  opacity:.18;animation:blob 22s ease-in-out -8s infinite alternate-reverse;
+}
+@keyframes blob{
+  from{transform:translate3d(0,0,0) scale(1)}
+  to{transform:translate3d(-8%,10%,0) scale(1.18)}
+}
+.ghost{
+  position:absolute;z-index:-1;right:-.06em;bottom:-.18em;
+  font-size:clamp(11rem,60vw,19rem);font-weight:900;line-height:.75;
+  letter-spacing:-.09em;color:transparent;
+  -webkit-text-stroke:1px rgba(246,241,231,.075);
+  pointer-events:none;user-select:none;
+}
+.card-inner{
+  position:relative;z-index:1;height:100%;
+  display:flex;flex-direction:column;justify-content:space-between;gap:18px;
+}
+
+/* --- barra superior --- */
+.chrome{position:absolute;inset:0 0 auto 0;z-index:20;padding:12px 22px 0;pointer-events:none}
+.progress{height:2px;background:rgba(246,241,231,.12);border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--cream);transition:width .25s ease}
+.chrome-row{
+  display:flex;justify-content:space-between;align-items:center;margin-top:10px;
+  font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+}
+.chrome-row .brand{display:flex;align-items:center;gap:7px;color:var(--cream);font-weight:800;letter-spacing:.12em}
+.brand-dot{width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 3px rgba(255,107,53,.18)}
+.chrome-right{display:flex;align-items:center;gap:14px;pointer-events:auto}
+.chrome-exit{
+  display:grid;place-items:center;width:26px;height:26px;border-radius:50%;
+  color:var(--muted);text-decoration:none;border:1px solid transparent;
+  transition:color .2s ease,border-color .2s ease;
+}
+.chrome-exit:hover{color:var(--cream);border-color:var(--line)}
+
+/* --- tipografía --- */
+.kicker{font-size:.64rem;letter-spacing:.19em;text-transform:uppercase;color:var(--accent);font-weight:700}
+h1,h2{margin:0;font-weight:900;letter-spacing:-.045em;line-height:.88}
+h1{font-size:clamp(3.2rem,14vw,4.6rem)}
+h2{font-size:clamp(2.5rem,11vw,3.7rem)}
+.serif{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.02em}
+.lead{margin:0;font-size:1rem;line-height:1.45;color:rgba(246,241,231,.78);max-width:22rem}
+.lead b{color:var(--cream)}
+.note{margin:0;font-size:.76rem;line-height:1.5;color:var(--muted)}
+.note b{color:var(--cream)}
+.center{text-align:center;margin-left:auto;margin-right:auto}
+
+/* --- revelado --- */
+.reveal{
+  opacity:0;transform:translateY(18px);
+  transition:opacity .65s ease var(--d,0s),transform .85s cubic-bezier(.2,.8,.2,1) var(--d,0s);
+}
+.card.in .reveal{opacity:1;transform:none}
+
+/* --- portada --- */
+.cover-main{padding-top:2vh}
+.cover-main h1{margin-bottom:18px}
+.cover .lead{font-size:1.02rem}
+.cover-foot{display:flex;flex-direction:column;gap:14px}
+.hero-line{width:100%;height:auto;display:block}
+.hero-line .draw{stroke-dasharray:520;stroke-dashoffset:520;transition:stroke-dashoffset 2s ease .25s}
+.card.in .hero-line .draw{stroke-dashoffset:0}
+.byline{display:flex;align-items:center;gap:8px;font-size:.72rem;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.byline-dot{width:6px;height:6px;border-radius:50%;background:var(--orange)}
+.scroll-hint{
+  margin-top:4px;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--muted);display:flex;align-items:center;gap:7px;
+  transition:opacity .3s ease;
+}
+.scroll-hint span{display:inline-block;animation:bounce 1.4s ease-in-out infinite}
+.scroll-hint.hide{opacity:0}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* --- números --- */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.stat{padding:16px 0 14px;border-bottom:1px solid var(--line)}
+.stat:nth-child(odd){padding-right:14px}
+.stat:nth-child(even){padding-left:14px;border-left:1px solid var(--line)}
+.stat b{display:block;font-size:clamp(2.1rem,9vw,2.9rem);font-weight:900;letter-spacing:-.05em;line-height:1}
+.stat span{display:block;margin-top:7px;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* --- barras --- */
+.bar-list{display:flex;flex-direction:column;gap:16px}
+.bar-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+.bar-row span{font-size:.82rem;color:rgba(246,241,231,.82)}
+.bar-row b{font-size:.82rem;font-weight:800}
+.bar{grid-column:1 / -1;height:7px;background:rgba(246,241,231,.1);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--c,var(--accent));transition:width 1.2s cubic-bezier(.2,.8,.2,1) var(--d,0s)}
+.card.in .bar i{width:var(--w)}
+
+/* --- grados --- */
+.grade-hero{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}
+.grade-dot{width:22px;height:22px;border-radius:6px;display:inline-block;border:1px solid rgba(246,241,231,.28)}
+.grade-name{font-size:clamp(2.2rem,10vw,3rem);font-weight:900;letter-spacing:-.04em}
+.grade-hero b{font-size:clamp(2.4rem,11vw,3.2rem);font-weight:900;color:var(--accent);letter-spacing:-.04em}
+.grade-sub{font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.ladder{display:flex;flex-direction:column;gap:10px}
+.ladder-row{display:grid;grid-template-columns:64px 1fr 28px;align-items:center;gap:10px;font-size:.74rem;color:var(--muted)}
+.ladder-row .track{height:6px;background:rgba(246,241,231,.09);border-radius:99px;overflow:hidden}
+.ladder-row .track i{display:block;height:100%;width:0;background:var(--c);border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1) var(--d,0s)}
+.card.in .ladder-row .track i{width:var(--w)}
+.ladder-row b{text-align:right;font-weight:700;color:rgba(246,241,231,.8)}
+.ladder-row.fav{color:var(--cream);font-weight:700}
+.ladder-row.fav .track{box-shadow:0 0 0 1px var(--c)}
+.ladder-row.fav b{color:var(--cream)}
+
+/* --- anillo --- */
+.ring-wrap{position:relative;width:min(62vw,240px);aspect-ratio:1;margin:0 auto}
+.ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:rgba(246,241,231,.1);stroke-width:14}
+.ring-fg{
+  fill:none;stroke:var(--accent);stroke-width:14;stroke-linecap:round;
+  stroke-dasharray:515;stroke-dashoffset:515;
+  transition:stroke-dashoffset 1.5s cubic-bezier(.2,.8,.2,1) .2s;
+}
+.card.in .ring-fg{stroke-dashoffset:var(--target)}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-center b{font-size:clamp(2.6rem,13vw,3.6rem);font-weight:900;letter-spacing:-.05em;line-height:1}
+.ring-center b span{font-size:.5em}
+.ring-center small{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;font-size:.7rem;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:7px;height:7px;border-radius:50%;display:inline-block}
+
+/* --- meses --- */
+.months{display:flex;align-items:flex-end;gap:6px;height:172px;padding-top:8px;border-bottom:1px solid var(--line)}
+.month{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px;height:100%}
+.month i{
+  display:block;width:100%;max-width:22px;height:calc(var(--h) * 1%);min-height:2px;
+  border-radius:4px 4px 0 0;background:rgba(246,241,231,.22);
+  transform:scaleY(0);transform-origin:bottom;
+  transition:transform .9s cubic-bezier(.2,.8,.2,1) var(--d,0s);
+}
+.month.best i{background:var(--accent);box-shadow:0 0 18px rgba(46,196,182,.45)}
+.card.in .month i{transform:scaleY(1)}
+.month span{font-size:.56rem;color:var(--muted)}
+.month.best span{color:var(--accent);font-weight:700}
+
+/* --- semanas --- */
+.weeks{display:grid;grid-template-columns:repeat(13,1fr);gap:5px}
+.week{
+  aspect-ratio:1;border-radius:3px;background:rgba(246,241,231,.09);
+  opacity:0;transform:scale(.6);
+  transition:opacity .35s ease var(--d),transform .5s cubic-bezier(.2,.8,.2,1) var(--d);
+}
+.week.on{background:var(--accent)}
+.card.in .week{opacity:1;transform:none}
+
+/* --- progresión --- */
+.prog-wrap{position:relative}
+.prog-wrap svg{width:100%;height:auto;display:block;overflow:visible}
+.prog-line{
+  fill:none;stroke:var(--cream);stroke-width:2.5;stroke-linecap:round;
+  stroke-dasharray:420;stroke-dashoffset:420;
+  transition:stroke-dashoffset 1.8s ease .2s;
+}
+.card.in .prog-line{stroke-dashoffset:0}
+.prog-dot{opacity:0;transform:scale(.5);transform-box:fill-box;transform-origin:center;transition:opacity .4s ease var(--d),transform .5s cubic-bezier(.2,.8,.2,1) var(--d)}
+.card.in .prog-dot{opacity:1;transform:none}
+.prog-labels{display:flex;justify-content:space-between;margin-top:6px;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+
+/* --- tribu --- */
+.tribe{display:flex;flex-direction:column;gap:13px}
+.person{display:grid;grid-template-columns:18px 32px 1fr auto;gap:10px;align-items:center}
+.person .rank{font-size:.7rem;color:var(--muted)}
+.person .avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;overflow:hidden;font-weight:800;font-size:.78rem;color:var(--ink);background:var(--c)}
+.person .avatar img{width:100%;height:100%;object-fit:cover}
+.person .name{font-size:.88rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .pts{font-size:.84rem;font-weight:800}
+.person .track{grid-column:2 / -1;height:4px;background:rgba(246,241,231,.09);border-radius:99px;overflow:hidden;margin-top:-3px}
+.person .track i{display:block;height:100%;width:0;background:var(--c);border-radius:99px;transition:width 1s cubic-bezier(.2,.8,.2,1) var(--d,0s)}
+.card.in .person .track i{width:var(--w)}
+.person.me .name{color:var(--orange)}
+.person.me .pts{color:var(--orange)}
+
+/* --- podio --- */
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:210px}
+.podium-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.podium-col .bar{width:100%;border-radius:8px 8px 0 0;background:rgba(246,241,231,.14);height:calc(var(--h) * 1px);transform:scaleY(0);transform-origin:bottom;transition:transform .9s cubic-bezier(.2,.8,.2,1) var(--d)}
+.card.in .podium-col .bar{transform:scaleY(1)}
+.podium-col span{font-size:.7rem;color:var(--muted);font-weight:800}
+.podium-col b{font-size:1.05rem;font-weight:900}
+.podium-col small{font-size:.65rem;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium-col.first .bar{background:var(--amber)}
+.podium-col.second .bar{background:rgba(246,241,231,.35)}
+.podium-col.third .bar{background:#B87333}
+.podium-col.me b{color:var(--orange)}
+.card.liga .ghost{display:none}
+
+/* --- final --- */
+.final-actions{display:flex;flex-direction:column;gap:10px}
+.share,.ghost-btn{
+  border:none;border-radius:12px;padding:16px 18px;font-size:.95rem;font-weight:800;
+  font-family:inherit;cursor:pointer;transition:transform .2s ease,background .2s ease;
+  display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;
+}
+.share{background:var(--orange);color:#fff}
+.share:hover{transform:translateY(-2px);background:#E55A2B}
+.ghost-btn{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.ghost-btn:hover{color:var(--cream);border-color:rgba(246,241,231,.3)}
+.footnote{margin:0;font-size:.6rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);text-align:center}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti span{
+  position:absolute;left:50%;top:52%;width:7px;height:7px;border-radius:50%;
+  background:var(--c);opacity:0;transform:translate(-50%,-50%);
+}
+.card.in .confetti span{animation:pop 1.2s cubic-bezier(.2,.8,.2,1) var(--d) forwards}
+@keyframes pop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}
+  20%{opacity:1}
+  100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(.9)}
+}
+
+/* --- carga / vacío --- */
+.boot{
+  position:absolute;inset:0;z-index:40;background:var(--ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  transition:opacity .4s ease;color:var(--muted);font-size:.64rem;letter-spacing:.16em;text-transform:uppercase;
+}
+.boot p{margin:0}
+.boot.hide{opacity:0;pointer-events:none}
+.boot-dot{width:10px;height:10px;border-radius:50%;background:var(--orange);animation:pulse-dot 1s ease-in-out infinite alternate}
+@keyframes pulse-dot{from{transform:scale(.7);opacity:.5}to{transform:scale(1.2);opacity:1}}
+.empty-card{justify-content:center}
+.empty-card .card-inner{justify-content:center;gap:28px}
+.empty-card h1{font-size:clamp(2.8rem,12vw,3.8rem)}
+
+/* --- modo captura estática --- */
+body.static *,body.static *::before,body.static *::after{transition:none!important;animation:none!important}
+
+/* --- compartir tarjeta --- */
+.share-modal{
+  position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:22px;
+  background:rgba(5,5,10,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.share-modal.open{display:grid}
+.share-panel{
+  position:relative;width:min(100%,360px);background:#12121B;
+  border:1px solid rgba(246,241,231,.12);border-radius:20px;
+  padding:16px 16px 18px;box-shadow:0 30px 90px rgba(0,0,0,.7);
+  animation:panel-in .35s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes panel-in{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+.share-preview{
+  border-radius:12px;overflow:hidden;background:var(--ink);
+  display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(246,241,231,.06);
+}
+.share-preview canvas{display:block}
+.share-actions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.share-actions .share,.share-actions .ghost-btn{padding:14px 16px}
+.share-hint{margin:10px 0 0;text-align:center;font-size:.64rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.modal-close{
+  position:absolute;top:-12px;right:-12px;width:36px;height:36px;border-radius:50%;
+  border:1px solid rgba(246,241,231,.18);background:#0B0B12;color:var(--cream);
+  font-size:1.15rem;line-height:1;cursor:pointer;display:grid;place-items:center;
+}
+.modal-close:hover{border-color:rgba(246,241,231,.4)}
+body.raw{margin:0;background:#0B0B12;display:block}
+body.raw .phone{display:none}
+body.raw .share-modal{display:none}
+#rawShare{display:none}
+body.raw #rawShare{display:block;width:1080px;height:1920px}
+
+/* --- toast --- */
+.toast{
+  position:absolute;left:50%;bottom:26px;transform:translate(-50%,20px);
+  background:var(--cream);color:var(--ink);font-size:.8rem;font-weight:700;
+  padding:11px 16px;border-radius:99px;opacity:0;pointer-events:none;
+  transition:opacity .25s ease,transform .25s ease;z-index:120;white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="chrome">
+    <div class="progress"><i id="progressBar"></i></div>
+    <div class="chrome-row">
+      <span class="brand"><span class="brand-dot"></span>Chalkin</span>
+      <span id="counter">01 / 01</span>
+      <span class="chrome-right"><span id="chromeYear"></span><a class="chrome-exit" href="/dashboard" aria-label="Volver al dashboard">✕</a></span>
+    </div>
+  </div>
+
+  <main class="deck" id="deck"></main>
+  <div class="toast" id="toast"></div>
+  <div class="boot" id="boot"><div class="boot-dot"></div><p>Cargando tu año…</p></div>
+</div>
+
+<div class="share-modal" id="shareModal" onclick="if(event.target===this)closeShare()">
+  <div class="share-panel">
+    <button class="modal-close" onclick="closeShare()" aria-label="Cerrar">×</button>
+    <div class="share-preview"><canvas id="shareCanvas"></canvas></div>
+    <div class="share-actions">
+      <button class="share" id="shareNative" onclick="shareCard()">Compartir tarjeta</button>
+      <button class="ghost-btn" onclick="downloadCard()">Descargar PNG</button>
+    </div>
+    <p class="share-hint">1080 × 1920 · lista para stories</p>
+  </div>
+</div>
+<canvas id="rawShare"></canvas>
+
+<script>
+/* ============================================================
+   Chalkin Wrapped
+   ============================================================ */
+const API = '/api';
+const params = new URLSearchParams(location.search);
+const token = localStorage.getItem('token');
+const yearParam = parseInt(params.get('year'), 10);
+const hasYearParam = Number.isFinite(yearParam);
+const YEAR = hasYearParam ? yearParam : new Date().getFullYear();
+const STATIC_MODE = params.get('static') === '1';
+if (STATIC_MODE) document.body.classList.add('static');
+
+const MONTHS_LONG = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MONTHS_LONG_TITLE = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const PALETTE = ['#FF6B35','#F5B301','#2EC4B6','#22C55E','#6B7280'];
+const PROG_POINTS = [[10,151],[74,140],[132,108],[182,82],[232,54],[310,16]];
+
+const deck = document.getElementById('deck');
+const counter = document.getElementById('counter');
+const progressBar = document.getElementById('progressBar');
+let cards = [];
+let data = null;
+
+if (!token) location.replace('/login');
+
+function escapeHtml(value) {
+  return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function safeColor(value) {
+  return /^#[0-9a-fA-F]{3,8}$/.test(value || '') ? value : '#6B7280';
+}
+
+function parseISO(iso) {
+  const parts = String(iso || '').split('-').map(Number);
+  return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+}
+
+function fmtDayMonth(iso) {
+  if (!iso) return '';
+  const dt = parseISO(iso);
+  return dt.getDate() + ' de ' + MONTHS_LONG[dt.getMonth()];
+}
+
+function fmtMonth(iso) {
+  if (!iso) return '';
+  return MONTHS_LONG[parseISO(iso).getMonth()];
+}
+
+function ordinal(n) {
+  return Number.isFinite(n) ? n + 'º' : '—';
+}
+
+function seenKey(year) {
+  return 'chalkin_wrapped_seen_' + year;
+}
+
+function coverSlide(d) {
+  const ghost = String(d.year).slice(-2);
+  const place = d.top_gym ? d.user.username + ' · ' + d.top_gym.name : d.user.username;
+  return `
+    <section class="card cover" style="--accent:#FF6B35;--accent2:#2EC4B6">
+      <span class="ghost">${ghost}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Chalkin Wrapped · ${d.year}</div>
+        <div class="cover-main">
+          <h1 class="reveal" style="--d:.06s">Tu ${d.year}<br><span class="serif">en vertical.</span></h1>
+          <p class="lead reveal" style="--d:.14s">${d.totals.sessions} sesiones. ${d.totals.blocks} bloques.<br>Una forma de escalar.</p>
+        </div>
+        <div class="cover-foot">
+          <svg class="hero-line" viewBox="0 0 320 120" fill="none">
+            <path class="draw" d="M6 108C54 24 112 10 160 38c44 26 74 66 154 26" stroke="rgba(246,241,231,.6)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="76" cy="62" r="7" fill="#FF6B35"/>
+            <circle cx="160" cy="38" r="5" fill="#2EC4B6"/>
+            <circle cx="244" cy="70" r="6" fill="#F5B301"/>
+          </svg>
+          <div class="byline reveal" style="--d:.24s"><span class="byline-dot"></span>${escapeHtml(place)}</div>
+          <div class="scroll-hint reveal" id="hint" style="--d:.32s">Desliza <span>↑</span></div>
+        </div>
+      </div>
+    </section>`;
+}
+
+function totalsSlide(d) {
+  return `
+    <section class="card" style="--accent:#2EC4B6;--accent2:#FF6B35">
+      <span class="ghost">${d.totals.blocks}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">El año en números</div>
+        <div class="stat-grid">
+          <div class="stat reveal" style="--d:.04s"><b class="count" data-target="${d.totals.sessions}">${d.totals.sessions}</b><span>sesiones</span></div>
+          <div class="stat reveal" style="--d:.1s"><b class="count" data-target="${d.totals.blocks}">${d.totals.blocks}</b><span>bloques</span></div>
+          <div class="stat reveal" style="--d:.16s"><b class="count" data-target="${d.totals.hours}">${d.totals.hours}</b><span>horas</span></div>
+          <div class="stat reveal" style="--d:.22s"><b class="count" data-target="${d.totals.gyms}">${d.totals.gyms}</b><span>gimnasios</span></div>
+        </div>
+        <p class="note reveal" style="--d:.3s">${d.totals.days_active} días en el rocódromo y <b>${d.totals.weeks_active} semanas activas</b>.<br>El resto también cuenta: se llama descansar.</p>
+      </div>
+    </section>`;
+}
+
+function gymSlide(d) {
+  const top = d.top_gym;
+  const gyms = d.gyms.slice(0, 4);
+  return `
+    <section class="card" style="--accent:#F5B301;--accent2:#FF6B35">
+      <span class="ghost">${top.share_pct}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Tu segunda casa</div>
+        <div>
+          <h2 class="reveal" style="--d:.05s">${escapeHtml(top.name)}</h2>
+          <p class="lead reveal" style="--d:.1s"><b>${top.sessions} de ${d.totals.sessions}</b> sesiones.<br>El ${top.share_pct}% de tu año.</p>
+        </div>
+        <div class="bar-list">
+          ${gyms.map(function (gym, i) {
+            const width = Math.max(2, Math.round(gym.sessions / top.sessions * 100));
+            return `<div class="bar-row reveal" style="--d:${(0.18 + i * 0.08).toFixed(2)}s">
+              <span>${escapeHtml(gym.name)}</span><b>${gym.sessions}</b>
+              <div class="bar"><i style="--w:${width}%;--c:${PALETTE[i % PALETTE.length]}"></i></div>
+            </div>`;
+          }).join('')}
+        </div>
+        <p class="note reveal" style="--d:.42s">${d.gyms.length > 1
+          ? 'Tu año se reparte entre <b>' + d.gyms.length + ' gimnasios</b>.'
+          : 'Todo tu año, en el mismo sitio.'}</p>
+      </div>
+    </section>`;
+}
+
+function gradeSlide(d) {
+  let ladder = d.grade_distribution.slice();
+  if (ladder.length > 7) {
+    ladder = ladder
+      .slice()
+      .sort(function (a, b) { return b.count - a.count; })
+      .slice(0, 7)
+      .sort(function (a, b) { return a.relative_difficulty - b.relative_difficulty; });
+  }
+  const max = Math.max.apply(null, ladder.map(function (g) { return g.count; })) || 1;
+  const hardest = d.hardest_grade;
+  return `
+    <section class="card" style="--accent:#EAB308;--accent2:#FF6B35">
+      <span class="ghost">${d.top_grade.count}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Tu zona de confort</div>
+        <div class="grade-hero reveal" style="--d:.05s">
+          <span class="grade-dot" style="background:${escapeHtml(safeColor(d.top_grade.color_hex))}"></span>
+          <span class="grade-name">${escapeHtml(d.top_grade.label)}</span>
+          <b class="count" data-target="${d.top_grade.count}">${d.top_grade.count}</b>
+          <span class="grade-sub">bloques</span>
+        </div>
+        <div class="ladder">
+          ${ladder.map(function (grade, i) {
+            const width = Math.max(2, Math.round(grade.count / max * 100));
+            const fav = grade.label === d.top_grade.label ? ' fav' : '';
+            return `<div class="ladder-row reveal${fav}" style="--d:${(0.12 + i * 0.04).toFixed(2)}s;--c:${escapeHtml(safeColor(grade.color_hex))}">
+              <span>${escapeHtml(grade.label)}</span>
+              <div class="track"><i style="--w:${width}%"></i></div>
+              <b>${grade.count}</b>
+            </div>`;
+          }).join('')}
+        </div>
+        <p class="note reveal" style="--d:.48s">${hardest
+          ? 'Tu techo este año: <b>' + escapeHtml(hardest.label) + '</b>, el ' + fmtDayMonth(hardest.first_date) + '.'
+          : 'Tu grado más repetido del año.'}</p>
+      </div>
+    </section>`;
+}
+
+function styleSlide(d) {
+  const s = d.status;
+  const pct = s.flash_pct;
+  const target = (515 * (1 - pct / 100)).toFixed(1);
+  let copy;
+  if (pct >= 99) copy = 'Todos tus bloques, <span class="serif">a la primera</span>.';
+  else if (pct >= 50) copy = '1 de cada ' + Math.round(100 / pct) + ' bloques los haces <span class="serif">flash</span>.';
+  else copy = pct + '% de tus bloques, <span class="serif">a la primera</span>.';
+  const legend = [
+    ['#FF6B35', s.flash + ' flash'],
+    ['#22C55E', s.send + ' send'],
+    ['#2EC4B6', s.repeat + ' rep'],
+    ['#6B7280', s.project + ' proy'],
+  ];
+  if (s.attempt) legend.push(['#4B5563', s.attempt + ' intento']);
+  return `
+    <section class="card" style="--accent:#FF6B35;--accent2:#2EC4B6">
+      <span class="ghost">${pct}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Cómo escalas</div>
+        <div class="ring-wrap reveal" style="--d:.05s">
+          <svg viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="82" class="ring-bg"/>
+            <circle cx="100" cy="100" r="82" class="ring-fg" style="--target:${target}"/>
+          </svg>
+          <div class="ring-center">
+            <b><span class="count" data-target="${pct}">${pct}</span><span>%</span></b>
+            <small>a la primera</small>
+          </div>
+        </div>
+        <p class="lead center reveal" style="--d:.2s">${copy}</p>
+        <div class="legend reveal" style="--d:.3s">
+          ${legend.map(function (item) { return '<span><i style="background:' + item[0] + '"></i>' + item[1] + '</span>'; }).join('')}
+        </div>
+      </div>
+    </section>`;
+}
+
+function monthSlide(d) {
+  const best = d.best_month;
+  const max = Math.max.apply(null, d.months.map(function (m) { return m.blocks; })) || 1;
+  return `
+    <section class="card" style="--accent:#2EC4B6;--accent2:#F5B301">
+      <span class="ghost">${best.blocks}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Tu mejor mes</div>
+        <div>
+          <h2 class="reveal" style="--d:.05s">${escapeHtml(best.name)}</h2>
+          <p class="lead reveal" style="--d:.1s"><b>${best.blocks} bloques</b>. Tu pico del año.</p>
+        </div>
+        <div class="months">
+          ${d.months.map(function (m, i) {
+            const h = m.blocks ? Math.max(2, Math.round(m.blocks / max * 100)) : 2;
+            const isBest = best.month === m.month ? ' best' : '';
+            return `<div class="month${isBest}" style="--h:${h};--d:${(0.1 + i * 0.04).toFixed(2)}s"><i></i><span>${m.short[0]}</span></div>`;
+          }).join('')}
+        </div>
+        <p class="note reveal" style="--d:.6s">${d.best_day
+          ? 'El ' + fmtDayMonth(d.best_day.date) + ' hiciste <b>' + d.best_day.blocks + ' bloques</b>.<br>Tu día más fuerte del año.'
+          : 'La constancia también se entrena.'}</p>
+      </div>
+    </section>`;
+}
+
+function streakSlide(d) {
+  const active = new Set(d.active_weeks);
+  const cells = [];
+  for (let i = 1; i <= d.iso_weeks; i++) {
+    const on = active.has(i);
+    cells.push(`<span class="week${on ? ' on' : ''}" style="--d:${(i * 0.014).toFixed(3)}s"></span>`);
+  }
+  return `
+    <section class="card" style="--accent:#22C55E;--accent2:#2EC4B6">
+      <span class="ghost">${d.totals.weeks_active}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Constancia</div>
+        <div>
+          <h2 class="reveal" style="--d:.05s">${d.totals.weeks_active} semanas</h2>
+          <p class="lead reveal" style="--d:.1s">activas. Tu mejor racha: <b>${d.totals.longest_streak} seguidas</b>.</p>
+        </div>
+        <div class="weeks">${cells.join('')}</div>
+        <p class="note reveal" style="--d:.52s">${d.totals.days_active} días en el rocódromo.<br>La constancia también se entrena.</p>
+      </div>
+    </section>`;
+}
+
+function progressionSlide(d) {
+  const first = d.first_grade;
+  const hardest = d.hardest_grade;
+  const same = first && hardest && first.label === hardest.label;
+  const n = d.progression.length;
+  const points = n <= 1
+    ? [PROG_POINTS[0]]
+    : Array.from({ length: n }, function (_v, i) {
+        return PROG_POINTS[Math.round(i * (PROG_POINTS.length - 1) / (n - 1))];
+      });
+  const dots = d.progression.map(function (grade, i) {
+    const point = points[i];
+    const fill = i === n - 1 ? '#F6F1E7' : safeColor(grade.color_hex);
+    return `<circle class="prog-dot" cx="${point[0]}" cy="${point[1]}" r="${i === n - 1 ? 6 : 5}" fill="${fill}" stroke="rgba(11,11,18,.55)" stroke-width="2" style="--d:${(0.5 + i * 0.12).toFixed(2)}s"/>`;
+  }).join('');
+  return `
+    <section class="card" style="--accent:#FF6B35;--accent2:#F5B301">
+      <span class="ghost">${hardest ? hardest.relative_difficulty : 0}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Progresión</div>
+        <div>
+          <h2 class="reveal" style="--d:.05s">${same
+            ? 'Tu año en<br><span class="serif">' + escapeHtml(hardest.label) + '</span>.'
+            : 'De ' + escapeHtml(first.label) + '<br>a <span class="serif">' + escapeHtml(hardest.label) + '</span>.'}</h2>
+          <p class="lead reveal" style="--d:.12s">${hardest && hardest.first_date
+            ? 'Tu primer ' + escapeHtml(hardest.label) + ' llegó el ' + fmtDayMonth(hardest.first_date) + '.'
+            : 'Cada bloque, un paso más.'}</p>
+        </div>
+        <div class="prog-wrap reveal" style="--d:.2s">
+          <svg viewBox="0 0 320 170">
+            <path class="prog-line" d="M8 152C62 148 84 126 122 112c40-15 58-32 88-52 26-18 48-28 102-46"/>
+            ${dots}
+          </svg>
+          <div class="prog-labels"><span>${escapeHtml(first.label)}${first.first_date ? ' · ' + fmtMonth(first.first_date) : ''}</span><span>${escapeHtml(hardest.label)}${hardest.first_date ? ' · ' + fmtMonth(hardest.first_date) : ''}</span></div>
+        </div>
+        <p class="note reveal" style="--d:.4s">No es solo el grado: es todo lo que aprendiste por el camino.</p>
+      </div>
+    </section>`;
+}
+
+function tribeSlide(d) {
+  const tribe = d.tribe;
+  const me = tribe.entries.find(function (e) { return e.is_me; }) || tribe.entries[0];
+  const leader = tribe.entries[0];
+  const max = Math.max.apply(null, tribe.entries.map(function (e) { return e.blocks; })) || 1;
+  let copy;
+  if (tribe.rank === 1) {
+    copy = 'Nadie te sigue el ritmo.';
+  } else {
+    const diff = leader.blocks - me.blocks;
+    copy = escapeHtml(leader.username.trim()) + ' te saca ' + diff + ' bloque' + (diff === 1 ? '' : 's') + '.';
+  }
+  return `
+    <section class="card" style="--accent:#2EC4B6;--accent2:#FF6B35">
+      <span class="ghost">${tribe.rank}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">Tu tribu</div>
+        <div>
+          <h2 class="reveal" style="--d:.05s">${ordinal(tribe.rank)}</h2>
+          <p class="lead reveal" style="--d:.1s">de tu gente. ${copy}</p>
+        </div>
+        <div class="tribe">
+          ${tribe.entries.map(function (person, i) {
+            const width = Math.max(2, Math.round(person.blocks / max * 100));
+            const avatar = person.profile_picture
+              ? '<img src="' + escapeHtml(person.profile_picture) + '" alt="">'
+              : escapeHtml((person.username.trim()[0] || '?').toUpperCase());
+            const rank = person.rank || (tribe.entries.indexOf(person) + 1);
+            return `<div class="person reveal${person.is_me ? ' me' : ''}" style="--d:${(0.14 + i * 0.06).toFixed(2)}s;--c:${PALETTE[i % PALETTE.length]}">
+              <span class="rank">${rank}</span><span class="avatar">${avatar}</span><span class="name">${escapeHtml(person.username.trim())}</span><span class="pts">${person.blocks}</span>
+              <div class="track"><i style="--w:${width}%"></i></div>
+            </div>`;
+          }).join('')}
+        </div>
+        <p class="note reveal" style="--d:.52s">${tribe.rank === 1
+          ? 'Este año, el listón lo pones tú.'
+          : 'En ' + (d.year + 1) + ', a por ' + (tribe.rank === 2 ? 'el liderato.' : 'más.')}</p>
+      </div>
+    </section>`;
+}
+
+function leagueSlide(d) {
+  const l = d.league;
+  const podium = l.podium || [];
+  const max = Math.max.apply(null, podium.map(function (e) { return e.points; })) || 1;
+  const order = podium.length >= 3 ? [1, 0, 2] : podium.length === 2 ? [1, 0] : [0];
+  const cls = ['first', 'second', 'third'];
+  return `
+    <section class="card liga" style="--accent:#F5B301;--accent2:#FF6B35">
+      <span class="ghost">${l.points}</span>
+      <div class="card-inner">
+        <div class="kicker reveal">${escapeHtml(l.name)}</div>
+        <div>
+          <h2 class="reveal" style="--d:.05s">${ordinal(l.rank)}</h2>
+          <p class="lead reveal" style="--d:.1s">de ${l.total_participants} participantes. <b>${l.points} puntos</b>.</p>
+        </div>
+        <div class="podium">
+          ${order.map(function (index, position) {
+            const person = podium[index];
+            const height = Math.max(10, Math.round(130 * person.points / max));
+            return `<div class="podium-col ${cls[index]}${person.is_me ? ' me' : ''}" style="--d:${(0.1 + position * 0.04).toFixed(2)}s"><span>${index + 1}</span><b>${person.points}</b><small>${escapeHtml(person.username.trim())}</small><div class="bar" style="--h:${height}"></div></div>`;
+          }).join('')}
+        </div>
+        <p class="note reveal" style="--d:.36s">${l.scored_boulders} bloques de liga.${l.best_week
+          ? '<br>Tu mejor semana: la ' + l.best_week + ', con ' + l.best_week_points + ' puntos.'
+          : ''}</p>
+      </div>
+    </section>`;
+}
+
+function finalSlide(d) {
+  return `
+    <section class="card final" style="--accent:#FF6B35;--accent2:#2EC4B6">
+      <span class="ghost">${d.totals.blocks}</span>
+      <div class="confetti">
+        <span style="--c:#FF6B35;--x:-120px;--y:-150px;--d:.1s"></span>
+        <span style="--c:#2EC4B6;--x:90px;--y:-170px;--d:.18s"></span>
+        <span style="--c:#F5B301;--x:-160px;--y:-60px;--d:.26s"></span>
+        <span style="--c:#22C55E;--x:150px;--y:-40px;--d:.34s"></span>
+        <span style="--c:#FF6B35;--x:-70px;--y:120px;--d:.42s"></span>
+        <span style="--c:#2EC4B6;--x:70px;--y:140px;--d:.5s"></span>
+        <span style="--c:#F5B301;--x:-180px;--y:20px;--d:.58s"></span>
+        <span style="--c:#22C55E;--x:180px;--y:30px;--d:.66s"></span>
+      </div>
+      <div class="card-inner">
+        <div class="kicker reveal">Eso es tu ${d.year}</div>
+        <div>
+          <h2 class="reveal" style="--d:.05s">${d.totals.blocks} bloques<br><span class="serif">después.</span></h2>
+          <p class="lead reveal" style="--d:.12s">${d.totals.sessions} sesiones · ${d.totals.gyms} gimnasios · ${d.totals.hours} horas${d.hardest_grade ? '<br>y un ' + escapeHtml(d.hardest_grade.label) + ' que no olvidarás.' : '.'}</p>
+        </div>
+        <div class="final-actions reveal" style="--d:.2s">
+          <button class="share" onclick="openShare()">Compartir mi año</button>
+          <button class="ghost-btn" onclick="restart()">Volver a ver</button>
+        </div>
+        <p class="footnote reveal" style="--d:.3s">Chalkin · ${d.year}</p>
+      </div>
+    </section>`;
+}
+
+function renderEmpty(d, error) {
+  const title = error ? 'Algo no<br><span class="serif">cuadra.</span>' : 'Aún no hay<br><span class="serif">wrap.</span>';
+  const copy = error
+    ? 'No hemos podido cargar tu año. Inténtalo de nuevo en un momento.'
+    : 'Entrena un poco este ' + d.year + ' y vuelve para verlo todo en vertical.';
+  deck.innerHTML = `
+    <section class="card cover empty-card" style="--accent:#FF6B35;--accent2:#2EC4B6">
+      <span class="ghost">${String(d.year).slice(-2)}</span>
+      <div class="card-inner">
+        <div class="kicker">Chalkin Wrapped · ${d.year}</div>
+        <div>
+          <h1>${title}</h1>
+          <p class="lead">${copy}</p>
+        </div>
+        <div class="final-actions">
+          <a class="share" href="/dashboard">Volver al dashboard</a>
+        </div>
+      </div>
+    </section>`;
+  document.getElementById('boot').classList.add('hide');
+  initDeck();
+}
+
+function render(d) {
+  if (!d.available) {
+    renderEmpty(d, false);
+    return;
+  }
+  const slides = [coverSlide(d), totalsSlide(d)];
+  if (d.top_gym) slides.push(gymSlide(d));
+  if (d.top_grade) slides.push(gradeSlide(d));
+  if (d.status.blocks > 0) slides.push(styleSlide(d));
+  if (d.best_month) slides.push(monthSlide(d));
+  if (d.totals.days_active > 0) slides.push(streakSlide(d));
+  if (d.first_grade && d.hardest_grade && d.progression.length > 1) slides.push(progressionSlide(d));
+  if (d.tribe) slides.push(tribeSlide(d));
+  if (d.league) slides.push(leagueSlide(d));
+  slides.push(finalSlide(d));
+
+  deck.innerHTML = slides.join('');
+  deck.querySelectorAll('.count').forEach(function (el) {
+    el.textContent = el.dataset.target || el.textContent;
+  });
+  document.getElementById('boot').classList.add('hide');
+  initDeck();
+}
+
+/* ---------------- navegación ---------------- */
+function updateChrome(index) {
+  if (!cards.length) return;
+  const i = Math.max(0, Math.min(cards.length - 1, index));
+  counter.textContent = String(i + 1).padStart(2, '0') + ' / ' + String(cards.length).padStart(2, '0');
+  progressBar.style.width = ((i + 1) / cards.length * 100) + '%';
+}
+
+function runCounts(card) {
+  card.querySelectorAll('.count').forEach(function (el) {
+    if (el.dataset.done) return;
+    el.dataset.done = '1';
+    const target = parseInt(el.dataset.target, 10) || 0;
+    const start = performance.now();
+    const duration = 1100;
+    function tick(now) {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(target * eased);
+      if (p < 1) requestAnimationFrame(tick);
+      else el.textContent = target;
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+function initDeck() {
+  cards = Array.from(deck.querySelectorAll('.card'));
+  const observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('in');
+      runCounts(entry.target);
+      updateChrome(cards.indexOf(entry.target));
+    });
+  }, { threshold: 0.55 });
+  cards.forEach(function (card) { observer.observe(card); });
+
+  deck.addEventListener('scroll', function () {
+    const i = Math.round(deck.scrollTop / deck.clientHeight);
+    updateChrome(i);
+    const hint = document.getElementById('hint');
+    if (hint) hint.classList.toggle('hide', deck.scrollTop > 40);
+  }, { passive: true });
+
+  document.addEventListener('keydown', function (event) {
+    if (['ArrowDown', 'PageDown', ' '].includes(event.key)) {
+      event.preventDefault();
+      go(1);
+    } else if (['ArrowUp', 'PageUp'].includes(event.key)) {
+      event.preventDefault();
+      go(-1);
+    } else if (event.key === 'Escape') {
+      closeShare();
+    }
+  });
+
+  const cardParam = parseInt(params.get('card'), 10);
+  if (cardParam >= 1 && cardParam <= cards.length) {
+    const target = cards[cardParam - 1];
+    deck.style.scrollBehavior = 'auto';
+    requestAnimationFrame(function () {
+      deck.scrollTop = target.offsetTop;
+      cards.forEach(function (card) { card.classList.add('in'); });
+      updateChrome(cardParam - 1);
+      if (STATIC_MODE) {
+        document.querySelectorAll('.count').forEach(function (el) {
+          el.dataset.done = '1';
+          el.textContent = el.dataset.target;
+        });
+      } else {
+        runCounts(target);
+      }
+    });
+  } else {
+    updateChrome(0);
+  }
+}
+
+function go(delta) {
+  if (!cards.length) return;
+  const i = Math.round(deck.scrollTop / deck.clientHeight);
+  const next = Math.max(0, Math.min(cards.length - 1, i + delta));
+  cards[next].scrollIntoView({ behavior: 'smooth' });
+}
+
+function restart() {
+  cards.forEach(function (card) {
+    card.classList.remove('in');
+    card.querySelectorAll('.count').forEach(function (el) {
+      el.dataset.done = '';
+      el.textContent = '0';
+    });
+  });
+  deck.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  setTimeout(function () { el.classList.remove('show'); }, 2200);
+}
+
+/* ---------------- tarjeta compartible ---------------- */
+function buildShareCard(canvas, d) {
+  const W = 1080, H = 1920;
+  canvas.width = W;
+  canvas.height = H;
+  const x = canvas.getContext('2d');
+
+  const cream = '#F6F1E7';
+  const orange = '#FF6B35';
+  const teal = '#2EC4B6';
+  const ivory = function (a) { return 'rgba(246,241,231,' + a + ')'; };
+  const sans = function (weight, size) { return weight + ' ' + size + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif'; };
+  const serif = function (size) { return 'italic 400 ' + size + 'px Georgia,"Times New Roman",serif'; };
+
+  x.fillStyle = '#0B0B12';
+  x.fillRect(0, 0, W, H);
+
+  let glow = x.createRadialGradient(1010, 90, 0, 1010, 90, 720);
+  glow.addColorStop(0, 'rgba(255,107,53,.30)');
+  glow.addColorStop(1, 'rgba(255,107,53,0)');
+  x.fillStyle = glow;
+  x.fillRect(0, 0, W, H);
+
+  glow = x.createRadialGradient(40, 1840, 0, 40, 1840, 820);
+  glow.addColorStop(0, 'rgba(46,196,182,.22)');
+  glow.addColorStop(1, 'rgba(46,196,182,0)');
+  x.fillStyle = glow;
+  x.fillRect(0, 0, W, H);
+
+  x.save();
+  x.font = sans(900, 620);
+  x.textAlign = 'right';
+  x.textBaseline = 'alphabetic';
+  x.strokeStyle = 'rgba(246,241,231,.045)';
+  x.lineWidth = 2;
+  x.strokeText(String(d.year).slice(-2), 1135, 2070);
+  x.restore();
+
+  const tracked = function (text, px, py, spacing, font, color, align) {
+    x.font = font;
+    x.fillStyle = color;
+    x.textAlign = 'left';
+    x.textBaseline = 'alphabetic';
+    let total = 0;
+    for (const ch of text) total += x.measureText(ch).width + spacing;
+    total -= spacing;
+    let cx = align === 'right' ? px - total : align === 'center' ? px - total / 2 : px;
+    for (const ch of text) {
+      x.fillText(ch, cx, py);
+      cx += x.measureText(ch).width + spacing;
+    }
+  };
+  const line = function (x1, y1, x2, y2, color) {
+    x.strokeStyle = color;
+    x.lineWidth = 1;
+    x.beginPath();
+    x.moveTo(x1, y1);
+    x.lineTo(x2, y2);
+    x.stroke();
+  };
+  const bar = function (px, py, w, h, r, color) {
+    x.fillStyle = color;
+    x.beginPath();
+    x.moveTo(px, py + h);
+    x.lineTo(px, py + r);
+    x.quadraticCurveTo(px, py, px + r, py);
+    x.lineTo(px + w - r, py);
+    x.quadraticCurveTo(px + w, py, px + w, py + r);
+    x.lineTo(px + w, py + h);
+    x.closePath();
+    x.fill();
+  };
+
+  x.beginPath();
+  x.arc(100, 100, 9, 0, Math.PI * 2);
+  x.fillStyle = orange;
+  x.fill();
+  tracked('CHALKIN', 128, 110, 5.5, sans(900, 30), cream, 'left');
+  tracked(String(d.year), 992, 110, 6, sans(700, 24), ivory(.55), 'right');
+  line(88, 158, 992, 158, ivory(.12));
+
+  tracked('CHALKIN WRAPPED · ' + d.year, 88, 250, 6, sans(800, 24), orange, 'left');
+
+  x.font = sans(900, 320);
+  x.fillStyle = cream;
+  x.textAlign = 'left';
+  x.textBaseline = 'alphabetic';
+  x.fillText(String(d.totals.blocks), 82, 600);
+
+  x.font = serif(104);
+  x.fillStyle = cream;
+  x.fillText('bloques después.', 88, 726);
+
+  x.font = sans(500, 34);
+  x.fillStyle = ivory(.62);
+  x.fillText(d.totals.sessions + ' sesiones · ' + d.totals.hours + ' horas · ' + d.totals.gyms + ' gimnasios', 88, 800);
+
+  line(88, 858, 992, 858, ivory(.12));
+
+  tracked('TU AÑO, MES A MES', 88, 920, 6, sans(700, 22), ivory(.45), 'left');
+
+  const monthLabels = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  const maxMonth = Math.max.apply(null, d.months.map(function (m) { return m.blocks; })) || 1;
+  const baseY = 1150, maxH = 195, barW = 54, gap = (904 - barW * 12) / 11;
+  const bestMonth = d.best_month ? d.best_month.month : -1;
+
+  d.months.forEach(function (month, i) {
+    const px = 88 + i * (barW + gap);
+    const h = month.blocks === 0 ? 4 : Math.max(8, (month.blocks / maxMonth) * maxH);
+    if (month.month === bestMonth) {
+      x.save();
+      x.shadowColor = 'rgba(46,196,182,.55)';
+      x.shadowBlur = 28;
+      bar(px, baseY - h, barW, h, 8, teal);
+      x.restore();
+    } else {
+      bar(px, baseY - h, barW, h, 8, ivory(month.blocks === 0 ? .10 : .17));
+    }
+    x.font = sans(month.month === bestMonth ? 800 : 600, 22);
+    x.fillStyle = month.month === bestMonth ? teal : ivory(.42);
+    x.textAlign = 'center';
+    x.fillText(monthLabels[i], px + barW / 2, baseY + 40);
+  });
+
+  x.textAlign = 'left';
+  x.font = serif(44);
+  x.fillStyle = ivory(.85);
+  if (d.hardest_grade) {
+    x.fillText('Y un ' + d.hardest_grade.label + ' el ' + fmtDayMonth(d.hardest_grade.first_date) + '.', 88, 1280);
+  } else {
+    x.fillText('Un año entero en vertical.', 88, 1280);
+  }
+
+  line(88, 1345, 992, 1345, ivory(.12));
+
+  line(374, 1380, 374, 1555, ivory(.12));
+  line(675, 1380, 675, 1555, ivory(.12));
+
+  const colX = [88, 389, 690];
+  tracked('GRADO TOP', colX[0], 1410, 4, sans(700, 19), ivory(.45), 'left');
+  tracked('A LA PRIMERA', colX[1], 1410, 4, sans(700, 19), ivory(.45), 'left');
+  tracked('MEJOR RACHA', colX[2], 1410, 4, sans(700, 19), ivory(.45), 'left');
+
+  x.font = sans(900, 72);
+  x.fillStyle = cream;
+  x.beginPath();
+  x.roundRect(colX[0], 1464, 28, 28, 7);
+  x.fillStyle = d.top_grade ? safeColor(d.top_grade.color_hex) : '#6B7280';
+  x.fill();
+  x.strokeStyle = ivory(.3);
+  x.lineWidth = 1.5;
+  x.stroke();
+  x.fillStyle = cream;
+  const gradeLabel = d.top_grade ? d.top_grade.label : '—';
+  let gradeSize = 72;
+  x.font = sans(900, gradeSize);
+  const gradeAvail = 374 - (colX[0] + 42) - 10;
+  const gradeWidth = x.measureText(gradeLabel).width;
+  if (gradeWidth > gradeAvail) {
+    gradeSize = Math.max(36, Math.floor(gradeSize * gradeAvail / gradeWidth));
+    x.font = sans(900, gradeSize);
+  }
+  x.fillText(gradeLabel, colX[0] + 42, 1500);
+
+  x.font = sans(900, 78);
+  x.fillStyle = orange;
+  x.fillText(d.status.flash_pct + '%', colX[1], 1500);
+
+  x.font = sans(900, 78);
+  x.fillStyle = cream;
+  x.fillText(String(d.totals.longest_streak), colX[2], 1500);
+  x.font = sans(600, 26);
+  x.fillStyle = ivory(.5);
+  x.fillText('sem.', colX[2] + 92, 1500);
+
+  line(88, 1650, 992, 1650, ivory(.12));
+  tracked((d.user.username + (d.top_gym ? ' · ' + d.top_gym.name : '')).toUpperCase(), 88, 1722, 5, sans(800, 26), cream, 'left');
+  tracked('CHALKIN · ' + d.year, 992, 1722, 4, sans(700, 20), ivory(.45), 'right');
+
+  return canvas;
+}
+
+function ensureShareCard() {
+  const cv = document.getElementById('shareCanvas');
+  if (!data) return cv;
+  buildShareCard(cv, data);
+  return cv;
+}
+
+function fitSharePreview() {
+  const cv = document.getElementById('shareCanvas');
+  if (!cv || !cv.parentElement) return;
+  const availW = cv.parentElement.clientWidth || 328;
+  const availH = window.innerHeight * 0.6;
+  const scale = Math.min(availW / cv.width, availH / cv.height);
+  cv.style.width = Math.round(cv.width * scale) + 'px';
+  cv.style.height = Math.round(cv.height * scale) + 'px';
+}
+
+function canShareFiles() {
+  try {
+    const probe = new File([new Blob(['x'], { type: 'image/png' })], 'probe.png', { type: 'image/png' });
+    return !!(navigator.canShare && navigator.canShare({ files: [probe] }));
+  } catch (error) {
+    return false;
+  }
+}
+
+function openShare() {
+  if (!data) return;
+  ensureShareCard();
+  document.getElementById('shareModal').classList.add('open');
+  document.getElementById('shareNative').textContent = canShareFiles() ? 'Compartir tarjeta' : 'Copiar tarjeta';
+  requestAnimationFrame(fitSharePreview);
+}
+
+function closeShare() {
+  document.getElementById('shareModal').classList.remove('open');
+}
+
+function shareFileName() {
+  const slug = (data.user.username || 'chalkin')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'chalkin';
+  return 'chalkin-' + data.year + '-' + slug + '.png';
+}
+
+function downloadCard() {
+  if (!data) return;
+  ensureShareCard().toBlob(function (blob) {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = shareFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    toast('Tarjeta descargada');
+  }, 'image/png');
+}
+
+async function shareCard() {
+  if (!data) return;
+  const canvas = ensureShareCard();
+  const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+  if (!blob) return;
+
+  if (canShareFiles()) {
+    const file = new File([blob], shareFileName(), { type: 'image/png' });
+    const caption = data.totals.blocks + ' bloques después. ' +
+      data.totals.sessions + ' sesiones, ' + data.totals.hours + ' horas' +
+      (data.hardest_grade ? ' y un ' + data.hardest_grade.label : '') +
+      '. Mi ' + data.year + ' en Chalkin.';
+    try {
+      await navigator.share({ files: [file], title: 'Mi ' + data.year + ' en Chalkin', text: caption });
+      return;
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+    }
+  }
+
+  if (navigator.clipboard && window.ClipboardItem) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      toast('Tarjeta copiada · pégala en un chat');
+      return;
+    } catch (error) {
+      /* sin permiso de portapapeles: se descarga */
+    }
+  }
+
+  downloadCard();
+  toast('Tarjeta descargada');
+}
+
+window.addEventListener('resize', function () {
+  if (document.getElementById('shareModal').classList.contains('open')) fitSharePreview();
+});
+
+/* ---------------- arranque ---------------- */
+async function loadWrapped() {
+  try {
+    const response = await fetch(API + '/stats/wrapped' + (hasYearParam ? '?year=' + yearParam : ''), {
+      headers: { 'Authorization': 'Bearer ' + token },
+    });
+    if (response.status === 401) {
+      localStorage.removeItem('token');
+      location.replace('/login');
+      return;
+    }
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    data = await response.json();
+    document.getElementById('chromeYear').textContent = data.year;
+    document.title = 'Chalkin Wrapped ' + data.year;
+    // Al verlo, el banner del dashboard deja de ser necesario.
+    localStorage.setItem(seenKey(data.year), '1');
+    if (params.get('raw') === '1') {
+      document.body.classList.add('raw');
+      buildShareCard(document.getElementById('rawShare'), data);
+      return;
+    }
+    render(data);
+    if (params.get('share') === '1') requestAnimationFrame(openShare);
+  } catch (error) {
+    console.error('Error loading wrapped:', error);
+    document.getElementById('chromeYear').textContent = YEAR;
+    renderEmpty({ year: YEAR }, true);
+  }
+}
+
+if (token) {
+  loadWrapped();
+}
+</script>
+</body>
+</html>
