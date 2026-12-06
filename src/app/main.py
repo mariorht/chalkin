@@ -17,6 +17,7 @@ from app.routers.grades import router as grades_router
 from app.routers.sessions import router as sessions_router
 from app.routers.ascents import router as ascents_router
 from app.routers.stats import router as stats_router
+from app.routers.sync import router as sync_router
 from app.routers.social import router as social_router
 from app.routers.notifications import router as notifications_router
 from app.routers.strava import router as strava_router
@@ -65,6 +66,7 @@ app.include_router(grades_router, prefix="/api")
 app.include_router(sessions_router, prefix="/api")
 app.include_router(ascents_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
+app.include_router(sync_router, prefix="/api")
 app.include_router(social_router, prefix="/api")
 app.include_router(notifications_router, prefix="/api")
 app.include_router(strava_router, prefix="/api")

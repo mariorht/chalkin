@@ -3,7 +3,7 @@ Session model - a climbing session or a home training activity.
 """
 import enum
 from datetime import datetime, date
-from sqlalchemy import Column, Integer, String, DateTime, Date, ForeignKey, Text, Enum
+from sqlalchemy import Column, Integer, String, DateTime, Date, ForeignKey, Text, Enum, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -52,6 +52,10 @@ class Session(Base):
     # Strava integration
     strava_activity_id = Column(Integer, nullable=True)  # Strava activity ID if uploaded
     
+    # Client-generated idempotency key (offline-first clients). NULL for rows
+    # created from the web; unique per user.
+    client_uuid = Column(String(36), nullable=True, index=True)
+
     # Metadata
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -62,5 +66,11 @@ class Session(Base):
     ascents = relationship("Ascent", back_populates="session", cascade="all, delete-orphan")
     exercises = relationship("SessionExercise", back_populates="session", cascade="all, delete-orphan")
     
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "client_uuid", name="uq_sessions_user_client_uuid"
+        ),
+    )
+
     def __repr__(self):
         return f"<Session {self.id} - {self.date}>"

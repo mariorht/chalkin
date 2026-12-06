@@ -2,7 +2,7 @@
 SessionExercise model - complementary training exercises in a session.
 """
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -34,9 +34,18 @@ class SessionExercise(Base):
     grip = Column(String(30), nullable=True)  # open | half_crimp | full_crimp | pinch | mono | two_finger | other
     added_weight_kg = Column(Float, nullable=True)
     body_weight_kg = Column(Float, nullable=True)
+
+    # Client-generated idempotency key for offline sync.
+    client_uuid = Column(String(36), nullable=True, index=True)
     
     created_at = Column(DateTime, default=datetime.utcnow)
     
     # Relationships
     session = relationship("Session", back_populates="exercises")
     sense_reps = relationship("SenseRep", back_populates="exercise", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id", "client_uuid", name="uq_exercises_session_client_uuid"
+        ),
+    )

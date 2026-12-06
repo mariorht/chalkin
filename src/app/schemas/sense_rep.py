@@ -19,6 +19,8 @@ class SenseRepBase(BaseModel):
     calibration_zero: Optional[float] = None
     calibration_scale: Optional[float] = None
     measured_at: Optional[datetime] = None
+    # Client-generated idempotency key for offline-first sync.
+    client_uuid: Optional[str] = Field(None, max_length=36)
 
 
 class SenseRepCreate(SenseRepBase):

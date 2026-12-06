@@ -23,6 +23,8 @@ class AscentBase(BaseModel):
     attempts: int = Field(default=1, ge=1)
     notes: Optional[str] = None
     photo_url: Optional[str] = Field(None, max_length=500)
+    # Client-generated idempotency key for offline-first sync.
+    client_uuid: Optional[str] = Field(None, max_length=36)
     # When set, the ascent scores for that competition (league block).
     competition_id: Optional[int] = None
     # League block number within its week (1..N). Required when tagging.
@@ -41,6 +43,7 @@ class AscentUpdate(BaseModel):
     attempts: Optional[int] = Field(None, ge=1)
     notes: Optional[str] = None
     photo_url: Optional[str] = Field(None, max_length=500)
+    client_uuid: Optional[str] = Field(None, max_length=36)
     competition_id: Optional[int] = None
     competition_block: Optional[int] = Field(None, ge=1, le=999)
 

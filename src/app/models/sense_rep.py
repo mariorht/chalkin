@@ -6,7 +6,7 @@ mirror the SDK's ``pullEnd`` event. Raw force curves are intentionally NOT
 stored for training reps (``curve`` is reserved/unused for now).
 """
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -52,10 +52,19 @@ class SenseRep(Base):
     curve = Column(Text, nullable=True)
 
     measured_at = Column(DateTime, default=datetime.utcnow)
+
+    # Client-generated idempotency key for offline sync.
+    client_uuid = Column(String(36), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
     exercise = relationship("SessionExercise", back_populates="sense_reps")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "exercise_id", "client_uuid", name="uq_sense_reps_exercise_client_uuid"
+        ),
+    )
 
     def __repr__(self):
         return f"<SenseRep {self.id} exercise={self.exercise_id} peak={self.peak_force_kg}>"

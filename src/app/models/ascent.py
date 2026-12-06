@@ -2,7 +2,7 @@
 Ascent model - individual boulder problems climbed.
 """
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum, Text
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 import enum
 
@@ -38,6 +38,9 @@ class Ascent(Base):
     
     # Optional: number of attempts before sending
     attempts = Column(Integer, default=1)
+
+    # Client-generated idempotency key for offline sync.
+    client_uuid = Column(String(36), nullable=True, index=True)
     
     # Optional: photo of the boulder
     photo_url = Column(String(500), nullable=True)
@@ -61,5 +64,11 @@ class Ascent(Base):
     grade = relationship("Grade", back_populates="ascents")
     competition = relationship("Competition")
     
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id", "client_uuid", name="uq_ascents_session_client_uuid"
+        ),
+    )
+
     def __repr__(self):
         return f"<Ascent {self.id} - {self.status.value}>"

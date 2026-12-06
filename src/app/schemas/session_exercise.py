@@ -20,6 +20,8 @@ class SessionExerciseBase(BaseModel):
     grip: Optional[str] = Field(None, max_length=30)  # open | half_crimp | full_crimp | pinch | mono | two_finger | other
     added_weight_kg: Optional[float] = None
     body_weight_kg: Optional[float] = Field(None, gt=0)
+    # Client-generated idempotency key for offline-first sync.
+    client_uuid: Optional[str] = Field(None, max_length=36)
 
 
 class SessionExerciseCreate(SessionExerciseBase):
@@ -40,6 +42,8 @@ class SessionExerciseUpdate(BaseModel):
     grip: Optional[str] = Field(None, max_length=30)
     added_weight_kg: Optional[float] = None
     body_weight_kg: Optional[float] = Field(None, gt=0)
+    # Client-generated idempotency key for offline-first sync.
+    client_uuid: Optional[str] = Field(None, max_length=36)
 
 
 class SessionExerciseResponse(SessionExerciseBase):

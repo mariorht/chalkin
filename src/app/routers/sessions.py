@@ -2,8 +2,8 @@
 Sessions router - CRUD for climbing sessions.
 """
 from typing import List, Optional
-from datetime import date, datetime
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from datetime import date, datetime, timezone
+from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, and_
 
@@ -75,6 +75,29 @@ def is_friend(db: Session, user_id: int, other_user_id: int) -> bool:
         Friendship.status == FriendshipStatus.ACCEPTED
     ).first()
     return friendship is not None
+
+
+
+def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """Normalise an incoming timestamp to naive UTC for SQLite storage."""
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def _owned_session(db: Session, session_id: int, current_user: User) -> ClimbingSession:
+    session = db.query(ClimbingSession).filter(
+        ClimbingSession.id == session_id,
+        ClimbingSession.user_id == current_user.id,
+    ).first()
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found",
+        )
+    return session
 
 
 def enrich_session(session: ClimbingSession, db: Session) -> dict:
@@ -165,6 +188,7 @@ def list_sessions(
 @router.post("", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
 def create_session(
     session_data: SessionCreate,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -173,8 +197,32 @@ def create_session(
 
     - ``activity_type=gym``: requires ``gym_id`` (climbing at a gym).
     - ``activity_type=home``: ``gym_id`` is ignored/cleared (training at home).
+    - ``client_uuid`` makes the create idempotent for offline-first clients.
     """
     data = session_data.model_dump()
+    client_uuid = data.pop("client_uuid", None)
+    started_at = _naive_utc(data.pop("started_at", None))
+    ended_at = _naive_utc(data.pop("ended_at", None))
+
+    if started_at and ended_at and ended_at < started_at:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="ended_at cannot be before started_at",
+        )
+
+    if client_uuid:
+        existing = db.query(ClimbingSession).filter(
+            ClimbingSession.user_id == current_user.id,
+            ClimbingSession.client_uuid == client_uuid,
+        ).first()
+        if existing:
+            response.status_code = status.HTTP_200_OK
+            return enrich_session(existing, db)
+
+    data["client_uuid"] = client_uuid
+    data["started_at"] = started_at or datetime.utcnow()
+    if ended_at is not None:
+        data["ended_at"] = ended_at
 
     if session_data.activity_type == ActivityType.GYM:
         if not session_data.gym_id:
@@ -293,6 +341,19 @@ def update_session(
         )
     
     update_data = session_data.model_dump(exclude_unset=True)
+    if "started_at" in update_data:
+        update_data["started_at"] = _naive_utc(update_data["started_at"])
+    if "ended_at" in update_data:
+        update_data["ended_at"] = _naive_utc(update_data["ended_at"])
+
+    effective_start = update_data.get("started_at", session.started_at)
+    effective_end = update_data.get("ended_at", session.ended_at)
+    if effective_start and effective_end and effective_end < effective_start:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="ended_at cannot be before started_at",
+        )
+
     target_type = update_data.get("activity_type", session.activity_type) or ActivityType.GYM
     target_gym_id = update_data.get("gym_id", session.gym_id)
 
@@ -407,6 +468,7 @@ def delete_session(
 def add_ascent(
     session_id: int,
     ascent_data: AscentCreate,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -425,6 +487,15 @@ def add_ascent(
             detail="Session not found"
         )
     
+    if ascent_data.client_uuid:
+        existing = db.query(Ascent).filter(
+            Ascent.session_id == session_id,
+            Ascent.client_uuid == ascent_data.client_uuid,
+        ).first()
+        if existing:
+            response.status_code = status.HTTP_200_OK
+            return existing
+
     # Ascents need a gym (grades are gym-scoped). Home activities can't have them.
     if session.gym_id is None:
         raise HTTPException(
@@ -514,6 +585,7 @@ def list_session_ascents(
 def add_exercise_to_session(
     session_id: int,
     exercise: SessionExerciseCreate,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -534,7 +606,16 @@ def add_exercise_to_session(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only add exercises to your own sessions"
         )
-    
+
+    if exercise.client_uuid:
+        existing = db.query(SessionExercise).filter(
+            SessionExercise.session_id == session_id,
+            SessionExercise.client_uuid == exercise.client_uuid,
+        ).first()
+        if existing:
+            response.status_code = status.HTTP_200_OK
+            return existing
+
     # Create exercise
     db_exercise = SessionExercise(
         session_id=session_id,
@@ -683,11 +764,22 @@ def add_sense_reps(
 
     created = []
     for index, rep in enumerate(reps, start=1):
+        if rep.client_uuid:
+            existing = db.query(SenseRep).filter(
+                SenseRep.exercise_id == exercise.id,
+                SenseRep.client_uuid == rep.client_uuid,
+            ).first()
+            if existing:
+                created.append(existing)
+                continue
+
         data = rep.model_dump()
         # Defaults for optional fields
         data.setdefault("source", "sense")
         if data.get("rep_index") is None:
             data["rep_index"] = index
+        if data.get("measured_at") is not None:
+            data["measured_at"] = _naive_utc(data["measured_at"])
         db_rep = SenseRep(
             exercise_id=exercise.id,
             session_id=exercise.session_id,

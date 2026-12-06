@@ -17,11 +17,16 @@ class SessionBase(BaseModel):
     title: Optional[str] = None
     subtitle: Optional[str] = None
     notes: Optional[str] = None
+    # Client-generated idempotency key for offline-first sync.
+    client_uuid: Optional[str] = Field(None, max_length=36)
 
 
 class SessionCreate(SessionBase):
     """Schema for creating a new session."""
-    pass
+    # Real timestamps for sessions recorded offline. The server fills them with
+    # its own clock when omitted (web flow).
+    started_at: Optional[datetime] = None
+    ended_at: Optional[datetime] = None
 
 
 class SessionUpdate(BaseModel):
@@ -32,6 +37,7 @@ class SessionUpdate(BaseModel):
     title: Optional[str] = None
     subtitle: Optional[str] = None
     notes: Optional[str] = None
+    started_at: Optional[datetime] = None
     ended_at: Optional[datetime] = None
 
 

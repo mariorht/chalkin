@@ -65,6 +65,9 @@ jobs:
             --exclude '.ruff_cache' \
             --exclude '*.pyc' \
             --exclude '*.db' \
+            --exclude 'android' \
+            --exclude '*.apk' \
+            --exclude '*.aab' \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no" \
             ./ "$DEST"
 
