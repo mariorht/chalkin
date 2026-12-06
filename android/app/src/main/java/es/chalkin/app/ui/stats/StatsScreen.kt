@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -18,9 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,10 +37,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.chalkin.app.data.remote.FriendsGymDto
+import es.chalkin.app.data.remote.FriendsLeaderboardDto
+import es.chalkin.app.ui.components.GradientAvatar
 import es.chalkin.app.ui.components.GradeDot
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionHeader
+import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
+import es.chalkin.app.ui.theme.ChalkinSuccess
+import es.chalkin.app.ui.theme.ChalkinTeal
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
 import java.util.Locale
@@ -56,16 +67,10 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
         )
 
         when (state.tab) {
-            StatsTab.FRIENDS -> {
-                Spacer(Modifier.height(40.dp))
-                Text(
-                    text = "El ranking de amigos llegará en la siguiente fase.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ChalkinMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            StatsTab.FRIENDS -> FriendsTab(
+                state = state,
+                onPeriod = viewModel::setFriendsPeriod,
+            )
             StatsTab.TOTAL -> TotalStats(state)
             StatsTab.YEAR -> YearStats(state)
         }
@@ -264,5 +269,138 @@ private fun BestGrade(
             style = MaterialTheme.typography.labelSmall,
             color = ChalkinMuted,
         )
+    }
+}
+
+
+@Composable
+private fun FriendsTab(
+    state: StatsUiState,
+    onPeriod: (String) -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PeriodChip("Total", state.friendsPeriod == "total") { onPeriod("total") }
+        PeriodChip("Último año", state.friendsPeriod == "year") { onPeriod("year") }
+    }
+    Spacer(Modifier.height(16.dp))
+
+    if (state.friendsLoading) {
+        Text("Cargando ranking…", color = ChalkinMuted)
+        return
+    }
+    val leaderboard = state.friends
+    if (leaderboard == null) {
+        Text(state.error ?: "No se pudo cargar el ranking.", color = ChalkinMuted)
+        return
+    }
+    val gyms = leaderboard.gyms.sortedByDescending { gym ->
+        gym.userTotals.sumOf { it.totalSends }
+    }
+    if (gyms.isEmpty()) {
+        Text(
+            "Añade amigos para comparar vuestros bloques.",
+            color = ChalkinMuted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        return
+    }
+    val hasFriends = gyms.any { it.userTotals.size > 1 }
+    if (!hasFriends) {
+        Text(
+            "Añade amigos para comparar vuestros bloques.",
+            color = ChalkinMuted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(12.dp))
+    }
+    gyms.forEach { gym ->
+        FriendsGymCard(gym)
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun PeriodChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) ChalkinInk else ChalkinMuted,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        )
+        Spacer(Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .width(58.dp)
+                .height(2.dp)
+                .background(if (selected) ChalkinOrange else Color.Transparent),
+        )
+    }
+}
+
+@Composable
+private fun FriendsGymCard(gym: FriendsGymDto) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+        shadowElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Home, contentDescription = null, tint = ChalkinOrange, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    gym.gymName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            val totals = gym.userTotals.sortedByDescending { it.totalSends }.take(4)
+            val max = totals.maxOfOrNull { it.totalSends }?.coerceAtLeast(1) ?: 1
+            totals.forEachIndexed { index, user ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GradientAvatar(user.username, size = 30.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        user.username + if (user.isCurrentUser) " (tú)" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (user.isCurrentUser) ChalkinOrange else ChalkinInk,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "${user.totalSends}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .background(ChalkinBorder, CircleShape),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(user.totalSends.toFloat() / max)
+                            .height(5.dp)
+                            .background(
+                                listOf(ChalkinOrange, ChalkinTeal, ChalkinSuccess, Color(0xFF7C3AED))[index % 4],
+                                CircleShape,
+                            ),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
     }
 }

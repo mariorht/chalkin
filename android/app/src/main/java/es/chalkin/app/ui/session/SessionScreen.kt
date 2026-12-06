@@ -10,39 +10,42 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +57,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -66,13 +68,13 @@ import es.chalkin.app.data.local.LocalAscentEntity
 import es.chalkin.app.ui.components.GradeDot
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionHeader
-import es.chalkin.app.ui.components.SectionKicker
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
 import es.chalkin.app.ui.theme.ChalkinSuccess
 import es.chalkin.app.ui.theme.ChalkinTeal
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -85,195 +87,246 @@ fun SessionScreen(
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val session = state.session
     val active = session?.session?.endedAt == null
-    var showAdd by remember { mutableStateOf(false) }
+    var selectedGrade by remember { mutableStateOf<Int?>(null) }
+    var selectedStatus by remember { mutableStateOf(AscentStatus.SEND) }
     var comingSoon by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-    ) {
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = ChalkinSuccess,
-                shape = CircleShape,
-            ) {
-                Text(
-                    text = if (active) "● En curso" else "✓ Completada",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                )
+    LaunchedEffect(active) {
+        if (active) {
+            while (true) {
+                delay(30_000)
+                now = System.currentTimeMillis()
             }
         }
-        Spacer(Modifier.height(18.dp))
+    }
 
-        if (session == null) {
-            Text(stringResource(R.string.loading), color = ChalkinMuted)
-            return@Column
-        }
-
-        Text(
-            text = state.gymName,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.ExtraBold,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = longDate(session.session.startedAt),
-            style = MaterialTheme.typography.bodyMedium,
-            color = ChalkinMuted,
-        )
-        Text(
-            text = if (session.session.endedAt == null) {
-                "En curso"
-            } else {
-                "Duración: ${durationMinutes(session.session.startedAt, session.session.endedAt!!)} minutos"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = ChalkinInk,
-        )
-        Spacer(Modifier.height(14.dp))
-        Hairline()
-        Spacer(Modifier.height(16.dp))
-
-        val flashes = session.ascents.count { it.status == AscentStatus.FLASH }
-        val sends = session.ascents.count { it.status in setOf(AscentStatus.FLASH, AscentStatus.SEND, AscentStatus.REPEAT) }
-        val maxGrade = session.ascents
-            .mapNotNull { ascent -> state.grades.firstOrNull { it.id == ascent.gradeId } }
-            .maxByOrNull { it.relativeDifficulty }
-            ?.label ?: "—"
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            SessionStat(session.ascents.size.toString(), "Bloques", Modifier.weight(1f))
-            SessionStat(flashes.toString(), "Flashes", Modifier.weight(1f))
-            SessionStat(sends.toString(), "Sends", Modifier.weight(1f))
-            SessionStat(maxGrade, "Máx grado", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(22.dp))
-
-        SectionHeader("Resumen por grado", androidx.compose.material.icons.Icons.Default.BarChart)
-        Spacer(Modifier.height(12.dp))
-        val grouped = session.ascents
-            .groupBy { it.gradeId }
-            .mapNotNull { (gradeId, ascents) ->
-                state.grades.firstOrNull { it.id == gradeId }?.let { grade -> grade to ascents.size }
-            }
-            .sortedBy { it.first.relativeDifficulty }
-        if (grouped.isEmpty()) {
-            Text("Sin bloques todavía.", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
-        } else {
-            grouped.forEach { (grade, count) ->
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 12.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(grade.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Surface(
+                        color = ChalkinSuccess,
+                        shape = CircleShape,
+                    ) {
+                        Text(
+                            text = if (active) "En curso" else "✓ Completada",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    if (active && session != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.AccessTime,
+                                contentDescription = null,
+                                tint = ChalkinTeal,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "${((now - session.session.startedAt) / 60_000).coerceAtLeast(0)} min",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = ChalkinTeal,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+            }
+
+            if (session == null) {
+                item { Text(stringResource(R.string.loading), color = ChalkinMuted) }
+            } else {
+                item {
                     Text(
-                        "$count bloque${if (count == 1) "" else "s"}",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = state.gymName,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = longDate(session.session.startedAt),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = ChalkinMuted,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.Check, contentDescription = null, tint = ChalkinSuccess, modifier = Modifier.size(16.dp))
-                }
-                Hairline()
-            }
-        }
-        Spacer(Modifier.height(22.dp))
-
-        SectionHeader("Bloques registrados")
-        Spacer(Modifier.height(10.dp))
-        if (session.ascents.isEmpty()) {
-            Text(
-                stringResource(R.string.session_no_ascents),
-                style = MaterialTheme.typography.bodySmall,
-                color = ChalkinMuted,
-            )
-        } else {
-            session.ascents.forEach { ascent ->
-                val grade = state.grades.firstOrNull { it.id == ascent.gradeId }
-                BlockRow(ascent, grade)
-            }
-        }
-
-        Spacer(Modifier.height(20.dp))
-        if (active) {
-            if (state.grades.isNotEmpty()) {
-                Button(
-                    onClick = { showAdd = true },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.session_add_ascent), fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            OutlinedButton(
-                onClick = viewModel::finish,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444)),
-            ) {
-                Text(stringResource(R.string.session_finish), color = Color(0xFFEF4444))
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(
-                    "Compartir\nactividad",
-                    Icons.Default.Share,
-                    ChalkinTeal,
-                    Modifier.weight(1f),
-                ) {
-                    val text = "Mi sesión en ${state.gymName}: ${session.ascents.size} bloques."
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, text)
+                    if (!active) {
+                        Text(
+                            text = "Duración: ${durationMinutes(session.session.startedAt, session.session.endedAt!!)} minutos",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ChalkinMuted,
+                        )
                     }
-                    context.startActivity(Intent.createChooser(intent, "Compartir actividad"))
+                    Spacer(Modifier.height(14.dp))
+                    Hairline()
+                    Spacer(Modifier.height(16.dp))
+
+                    val flashes = session.ascents.count { it.status == AscentStatus.FLASH }
+                    val sends = session.ascents.count {
+                        it.status in setOf(AscentStatus.FLASH, AscentStatus.SEND, AscentStatus.REPEAT)
+                    }
+                    val maxGrade = session.ascents
+                        .mapNotNull { ascent -> state.grades.firstOrNull { it.id == ascent.gradeId } }
+                        .maxByOrNull { it.relativeDifficulty }
+                        ?.label ?: "—"
+                    Row(Modifier.fillMaxWidth()) {
+                        SessionStat(session.ascents.size.toString(), "Bloques", Modifier.weight(1f))
+                        SessionStat(flashes.toString(), "Flashes", Modifier.weight(1f))
+                        SessionStat(sends.toString(), "Sends", Modifier.weight(1f))
+                        SessionStat(maxGrade, "Máx grado", Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(22.dp))
                 }
-                OutlinedActionButton(
-                    "Subir a\nStrava",
-                    Icons.Default.Upload,
-                    ChalkinOrange,
-                    Modifier.weight(1f),
-                ) { comingSoon = "Subir a Strava desde la app llegará en la siguiente fase." }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(
-                    "Editar\nactividad",
-                    Icons.Default.Edit,
-                    ChalkinTeal,
-                    Modifier.weight(1f),
-                ) { comingSoon = "La edición de sesiones desde la app llegará en la siguiente fase." }
-                ActionButton(
-                    "Eliminar\nsesión",
-                    Icons.Default.Delete,
-                    Color(0xFFEF4444),
-                    Modifier.weight(1f),
-                ) { comingSoon = "Borrar una sesión sincronizada se hará desde la web en esta fase." }
+
+                if (active) {
+                    item {
+                        Text(
+                            "Registrar bloque",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        if (state.grades.isEmpty()) {
+                            Text(
+                                "No hay grados en caché para este gimnasio.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ChalkinMuted,
+                            )
+                        } else {
+                            GradeGrid(
+                                grades = state.grades,
+                                selected = selectedGrade,
+                                onSelect = { selectedGrade = it },
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            StatusSelector(
+                                selected = selectedStatus,
+                                onSelect = { selectedStatus = it },
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = {
+                                    selectedGrade?.let { gradeId ->
+                                        viewModel.addAscent(gradeId, selectedStatus, 1, null)
+                                        selectedGrade = null
+                                    }
+                                },
+                                enabled = selectedGrade != null,
+                                modifier = Modifier.fillMaxWidth().height(54.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
+                            ) {
+                                Text("+ Añadir bloque", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.height(22.dp))
+                        SectionHeader("Bloques registrados")
+                        Spacer(Modifier.height(10.dp))
+                    }
+                } else {
+                    item {
+                        SectionHeader("Resumen por grado", Icons.Default.BarChart)
+                        Spacer(Modifier.height(10.dp))
+                        val grouped = session.ascents
+                            .groupBy { it.gradeId }
+                            .mapNotNull { (gradeId, ascents) ->
+                                state.grades.firstOrNull { it.id == gradeId }?.let { grade -> grade to ascents.size }
+                            }
+                            .sortedBy { it.first.relativeDifficulty }
+                        if (grouped.isEmpty()) {
+                            Text("Sin bloques todavía.", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+                        } else {
+                            grouped.forEach { (grade, count) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(grade.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                    Text(
+                                        "$count bloque${if (count == 1) "" else "s"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ChalkinMuted,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = ChalkinSuccess, modifier = Modifier.size(16.dp))
+                                }
+                                Hairline()
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        CompletedActions(
+                            onShare = {
+                                val text = "Mi sesión en ${state.gymName}: ${session.ascents.size} bloques."
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                }
+                                context.startActivity(Intent.createChooser(intent, "Compartir actividad"))
+                            },
+                            onComingSoon = { comingSoon = it },
+                        )
+                        Spacer(Modifier.height(22.dp))
+                        SectionHeader("Bloques registrados")
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+
+                if (session.ascents.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.session_no_ascents),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinMuted,
+                        )
+                    }
+                } else {
+                    items(session.ascents, key = { it.localId }) { ascent ->
+                        val grade = state.grades.firstOrNull { it.id == ascent.gradeId }
+                        BlockRow(ascent, grade)
+                    }
+                }
+                item { Spacer(Modifier.height(20.dp)) }
             }
         }
-        Spacer(Modifier.height(26.dp))
+
+        if (active) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+            ) {
+                Button(
+                    onClick = viewModel::finish,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                ) {
+                    Icon(Icons.Default.Stop, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Terminar sesión", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 
-    if (showAdd) {
-        AddAscentDialog(
-            grades = state.grades,
-            onDismiss = { showAdd = false },
-            onSave = { gradeId, status, attempts, notes ->
-                viewModel.addAscent(gradeId, status, attempts, notes)
-                showAdd = false
-            },
-        )
-    }
     comingSoon?.let { message ->
         AlertDialog(
             onDismissRequest = { comingSoon = null },
@@ -283,6 +336,101 @@ fun SessionScreen(
                 TextButton(onClick = { comingSoon = null }) { Text("Entendido") }
             },
         )
+    }
+}
+
+@Composable
+private fun GradeGrid(
+    grades: List<GradeEntity>,
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+) {
+    grades.chunked(3).forEach { rowGrades ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            rowGrades.forEach { grade ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(84.dp)
+                        .background(parseColor(grade.colorHex), RoundedCornerShape(12.dp))
+                        .border(
+                            width = if (selected == grade.id) 3.dp else 1.dp,
+                            color = if (selected == grade.id) ChalkinInk else ChalkinBorder.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        .clickable { onSelect(grade.id) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = grade.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = textColor(parseColor(grade.colorHex)),
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            repeat(3 - rowGrades.size) { Spacer(Modifier.weight(1f)) }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun StatusSelector(
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(
+            Triple(AscentStatus.FLASH, "Flash", Icons.Default.Bolt),
+            Triple(AscentStatus.SEND, "Send", Icons.Default.Check),
+            Triple(AscentStatus.REPEAT, "Repetición", Icons.Default.Refresh),
+            Triple(AscentStatus.PROJECT, "Proyecto", Icons.Default.Flag),
+        ).forEach { (status, label, icon) ->
+            val isSelected = selected == status
+            val color = when (status) {
+                AscentStatus.FLASH, AscentStatus.PROJECT -> Color(0xFFF59E0B)
+                AscentStatus.SEND -> ChalkinSuccess
+                else -> ChalkinTeal
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .border(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) color else ChalkinBorder,
+                        shape = RoundedCornerShape(8.dp),
+                    )
+                    .background(
+                        if (isSelected) color.copy(alpha = 0.09f) else Color.Transparent,
+                        RoundedCornerShape(8.dp),
+                    )
+                    .clickable { onSelect(status) }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (isSelected) color else ChalkinMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ChalkinInk,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
@@ -297,6 +445,28 @@ private fun SessionStat(value: String, label: String, modifier: Modifier = Modif
             maxLines = 1,
         )
         Text(label, style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+    }
+}
+
+@Composable
+private fun CompletedActions(
+    onShare: () -> Unit,
+    onComingSoon: (String) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ActionButton("Compartir\nactividad", Icons.Default.Share, ChalkinTeal, Modifier.weight(1f), onShare)
+        OutlinedActionButton("Subir a\nStrava", Icons.Default.Upload, ChalkinOrange, Modifier.weight(1f)) {
+            onComingSoon("Subir a Strava desde la app llegará en la siguiente fase.")
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ActionButton("Editar\nactividad", Icons.Default.Edit, ChalkinTeal, Modifier.weight(1f)) {
+            onComingSoon("La edición de sesiones desde la app llegará en la siguiente fase.")
+        }
+        ActionButton("Eliminar\nsesión", Icons.Default.Delete, Color(0xFFEF4444), Modifier.weight(1f)) {
+            onComingSoon("Borrar una sesión sincronizada se hará desde la web en esta fase.")
+        }
     }
 }
 
@@ -372,120 +542,7 @@ private fun OutlinedActionButton(
     ) {
         Icon(icon, contentDescription = null, tint = color)
         Spacer(Modifier.width(5.dp))
-        Text(label, color = color, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun AddAscentDialog(
-    grades: List<GradeEntity>,
-    onDismiss: () -> Unit,
-    onSave: (gradeId: Int, status: String, attempts: Int, notes: String?) -> Unit,
-) {
-    var gradeId by remember { mutableStateOf<Int?>(null) }
-    var status by remember { mutableStateOf(AscentStatus.SEND) }
-    var attempts by remember { mutableStateOf("1") }
-    var notes by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.session_add_ascent)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    stringResource(R.string.session_choose_grade),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ChalkinMuted,
-                )
-                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
-                    modifier = Modifier.height(220.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(grades.size) { index ->
-                        val grade = grades[index]
-                        GradeChip(
-                            grade = grade,
-                            selected = grade.id == gradeId,
-                            onClick = { gradeId = grade.id },
-                        )
-                    }
-                }
-                androidx.compose.foundation.lazy.LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(AscentStatus.labels.size) { index ->
-                        val option = AscentStatus.labels[index]
-                        FilterChip(
-                            selected = status == option,
-                            onClick = { status = option },
-                            label = { Text(statusLabel(option)) },
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = attempts,
-                    onValueChange = { value -> attempts = value.filter(Char::isDigit).take(2) },
-                    label = { Text("Intentos") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text(stringResource(R.string.session_notes)) },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    gradeId?.let {
-                        onSave(it, status, attempts.toIntOrNull()?.coerceAtLeast(1) ?: 1, notes)
-                    }
-                },
-                enabled = gradeId != null,
-            ) {
-                Text(stringResource(R.string.session_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
-        },
-    )
-}
-
-@Composable
-private fun GradeChip(grade: GradeEntity, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        color = if (selected) ChalkinOrange.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) ChalkinOrange else ChalkinBorder,
-                shape = RoundedCornerShape(10.dp),
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            GradeDot(grade.colorHex, 14.dp)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = grade.label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-            )
-        }
+        Text(label, color = color, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 
@@ -507,7 +564,7 @@ private fun longDate(epochMs: Long): String =
     Instant.ofEpochMilli(epochMs)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es")))
-        .replaceFirstChar { it.uppercase() }
+        .replaceFirstChar { it.lowercase() }
 
 private fun durationMinutes(start: Long, end: Long): Long =
     ((end - start) / 60_000).coerceAtLeast(0)

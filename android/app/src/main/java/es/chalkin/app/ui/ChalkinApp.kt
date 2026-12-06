@@ -1,5 +1,6 @@
 package es.chalkin.app.ui
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -26,6 +27,7 @@ import es.chalkin.app.ui.me.MeScreen
 import es.chalkin.app.ui.sense.SenseScreen
 import es.chalkin.app.ui.session.SessionScreen
 import es.chalkin.app.ui.stats.StatsScreen
+import es.chalkin.app.ui.wrapped.WrappedScreen
 import es.chalkin.app.ui.theme.ChalkinBackground
 
 @Composable
@@ -49,6 +51,7 @@ private fun MainNavigation(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
+    val fullScreen = route == "wrapped"
 
     fun goTop(route: String) {
         navController.navigate(route) {
@@ -62,18 +65,23 @@ private fun MainNavigation(
 
     Scaffold(
         containerColor = ChalkinBackground,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
-            ChalkinHeader(
-                username = username,
-                onProfile = { goTop("me") },
-                onLogout = onLogout,
-            )
+            if (!fullScreen) {
+                ChalkinHeader(
+                    username = username,
+                    onProfile = { goTop("me") },
+                    onLogout = onLogout,
+                )
+            }
         },
         bottomBar = {
-            ChalkinBottomBar(
-                currentRoute = route,
-                onNavigate = ::goTop,
-            )
+            if (!fullScreen) {
+                ChalkinBottomBar(
+                    currentRoute = route,
+                    onNavigate = ::goTop,
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
@@ -86,6 +94,7 @@ private fun MainNavigation(
                     onOpenSession = { id -> navController.navigate("session/$id") },
                     onOpenFeed = { goTop("feed") },
                     onOpenCompetitions = { navController.navigate("competitions") },
+                    onOpenWrapped = { navController.navigate("wrapped") },
                 )
             }
             composable("me") {
@@ -112,6 +121,9 @@ private fun MainNavigation(
             }
             composable("competitions") {
                 CompetitionsScreen(onBack = { navController.popBackStack() })
+            }
+            composable("wrapped") {
+                WrappedScreen(onClose = { navController.popBackStack() })
             }
         }
     }

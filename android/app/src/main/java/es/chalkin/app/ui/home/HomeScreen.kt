@@ -84,6 +84,7 @@ fun HomeScreen(
     onOpenSession: (Long) -> Unit,
     onOpenFeed: () -> Unit,
     onOpenCompetitions: () -> Unit,
+    onOpenWrapped: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -193,6 +194,36 @@ fun HomeScreen(
             Spacer(Modifier.height(16.dp))
             Hairline()
             Spacer(Modifier.height(16.dp))
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenWrapped)
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "CHALKIN WRAPPED ${state.summary?.let { "" } ?: ""}2026",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChalkinOrange,
+                    )
+                    Text(
+                        "Vuelve a ver tu año en vertical",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = ChalkinMuted,
+                )
+            }
+            Hairline()
+            Spacer(Modifier.height(8.dp))
         }
 
         if (state.pending > 0) {
