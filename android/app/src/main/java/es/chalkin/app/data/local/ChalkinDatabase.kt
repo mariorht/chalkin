@@ -1,0 +1,173 @@
+package es.chalkin.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface CatalogDao {
+    @Query("SELECT * FROM gyms ORDER BY name COLLATE NOCASE")
+    fun observeGyms(): Flow<List<GymEntity>>
+
+    @Query("SELECT * FROM grades WHERE gymId = :gymId AND isActive = 1 ORDER BY `order`, relativeDifficulty")
+    fun observeGrades(gymId: Int): Flow<List<GradeEntity>>
+
+    @Query("SELECT * FROM grades WHERE gymId = :gymId AND isActive = 1 ORDER BY `order`, relativeDifficulty")
+    suspend fun gradesOnce(gymId: Int): List<GradeEntity>
+
+    @Query("SELECT * FROM gyms WHERE id = :id")
+    suspend fun gym(id: Int): GymEntity?
+
+    @Query("SELECT * FROM grades WHERE id = :id")
+    suspend fun grade(id: Int): GradeEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGyms(gyms: List<GymEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGrades(grades: List<GradeEntity>)
+
+    @Query("SELECT COUNT(*) FROM gyms")
+    suspend fun gymCount(): Int
+}
+
+@Dao
+interface SessionDao {
+    @Insert
+    suspend fun insertSession(session: LocalSessionEntity): Long
+
+    @Update
+    suspend fun updateSession(session: LocalSessionEntity)
+
+    @Insert
+    suspend fun insertAscent(ascent: LocalAscentEntity): Long
+
+    @Update
+    suspend fun updateAscent(ascent: LocalAscentEntity)
+
+    @Transaction
+    @Query("SELECT * FROM local_sessions ORDER BY startedAt DESC")
+    fun observeSessions(): Flow<List<SessionWithAscents>>
+
+    @Transaction
+    @Query("SELECT * FROM local_sessions WHERE localId = :localId")
+    fun observeSession(localId: Long): Flow<SessionWithAscents?>
+
+    @Transaction
+    @Query("SELECT * FROM local_sessions WHERE localId = :localId")
+    suspend fun session(localId: Long): SessionWithAscents?
+
+    @Transaction
+    @Query("SELECT * FROM local_sessions WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    suspend fun activeSession(): SessionWithAscents?
+
+    @Transaction
+    @Query(
+        """
+        SELECT DISTINCT s.* FROM local_sessions s
+        LEFT JOIN local_ascents a ON a.sessionLocalId = s.localId
+        WHERE s.syncState != 'SYNCED' OR a.syncState != 'SYNCED'
+        ORDER BY s.startedAt ASC
+        """
+    )
+    suspend fun sessionsNeedingSync(): List<SessionWithAscents>
+
+    @Query("SELECT COUNT(*) FROM local_sessions WHERE syncState != 'SYNCED'")
+    fun observePendingSessions(): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM local_ascents a
+        JOIN local_sessions s ON s.localId = a.sessionLocalId
+        WHERE a.syncState != 'SYNCED'
+        """
+    )
+    fun observePendingAscents(): Flow<Int>
+
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM local_sessions WHERE syncState != 'SYNCED') +
+            (SELECT COUNT(*) FROM local_ascents WHERE syncState != 'SYNCED')
+        """
+    )
+    fun observePendingCount(): Flow<Int>
+
+    @Query("UPDATE local_sessions SET syncState = 'PENDING', lastError = NULL WHERE localId = :localId")
+    suspend fun markSessionPending(localId: Long)
+
+    @Query(
+        """
+        UPDATE local_sessions
+        SET serverId = :serverId, syncState = 'SYNCED', lastError = NULL
+        WHERE localId = :localId
+        """
+    )
+    suspend fun markSessionSynced(localId: Long, serverId: Int?)
+
+    @Query(
+        """
+        UPDATE local_sessions
+        SET syncState = 'ERROR', lastError = :error
+        WHERE localId = :localId
+        """
+    )
+    suspend fun markSessionError(localId: Long, error: String?)
+
+    @Query(
+        """
+        UPDATE local_ascents
+        SET syncState = 'SYNCED', lastError = NULL
+        WHERE sessionLocalId = :localId
+        """
+    )
+    suspend fun markAscentsSynced(localId: Long)
+
+    @Query(
+        """
+        UPDATE local_ascents
+        SET syncState = 'ERROR', lastError = :error
+        WHERE sessionLocalId = :localId
+        """
+    )
+    suspend fun markAscentsError(localId: Long, error: String?)
+
+    @Query("SELECT COUNT(*) FROM local_sessions")
+    suspend fun sessionCount(): Int
+
+    @Query("SELECT COUNT(*) FROM local_sessions WHERE date LIKE :yearPrefix || '%'")
+    suspend fun sessionCountForYear(yearPrefix: String): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM local_ascents a
+        JOIN local_sessions s ON s.localId = a.sessionLocalId
+        WHERE s.date LIKE :yearPrefix || '%'
+        AND a.status IN ('flash', 'send', 'repeat')
+        """
+    )
+    suspend fun blockCountForYear(yearPrefix: String): Int
+}
+
+@androidx.room.Database(
+    entities = [
+        GymEntity::class,
+        GradeEntity::class,
+        LocalSessionEntity::class,
+        LocalAscentEntity::class,
+    ],
+    version = 1,
+    exportSchema = true,
+)
+abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
+    abstract fun catalogDao(): CatalogDao
+    abstract fun sessionDao(): SessionDao
+
+    companion object {
+        const val NAME = "chalkin.db"
+    }
+}

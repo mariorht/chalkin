@@ -8,8 +8,9 @@ venv/
 **/__pycache__/
 *.pyc
 *.db
-data/
-uploads/
+/data/
+/uploads/
+src/data/
 .DS_Store
 # SSL certificates (producción)
 nginx/ssl/
