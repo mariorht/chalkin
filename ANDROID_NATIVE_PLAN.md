@@ -118,7 +118,7 @@ Pendiente inmediato:
 
 - Servicio BLE en primer plano.
 - Refresh tokens web/móvil.
-- Feed, amigos, ligas, Wrapped, perfil completo, notificaciones locales.
-- Admin, invitaciones, edición de gimnasios y Strava.
+- Perfil editable, notificaciones locales y acciones de Strava/editar/eliminar.
+- Admin, invitaciones y edición de gimnasios.
 - Target SDK 36 y migraciones Room reales antes de publicar.
 
