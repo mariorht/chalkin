@@ -1,7 +1,9 @@
 package es.chalkin.app.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,18 +13,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,29 +49,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.R
 import es.chalkin.app.data.local.SessionWithAscents
 import es.chalkin.app.data.local.SyncState
+import es.chalkin.app.data.remote.CompetitionDto
+import es.chalkin.app.ui.components.FlatStat
+import es.chalkin.app.ui.components.Hairline
+import es.chalkin.app.ui.components.SectionKicker
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinDark
+import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
+import es.chalkin.app.ui.theme.ChalkinNavy
 import es.chalkin.app.ui.theme.ChalkinOrange
 import es.chalkin.app.ui.theme.ChalkinSuccess
+import es.chalkin.app.ui.theme.ChalkinTeal
 import es.chalkin.app.ui.theme.ChalkinWarning
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 @Composable
 fun HomeScreen(
     onOpenSession: (Long) -> Unit,
+    onOpenFeed: () -> Unit,
+    onOpenCompetitions: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -71,85 +98,144 @@ fun HomeScreen(
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 18.dp,
+            bottom = 24.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column {
-                    Text(
-                        text = "CHALKIN",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ChalkinOrange,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.home_hello, state.username ?: ""),
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
-                }
-                if (state.pending > 0) {
-                    Surface(
-                        color = ChalkinWarning.copy(alpha = 0.14f),
-                        shape = CircleShape,
-                        modifier = Modifier.padding(top = 6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.sync_pending, state.pending),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ChalkinWarning,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
-                    }
-                }
+            SectionKicker("Resumen")
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                DashboardStat(
+                    icon = Icons.Default.LocalFireDepartment,
+                    label = "SENDS ESTA\nSEMANA",
+                    value = state.sendsThisWeek.toString(),
+                    valueColor = ChalkinOrange,
+                    modifier = Modifier.weight(1f),
+                )
+                DashboardStat(
+                    icon = Icons.Default.Bolt,
+                    label = "FLASHES",
+                    value = state.flashesThisWeek.toString(),
+                    modifier = Modifier.weight(1f),
+                )
             }
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                DashboardStat(
+                    icon = Icons.Default.CalendarMonth,
+                    label = "SESIONES\nTOTALES",
+                    value = state.totalSessions.toString(),
+                    modifier = Modifier.weight(1f),
+                )
+                DashboardStat(
+                    icon = Icons.Default.EmojiEvents,
+                    label = "GRADO MÁXIMO",
+                    value = state.maxGrade,
+                    modifier = Modifier.weight(1f),
+                    big = true,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Hairline()
+            Spacer(Modifier.height(16.dp))
         }
 
         item {
             val active = state.active
-            if (active != null) {
-                ActiveSessionCard(
-                    session = active,
-                    gymName = state.gymName(active.session.gymId),
-                    onOpen = { onOpenSession(active.session.localId) },
-                )
-            } else {
-                Button(
-                    onClick = { showStart = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (active != null) {
+                    Button(
+                        onClick = { onOpenSession(active.session.localId) },
+                        modifier = Modifier
+                            .weight(2f)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ChalkinSuccess),
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Continuar actividad", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = { showStart = true },
+                        modifier = Modifier
+                            .weight(2f)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.home_start), fontWeight = FontWeight.Bold)
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenFeed,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(R.string.home_start))
+                    Icon(Icons.Default.People, contentDescription = "Amigos")
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            Hairline()
+            Spacer(Modifier.height(16.dp))
         }
 
         if (state.pending > 0) {
             item {
-                TextButton(onClick = viewModel::syncNow) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
-                    Spacer(Modifier.size(6.dp))
-                    Text(stringResource(R.string.sync_now))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.sync_pending, state.pending),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ChalkinWarning,
+                    )
+                    TextButton(onClick = viewModel::syncNow) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.sync_now))
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
 
         item {
-            Text(
-                text = "TU HISTORIAL",
-                style = MaterialTheme.typography.labelMedium,
-                color = ChalkinMuted,
-                modifier = Modifier.padding(top = 8.dp),
+            CompetitionCard(
+                competitions = state.competitions,
+                onOpenAll = onOpenCompetitions,
             )
+            Spacer(Modifier.height(22.dp))
+        }
+
+        item {
+            CalendarSection(
+                dates = state.calendarDates,
+                onMonthChange = {},
+            )
+            Spacer(Modifier.height(22.dp))
+        }
+
+        item {
+            SectionKicker("Tus sesiones")
+            Spacer(Modifier.height(8.dp))
         }
 
         if (state.sessions.isEmpty()) {
@@ -161,7 +247,7 @@ fun HomeScreen(
                 )
             }
         } else {
-            items(state.sessions, key = { it.session.localId }) { item ->
+            items(state.sessions.take(5), key = { it.session.localId }) { item ->
                 SessionRow(
                     item = item,
                     gymName = state.gymName(item.session.gymId),
@@ -189,39 +275,251 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ActiveSessionCard(
-    session: SessionWithAscents,
-    gymName: String,
-    onOpen: () -> Unit,
+private fun DashboardStat(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = ChalkinInk,
+    big: Boolean = false,
+) {
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = ChalkinMuted,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = ChalkinMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = value,
+            style = if (big) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
+            color = valueColor,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun CompetitionCard(
+    competitions: List<CompetitionDto>,
+    onOpenAll: () -> Unit,
 ) {
     Surface(
-        color = ChalkinDark,
-        shape = MaterialTheme.shapes.large,
+        color = ChalkinNavy,
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(18.dp)) {
-            Text(
-                text = "EN CURSO",
-                style = MaterialTheme.typography.labelSmall,
-                color = ChalkinOrange,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = gymName,
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White,
-            )
-            Text(
-                text = registeredLabel(session.ascents.size),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.65f),
-            )
-            Spacer(Modifier.height(14.dp))
-            Button(
-                onClick = onOpen,
-                colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.home_continue))
+                Text(
+                    text = "Ligas",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Ver todas",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ChalkinTeal,
+                    modifier = Modifier.clickable(onClick = onOpenAll),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            if (competitions.isEmpty()) {
+                Text(
+                    text = "No hay ligas publicadas.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.65f),
+                )
+            } else {
+                competitions.take(2).forEach { competition ->
+                    val today = LocalDate.now()
+                    val end = runCatching { LocalDate.parse(competition.endDate) }.getOrNull()
+                    val start = runCatching { LocalDate.parse(competition.startDate) }.getOrNull()
+                    val finished = competition.status == "finished" || (end != null && end < today)
+                    val upcoming = !finished && start != null && start > today
+                    val group = when {
+                        finished -> "FINALIZADAS"
+                        upcoming -> "PRÓXIMAS"
+                        else -> "EN CURSO"
+                    }
+                    Text(
+                        text = group,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.48f),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = competition.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (finished) {
+                                "terminó ${shortDate(competition.endDate)}"
+                            } else if (upcoming) {
+                                "empieza ${shortDate(competition.startDate)}"
+                            } else {
+                                "hasta ${shortDate(competition.endDate)}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.62f),
+                        )
+                    }
+                    Text(
+                        text = competition.gymName ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.62f),
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarSection(
+    dates: List<LocalDate>,
+    onMonthChange: (Int) -> Unit,
+) {
+    var month by remember { mutableStateOf(YearMonth.now()) }
+    val activeDates = remember(dates) { dates.toSet() }
+    val streak = remember(dates) { consecutiveWeeks(dates) }
+    val firstDay = month.atDay(1)
+    val offset = firstDay.dayOfWeek.value - 1
+    val days = month.lengthOfMonth()
+    val rows = ((offset + days) + 6) / 7
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.CalendarMonth,
+                contentDescription = null,
+                tint = ChalkinTeal,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Calendario de actividad",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Surface(color = ChalkinOrange, shape = CircleShape) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "$streak semanas",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                )
+            }
+        }
+    }
+
+    Spacer(Modifier.height(14.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = { month = month.minusMonths(1); onMonthChange(-1) }) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mes anterior")
+        }
+        Text(
+            text = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.forLanguageTag("es")))
+                .replaceFirstChar { it.uppercase() },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        IconButton(onClick = { month = month.plusMonths(1); onMonthChange(1) }) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Mes siguiente")
+        }
+    }
+
+    Row(Modifier.fillMaxWidth()) {
+        listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom").forEach {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = ChalkinMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+
+    repeat(rows) { row ->
+        Row(Modifier.fillMaxWidth()) {
+            repeat(7) { column ->
+                val dayNumber = row * 7 + column - offset + 1
+                val date = runCatching { month.atDay(dayNumber) }.getOrNull()
+                val active = date != null && date in activeDates
+                val today = date == LocalDate.now()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .padding(2.dp)
+                        .background(
+                            color = when {
+                                active -> ChalkinOrange.copy(alpha = 0.16f)
+                                else -> Color.Transparent
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                        )
+                        .then(
+                            if (today) Modifier.background(Color.Transparent) else Modifier
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (date != null) {
+                        Text(
+                            text = dayNumber.toString(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (active) ChalkinOrange else ChalkinMuted,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                }
             }
         }
     }
@@ -237,7 +535,7 @@ private fun SessionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -247,7 +545,7 @@ private fun SessionRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = formatDate(item.session.date),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = ChalkinMuted,
                 )
                 Text(
@@ -261,31 +559,22 @@ private fun SessionRow(
                     color = ChalkinMuted,
                 )
             }
-            SyncBadge(item.session.syncState)
+            Text(
+                text = when (item.session.syncState) {
+                    SyncState.SYNCED -> "Sincronizada"
+                    SyncState.ERROR -> "Error"
+                    else -> "Pendiente"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = when (item.session.syncState) {
+                    SyncState.SYNCED -> ChalkinSuccess
+                    SyncState.ERROR -> MaterialTheme.colorScheme.error
+                    else -> ChalkinWarning
+                },
+            )
         }
-        Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = ChalkinBorder)
-    }
-}
-
-@Composable
-private fun SyncBadge(state: String) {
-    val color = when (state) {
-        SyncState.SYNCED -> ChalkinSuccess
-        SyncState.ERROR -> MaterialTheme.colorScheme.error
-        else -> ChalkinWarning
-    }
-    Surface(color = color.copy(alpha = 0.12f), shape = CircleShape) {
-        Text(
-            text = when (state) {
-                SyncState.SYNCED -> stringResource(R.string.home_synced)
-                SyncState.ERROR -> "Error"
-                else -> stringResource(R.string.home_pending)
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = color,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+        Spacer(Modifier.height(8.dp))
+        Hairline()
     }
 }
 
@@ -311,7 +600,7 @@ private fun StartSessionDialog(
                 TextButton(onClick = onStartHome, modifier = Modifier.fillMaxWidth()) {
                     Text("Entrenar en casa")
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = ChalkinBorder)
                 if (gyms.isEmpty()) {
                     Text(
                         text = stringResource(R.string.gyms_empty),
@@ -353,14 +642,33 @@ private fun StartSessionDialog(
     )
 }
 
+private fun consecutiveWeeks(dates: List<LocalDate>): Int {
+    if (dates.isEmpty()) return 0
+    val weeks = dates.map {
+        val fields = WeekFields.ISO
+        it.get(fields.weekBasedYear()) to it.get(fields.weekOfWeekBasedYear())
+    }.distinct().sortedWith(compareBy({ it.first }, { it.second }))
+    var best = 1
+    var current = 1
+    for (i in 1 until weeks.size) {
+        val (py, pw) = weeks[i - 1]
+        val (y, w) = weeks[i]
+        val consecutive = (y == py && w == pw + 1) || (y == py + 1 && pw >= 52 && w == 1)
+        current = if (consecutive) current + 1 else 1
+        best = maxOf(best, current)
+    }
+    return best
+}
+
 private fun blocksLabel(count: Int): String =
     "$count bloque${if (count == 1) "" else "s"}"
-
-private fun registeredLabel(count: Int): String =
-    blocksLabel(count) + if (count == 1) " registrado" else " registrados"
 
 private fun formatDate(iso: String): String = runCatching {
     LocalDate.parse(iso).format(
         DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es"))
     )
+}.getOrDefault(iso)
+
+private fun shortDate(iso: String): String = runCatching {
+    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es")))
 }.getOrDefault(iso)

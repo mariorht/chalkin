@@ -5,21 +5,38 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.AuthRepository
 import es.chalkin.app.data.SessionRepository
+import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.UserProfileDto
 import es.chalkin.app.sync.SyncScheduler
+import java.time.Year
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class MeUiState(
+    val loading: Boolean = true,
+    val profile: UserProfileDto? = null,
+    val localSessions: Int = 0,
+    val localBlocks: Int = 0,
+    val error: String? = null,
+)
 
 @HiltViewModel
 class MeViewModel @Inject constructor(
     private val auth: AuthRepository,
-    sessions: SessionRepository,
+    private val api: ChalkinApi,
+    private val sessions: SessionRepository,
     private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
     val username: String? = auth.username()
     val email: String? = auth.email()
-    val profilePicture: String? = auth.profilePicture()
+
+    private val _ui = MutableStateFlow(MeUiState())
+    val ui = _ui.asStateFlow()
 
     val pending: StateFlow<Int> = sessions.pendingCount.stateIn(
         scope = viewModelScope,
@@ -27,11 +44,39 @@ class MeViewModel @Inject constructor(
         initialValue = 0,
     )
 
-    fun syncNow() {
-        syncScheduler.enqueueNow()
+    init {
+        refresh()
     }
 
-    fun logout() {
-        auth.logout()
+    fun refresh() {
+        viewModelScope.launch {
+            val local = sessions.statsForYear(Year.now().value)
+            _ui.value = _ui.value.copy(
+                localSessions = local.sessions,
+                localBlocks = local.blocks,
+            )
+            val userId = auth.userId()
+            if (userId == null) {
+                _ui.value = _ui.value.copy(loading = false)
+                return@launch
+            }
+            try {
+                val profile = api.userProfile(userId)
+                _ui.value = _ui.value.copy(
+                    loading = false,
+                    profile = profile,
+                    error = null,
+                )
+            } catch (error: Exception) {
+                _ui.value = _ui.value.copy(
+                    loading = false,
+                    error = "Sin conexión: mostrando datos locales.",
+                )
+            }
+        }
+    }
+
+    fun syncNow() {
+        syncScheduler.enqueueNow()
     }
 }

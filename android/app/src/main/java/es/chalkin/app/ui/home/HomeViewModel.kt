@@ -8,7 +8,12 @@ import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.SessionRepository
 import es.chalkin.app.data.local.GymEntity
 import es.chalkin.app.data.local.SessionWithAscents
+import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.CompetitionDto
+import es.chalkin.app.data.remote.FeedItemDto
+import es.chalkin.app.data.remote.StatsDto
 import es.chalkin.app.sync.SyncScheduler
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,9 +29,24 @@ data class HomeUiState(
     val gyms: List<GymEntity> = emptyList(),
     val pending: Int = 0,
     val active: SessionWithAscents? = null,
+    val summary: StatsDto? = null,
+    val competitions: List<CompetitionDto> = emptyList(),
+    val calendarDates: List<LocalDate> = emptyList(),
 ) {
     fun gymName(gymId: Int?): String =
         gyms.firstOrNull { it.id == gymId }?.name ?: "Entrenamiento en casa"
+
+    val totalSessions: Int
+        get() = summary?.totalSessions ?: sessions.size
+
+    val sendsThisWeek: Int
+        get() = summary?.sendsThisWeek ?: 0
+
+    val flashesThisWeek: Int
+        get() = summary?.flashesThisWeek ?: 0
+
+    val maxGrade: String
+        get() = summary?.maxGradeLabel ?: summary?.maxGradeEver ?: "—"
 }
 
 @HiltViewModel
@@ -34,23 +54,43 @@ class HomeViewModel @Inject constructor(
     private val sessions: SessionRepository,
     private val catalog: CatalogRepository,
     private val auth: AuthRepository,
+    private val api: ChalkinApi,
     private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
     private val _startedSession = MutableStateFlow<Long?>(null)
     val startedSession = _startedSession.asStateFlow()
 
+    private data class RemoteHome(
+        val stats: StatsDto? = null,
+        val competitions: List<CompetitionDto> = emptyList(),
+        val dates: List<LocalDate> = emptyList(),
+    )
+
+    private val remote = MutableStateFlow(RemoteHome())
+
     val ui: StateFlow<HomeUiState> = combine(
-        sessions.sessions,
-        sessions.pendingCount,
-        catalog.gyms,
-        MutableStateFlow(auth.username()),
-    ) { sessionList, pending, gymList, username ->
+        combine(
+            sessions.sessions,
+            sessions.pendingCount,
+            catalog.gyms,
+        ) { sessionList, pending, gymList ->
+            Triple(sessionList, pending, gymList)
+        },
+        remote,
+    ) { local, remoteData ->
+        val (sessionList, pending, gymList) = local
+        val localDates = sessionList.mapNotNull {
+            runCatching { LocalDate.parse(it.session.date) }.getOrNull()
+        }
         HomeUiState(
-            username = username ?: auth.username(),
+            username = auth.username(),
             sessions = sessionList,
             gyms = gymList,
             pending = pending,
             active = sessionList.firstOrNull { it.session.endedAt == null },
+            summary = remoteData.stats,
+            competitions = remoteData.competitions,
+            calendarDates = (localDates + remoteData.dates).distinct().sorted(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -67,6 +107,20 @@ class HomeViewModel @Inject constructor(
             auth.refreshProfile()
             catalog.refresh()
             syncScheduler.enqueue()
+            try {
+                val summary = api.stats()
+                val competitions = api.competitions()
+                val feed = api.feed()
+                remote.value = RemoteHome(
+                    stats = summary,
+                    competitions = competitions,
+                    dates = feed.items
+                        .filter { it.isOwn }
+                        .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() },
+                )
+            } catch (_: Exception) {
+                // Offline: keep the cached local data and the last summary.
+            }
         }
     }
 
