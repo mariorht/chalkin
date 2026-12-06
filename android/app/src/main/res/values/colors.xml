@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="chalkin_background">#F7F7F7</color>
+    <color name="chalkin_dark">#1A1A2E</color>
+    <color name="chalkin_orange">#FF6B35</color>
+    <color name="white">#FFFFFF</color>
+</resources>

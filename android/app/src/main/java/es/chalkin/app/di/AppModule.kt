@@ -1,0 +1,79 @@
+package es.chalkin.app.di
+
+import android.content.Context
+import androidx.room.Room
+import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import es.chalkin.app.BuildConfig
+import es.chalkin.app.data.AuthInterceptor
+import es.chalkin.app.data.local.CatalogDao
+import es.chalkin.app.data.local.ChalkinDatabase
+import es.chalkin.app.data.local.SessionDao
+import es.chalkin.app.data.remote.ChalkinApi
+import javax.inject.Singleton
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import java.util.concurrent.TimeUnit
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+    @Provides
+    @Singleton
+    fun database(@ApplicationContext context: Context): ChalkinDatabase =
+        Room.databaseBuilder(context, ChalkinDatabase::class.java, ChalkinDatabase.NAME)
+            .fallbackToDestructiveMigration()
+            .build()
+
+    @Provides
+    fun catalogDao(db: ChalkinDatabase): CatalogDao = db.catalogDao()
+
+    @Provides
+    fun sessionDao(db: ChalkinDatabase): SessionDao = db.sessionDao()
+
+    @Provides
+    @Singleton
+    fun json(): Json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+    }
+
+    @Provides
+    @Singleton
+    fun okHttpClient(authInterceptor: AuthInterceptor): OkHttpClient {
+        val builder = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(authInterceptor)
+        if (BuildConfig.DEBUG) {
+            builder.addInterceptor(
+                HttpLoggingInterceptor().apply {
+                    level = HttpLoggingInterceptor.Level.BASIC
+                }
+            )
+        }
+        return builder.build()
+    }
+
+    @Provides
+    @Singleton
+    fun retrofit(client: OkHttpClient, json: Json): Retrofit =
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.API_BASE_URL)
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+
+    @Provides
+    @Singleton
+    fun api(retrofit: Retrofit): ChalkinApi = retrofit.create(ChalkinApi::class.java)
+}
