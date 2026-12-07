@@ -30,6 +30,21 @@ interface ChalkinApi {
     @GET("api/gyms/{id}")
     suspend fun gym(@Path("id") id: Int): GymWithGradesDto
 
+    @POST("api/gyms")
+    suspend fun createGym(@Body body: GymCreateDto): GymDto
+
+    @PATCH("api/gyms/{id}")
+    suspend fun updateGym(@Path("id") id: Int, @Body body: GymUpdateDto): GymDto
+
+    @POST("api/grades")
+    suspend fun createGrade(@Body body: GradeCreateDto): GradeDto
+
+    @PATCH("api/grades/{id}")
+    suspend fun updateGrade(@Path("id") id: Int, @Body body: GradeUpdateDto): GradeDto
+
+    @DELETE("api/grades/{id}")
+    suspend fun deleteGrade(@Path("id") id: Int)
+
     @POST("api/sync")
     suspend fun sync(@Body body: SyncRequestDto): SyncResponseDto
 
@@ -45,11 +60,35 @@ interface ChalkinApi {
     @GET("api/social/feed")
     suspend fun feed(): FeedResponseDto
 
+    @GET("api/social/friends")
+    suspend fun friends(): List<FriendDto>
+
+    @GET("api/social/friends/requests")
+    suspend fun friendRequests(): List<FriendshipRequestDto>
+
+    @GET("api/social/search")
+    suspend fun searchUsers(@Query("q") query: String): List<UserSearchResultDto>
+
+    @POST("api/social/friends")
+    suspend fun sendFriendRequest(@Body body: FriendshipCreateDto): FriendshipRequestDto
+
+    @POST("api/social/friends/requests/{id}/accept")
+    suspend fun acceptFriendRequest(@Path("id") id: Int): FriendshipRequestDto
+
+    @POST("api/social/friends/requests/{id}/reject")
+    suspend fun rejectFriendRequest(@Path("id") id: Int)
+
+    @DELETE("api/social/friends/{id}")
+    suspend fun removeFriend(@Path("id") friendId: Int)
+
     @GET("api/social/users/{id}")
     suspend fun userProfile(@Path("id") id: Int): UserProfileDto
 
     @GET("api/competitions")
     suspend fun competitions(): List<CompetitionDto>
+
+    @GET("api/competitions/{id}/leaderboard")
+    suspend fun competitionLeaderboard(@Path("id") id: Int): CompetitionLeaderboardDto
 
     @GET("api/sessions")
     suspend fun sessions(
@@ -69,8 +108,14 @@ interface ChalkinApi {
     @DELETE("api/sessions/{id}")
     suspend fun deleteSession(@Path("id") id: Int)
 
+    @DELETE("api/sessions/exercises/{id}")
+    suspend fun deleteExercise(@Path("id") id: Int)
+
+    @POST("api/strava/upload-session/{id}")
+    suspend fun uploadSessionToStrava(@Path("id") id: Int): StravaUploadDto
+
     @PATCH("api/auth/me")
-    suspend fun updateProfile(@Body body: ProfileUpdateDto): UserDto
+    suspend fun updateProfile(@Body body: kotlinx.serialization.json.JsonObject): UserDto
 
     @Multipart
     @POST("api/auth/me/picture")
@@ -85,6 +130,9 @@ interface ChalkinApi {
     suspend fun friendsLeaderboard(@Query("period") period: String): FriendsLeaderboardDto
 
     @GET("api/stats/wrapped")
-    suspend fun wrapped(): WrappedDto
+    suspend fun wrapped(@Query("year") year: Int? = null): WrappedDto
+
+    @GET("api/stats/wrapped/summary")
+    suspend fun wrappedSummary(@Query("year") year: Int? = null): WrappedSummaryDto
 }
 

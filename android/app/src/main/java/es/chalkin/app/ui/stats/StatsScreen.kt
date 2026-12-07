@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.data.remote.FriendsGymDto
 import es.chalkin.app.ui.components.GradeDot
@@ -58,6 +59,10 @@ import java.util.Locale
 @Composable
 fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
 
     Column(
         modifier = Modifier
@@ -349,8 +354,9 @@ private fun YearStats(state: StatsUiState) {
     if (months.isEmpty()) {
         Text("Aún no hay datos mensuales.", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
     } else {
-        val max = months.maxOfOrNull { it.uniqueAscents.coerceAtLeast(it.sends) }
-            ?.coerceAtLeast(1) ?: 1
+        val max = months.maxOfOrNull {
+            if (it.uniqueAscents > 0) it.uniqueAscents else it.sends
+        }?.coerceAtLeast(1) ?: 1
         Row(
             modifier = Modifier.fillMaxWidth().height(170.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),

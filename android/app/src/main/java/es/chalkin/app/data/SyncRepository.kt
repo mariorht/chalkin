@@ -1,12 +1,14 @@
 package es.chalkin.app.data
 
 import es.chalkin.app.data.local.LocalAscentEntity
+import es.chalkin.app.data.local.LocalExerciseEntity
 import es.chalkin.app.data.local.LocalSessionEntity
 import es.chalkin.app.data.local.SessionDao
 import es.chalkin.app.data.local.SessionWithAscents
 import es.chalkin.app.data.local.SyncState
 import es.chalkin.app.data.remote.ChalkinApi
 import es.chalkin.app.data.remote.SyncAscentDto
+import es.chalkin.app.data.remote.SyncExerciseDto
 import es.chalkin.app.data.remote.SyncRequestDto
 import es.chalkin.app.data.remote.SyncSessionDto
 import java.time.Instant
@@ -58,6 +60,7 @@ class SyncRepository @Inject constructor(
                     synced += 1
                     dao.markSessionSynced(local.session.localId, result.sessionId)
                     dao.markAscentsSynced(local.session.localId)
+                    dao.markExercisesSynced(local.session.localId)
                 }
             }
         }
@@ -89,10 +92,32 @@ class SyncRepository @Inject constructor(
                     startedAt = started,
                     endedAt = parseServerTime(detail.endedAt),
                     title = detail.title,
+                    subtitle = detail.subtitle,
                     notes = detail.notes,
                     syncState = SyncState.SYNCED,
                 )
             )
+            detail.exercises.forEach { exercise ->
+                dao.insertExercise(
+                    LocalExerciseEntity(
+                        clientUuid = "server-exercise-${exercise.id}",
+                        serverId = exercise.id,
+                        sessionLocalId = localId,
+                        exerciseType = exercise.exerciseType,
+                        sets = exercise.sets,
+                        reps = exercise.reps,
+                        weight = exercise.weight,
+                        notes = exercise.notes,
+                        protocol = exercise.protocol,
+                        edgeDepthMm = exercise.edgeDepthMm,
+                        hand = exercise.hand,
+                        grip = exercise.grip,
+                        addedWeightKg = exercise.addedWeightKg,
+                        bodyWeightKg = exercise.bodyWeightKg,
+                        syncState = SyncState.SYNCED,
+                    )
+                )
+            }
             detail.ascents.forEach { ascent ->
                 dao.insertAscent(
                     LocalAscentEntity(
@@ -126,6 +151,11 @@ class SyncRepository @Inject constructor(
         } else {
             ascents.filter { it.syncState != SyncState.SYNCED }
         }
+        val exercises = if (newSession) {
+            exercises
+        } else {
+            exercises.filter { it.syncState != SyncState.SYNCED }
+        }
         return SyncSessionDto(
             clientUuid = session.clientUuid,
             sessionId = session.serverId,
@@ -133,6 +163,7 @@ class SyncRepository @Inject constructor(
             activityType = session.activityType,
             date = session.date,
             title = session.title,
+            subtitle = session.subtitle,
             notes = session.notes,
             startedAt = Instant.ofEpochMilli(session.startedAt).toString(),
             endedAt = session.endedAt?.let { Instant.ofEpochMilli(it).toString() },
@@ -145,6 +176,22 @@ class SyncRepository @Inject constructor(
                     notes = it.notes,
                     competitionId = it.competitionId,
                     competitionBlock = it.competitionBlock,
+                )
+            },
+            exercises = exercises.map {
+                SyncExerciseDto(
+                    clientUuid = it.clientUuid,
+                    exerciseType = it.exerciseType,
+                    sets = it.sets,
+                    reps = it.reps,
+                    weight = it.weight,
+                    notes = it.notes,
+                    protocol = it.protocol,
+                    edgeDepthMm = it.edgeDepthMm,
+                    hand = it.hand,
+                    grip = it.grip,
+                    addedWeightKg = it.addedWeightKg,
+                    bodyWeightKg = it.bodyWeightKg,
                 )
             },
         )

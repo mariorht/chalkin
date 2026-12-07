@@ -1,6 +1,7 @@
 package es.chalkin.app.ui.session
 
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.R
+import es.chalkin.app.data.apiMessage
 import es.chalkin.app.data.local.AscentStatus
 import es.chalkin.app.data.local.GradeEntity
 import es.chalkin.app.data.local.LocalAscentEntity
@@ -97,6 +99,8 @@ fun SessionScreen(
     var showRename by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var renameValue by remember { mutableStateOf("") }
+    var renameSubtitle by remember { mutableStateOf("") }
+    var showExerciseDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
 
@@ -179,6 +183,7 @@ fun SessionScreen(
                         )
                         IconButton(onClick = {
                             renameValue = session.session.title.orEmpty()
+                            renameSubtitle = session.session.subtitle.orEmpty()
                             showRename = true
                         }) {
                             Icon(
@@ -189,6 +194,13 @@ fun SessionScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                    session.session.subtitle?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ChalkinMuted,
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Default.Place,
@@ -310,9 +322,28 @@ fun SessionScreen(
                         CompletedActions(
                             onEdit = {
                                 renameValue = session.session.title.orEmpty()
+                                renameSubtitle = session.session.subtitle.orEmpty()
                                 showRename = true
                             },
                             onDelete = { showDelete = true },
+                            onStrava = {
+                                val serverId = session.session.serverId
+                                if (serverId == null) {
+                                    comingSoon = "Sincroniza la sesión antes de subirla a Strava."
+                                } else {
+                                    viewModel.uploadToStrava(serverId) { result ->
+                                        result.onSuccess { url ->
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                            )
+                                        }.onFailure { error ->
+                                            comingSoon = error.apiMessage(
+                                                "No se pudo subir la sesión a Strava."
+                                            )
+                                        }
+                                    }
+                                }
+                            },
                             onShare = {
                                 val text = "Mi sesión en ${state.gymName}: ${session.ascents.size} bloques."
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -341,6 +372,73 @@ fun SessionScreen(
                     items(session.ascents, key = { it.localId }) { ascent ->
                         val grade = state.grades.firstOrNull { it.id == ascent.gradeId }
                         BlockRow(ascent, grade)
+                    }
+                }
+                item {
+                    Spacer(Modifier.height(22.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Entrenamiento complementario",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        TextButton(onClick = { showExerciseDialog = true }) {
+                            Text("+ Añadir", color = ChalkinOrange)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+                if (session.exercises.isEmpty()) {
+                    item {
+                        Text(
+                            "Sin ejercicios registrados.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinMuted,
+                        )
+                    }
+                } else {
+                    items(session.exercises, key = { "exercise-${it.localId}" }) { exercise ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    exercise.exerciseType.replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                val detail = listOfNotNull(
+                                    exercise.sets?.let { "$it series" },
+                                    exercise.reps?.takeIf { it.isNotBlank() }?.let { "$it reps" },
+                                    exercise.weight?.let { "$it kg" },
+                                    exercise.notes?.takeIf { it.isNotBlank() },
+                                ).joinToString(" · ")
+                                if (detail.isNotBlank()) {
+                                    Text(
+                                        detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ChalkinMuted,
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    viewModel.deleteExercise(exercise.localId, exercise.serverId)
+                                },
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Borrar ejercicio",
+                                    tint = ChalkinMuted,
+                                )
+                            }
+                        }
+                        Hairline()
                     }
                 }
                 item { Spacer(Modifier.height(20.dp)) }
@@ -374,23 +472,42 @@ fun SessionScreen(
         }
     }
 
+    if (showExerciseDialog) {
+        ExerciseDialog(
+            onDismiss = { showExerciseDialog = false },
+            onSave = { type, sets, reps, weight, notes ->
+                viewModel.addExercise(type, sets, reps, weight, notes)
+                showExerciseDialog = false
+            },
+        )
+    }
+
     if (showRename) {
         AlertDialog(
             onDismissRequest = { showRename = false },
             title = { Text("Editar título") },
             text = {
-                OutlinedTextField(
-                    value = renameValue,
-                    onValueChange = { renameValue = it },
-                    label = { Text("Título de la sesión") },
-                    singleLine = true,
-                )
+                Column {
+                    OutlinedTextField(
+                        value = renameValue,
+                        onValueChange = { renameValue = it },
+                        label = { Text("Título de la sesión") },
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = renameSubtitle,
+                        onValueChange = { renameSubtitle = it },
+                        label = { Text("Subtítulo (opcional)") },
+                        singleLine = true,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showRename = false
-                        viewModel.rename(renameValue) {}
+                        viewModel.rename(renameValue, renameSubtitle) {}
                     },
                 ) { Text("Guardar") }
             },
@@ -544,14 +661,13 @@ private fun SessionStat(value: String, label: String, modifier: Modifier = Modif
 private fun CompletedActions(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onStrava: () -> Unit,
     onShare: () -> Unit,
     onComingSoon: (String) -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton("Compartir\nactividad", Icons.Default.Share, ChalkinTeal, Modifier.weight(1f), onShare)
-        OutlinedActionButton("Subir a\nStrava", Icons.Default.Upload, ChalkinOrange, Modifier.weight(1f)) {
-            onComingSoon("Conecta Strava desde la web de Chalkin y vuelve a intentarlo.")
-        }
+        OutlinedActionButton("Subir a\nStrava", Icons.Default.Upload, ChalkinOrange, Modifier.weight(1f), onStrava)
     }
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -658,3 +774,79 @@ private fun longDate(epochMs: Long): String =
 
 private fun durationMinutes(start: Long, end: Long): Long =
     ((end - start) / 60_000).coerceAtLeast(0)
+
+
+@Composable
+private fun ExerciseDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, Int?, String?, Double?, String?) -> Unit,
+) {
+    var type by remember { mutableStateOf("") }
+    var sets by remember { mutableStateOf("") }
+    var reps by remember { mutableStateOf("") }
+    var weight by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Añadir ejercicio") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = type,
+                    onValueChange = { type = it },
+                    label = { Text("Ejercicio (dominadas, campus…)") },
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = sets,
+                        onValueChange = { sets = it.filter(Char::isDigit) },
+                        label = { Text("Series") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = reps,
+                        onValueChange = { reps = it },
+                        label = { Text("Reps") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                    label = { Text("Peso (kg)") },
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notas") },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(
+                        type.trim(),
+                        sets.toIntOrNull(),
+                        reps.trim().takeIf { it.isNotBlank() },
+                        weight.replace(',', '.').toDoubleOrNull(),
+                        notes.trim().takeIf { it.isNotBlank() },
+                    )
+                },
+                enabled = type.isNotBlank(),
+            ) { Text("Guardar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
+}

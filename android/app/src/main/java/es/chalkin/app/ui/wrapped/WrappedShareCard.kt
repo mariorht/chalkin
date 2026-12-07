@@ -130,25 +130,70 @@ private fun buildWrappedCard(data: WrappedDto): Bitmap {
         lead,
     )
 
-    canvas.drawLine(88f, 1120f, 992f, 1120f, line)
+    canvas.drawLine(88f, 1100f, 992f, 1100f, line)
 
-    // Top grade.
-    tracked("TU ZONA DE CONFORT", 88f, 1230f, 5f, paint(25f, AMBER, sansBold))
+    // Months.
+    tracked("TU AÑO, MES A MES", 88f, 1165f, 5f, paint(24f, TEAL, sansBold))
+    val maxMonth = data.months.maxOfOrNull { it.blocks }?.coerceAtLeast(1) ?: 1
+    val barWidth = 56f
+    val gap = (904f - barWidth * 12) / 11f
+    val baseY = 1360f
+    data.months.take(12).forEachIndexed { index, month ->
+        val height = if (month.blocks > 0) {
+            (month.blocks.toFloat() / maxMonth * 130f).coerceAtLeast(8f)
+        } else {
+            4f
+        }
+        val x = 88f + index * (barWidth + gap)
+        val best = month.month == data.bestMonth?.month
+        canvas.drawRoundRect(
+            x,
+            baseY - height,
+            x + barWidth,
+            baseY,
+            7f,
+            7f,
+            paint(0f, if (best) TEAL else 0x38F6F1E7.toInt()),
+        )
+        val labelPaint = paint(20f, if (best) TEAL else MUTED, sansBold)
+        val label = month.short.take(1)
+        canvas.drawText(
+            label,
+            x + barWidth / 2 - labelPaint.measureText(label) / 2,
+            baseY + 28f,
+            labelPaint,
+        )
+    }
+
+    val status = data.status
+    canvas.drawText(
+        "${status.flashPct}% flash · ${data.totals.weeksActive} semanas activas · " +
+            "racha ${data.totals.longestStreak}",
+        88f,
+        1435f,
+        paint(29f, 0xBFF6F1E7.toInt()),
+    )
+
+    // Grade and gym.
+    tracked("TU ZONA DE CONFORT", 88f, 1505f, 5f, paint(24f, AMBER, sansBold))
     val grade = data.topGrade?.label ?: "—"
-    canvas.drawText(grade, 88f, 1350f, paint(76f, CREAM, sansBlack))
+    canvas.drawText(grade, 88f, 1605f, paint(66f, CREAM, sansBlack))
     data.hardestGrade?.let {
-        canvas.drawText("Tu techo: ${it.label}", 88f, 1430f, paint(34f, MUTED))
+        canvas.drawText("Tu techo: ${it.label}", 88f, 1658f, paint(28f, MUTED))
+    }
+    data.topGym?.let {
+        canvas.drawText("Tu segunda casa: ${it.name}", 88f, 1705f, paint(28f, MUTED))
     }
 
     // Bottom stats.
     val footerLine = paint(2f, 0x1FF6F1E7)
-    canvas.drawLine(88f, 1640f, 992f, 1640f, footerLine)
-    tracked("CHALKIN · ${data.year}", 88f, 1760f, 7f, paint(26f, MUTED, sansBold))
+    canvas.drawLine(88f, 1750f, 992f, 1750f, footerLine)
+    tracked("CHALKIN · ${data.year}", 88f, 1828f, 7f, paint(26f, MUTED, sansBold))
+    val user = data.user?.username?.uppercase().orEmpty()
     canvas.drawText(
-        data.user?.username?.uppercase().orEmpty(),
-        992f - paint(24f, MUTED, sansBold)
-            .measureText(data.user?.username?.uppercase().orEmpty()),
-        1760f,
+        user,
+        992f - paint(24f, MUTED, sansBold).measureText(user),
+        1828f,
         paint(24f, MUTED, sansBold),
     )
 

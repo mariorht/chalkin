@@ -82,6 +82,22 @@ data class SyncAscentDto(
 )
 
 @Serializable
+data class SyncExerciseDto(
+    @SerialName("client_uuid") val clientUuid: String,
+    @SerialName("exercise_type") val exerciseType: String,
+    val sets: Int? = null,
+    val reps: String? = null,
+    val weight: Double? = null,
+    val notes: String? = null,
+    val protocol: String? = null,
+    @SerialName("edge_depth_mm") val edgeDepthMm: Int? = null,
+    val hand: String? = null,
+    val grip: String? = null,
+    @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
+    @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
+)
+
+@Serializable
 data class SyncSessionDto(
     @SerialName("client_uuid") val clientUuid: String,
     @SerialName("session_id") val sessionId: Int? = null,
@@ -94,6 +110,7 @@ data class SyncSessionDto(
     @SerialName("started_at") val startedAt: String,
     @SerialName("ended_at") val endedAt: String? = null,
     val ascents: List<SyncAscentDto> = emptyList(),
+    val exercises: List<SyncExerciseDto> = emptyList(),
 )
 
 @Serializable
@@ -210,7 +227,9 @@ data class UserProfileDto(
     val id: Int,
     val username: String,
     @SerialName("profile_picture") val profilePicture: String? = null,
+    @SerialName("home_gym_id") val homeGymId: Int? = null,
     @SerialName("home_gym_name") val homeGymName: String? = null,
+    @SerialName("friendship_status") val friendshipStatus: String? = null,
     @SerialName("total_sessions") val totalSessions: Int = 0,
     @SerialName("total_sends") val totalSends: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
@@ -392,10 +411,27 @@ data class SessionDetailDto(
     @SerialName("ended_at") val endedAt: String? = null,
     @SerialName("gym_name") val gymName: String? = null,
     val ascents: List<AscentDetailDto> = emptyList(),
+    val exercises: List<ExerciseDetailDto> = emptyList(),
     @SerialName("total_ascents") val totalAscents: Int = 0,
     val flashes: Int = 0,
     val sends: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
+)
+
+@Serializable
+data class ExerciseDetailDto(
+    val id: Int,
+    @SerialName("exercise_type") val exerciseType: String = "",
+    val sets: Int? = null,
+    val reps: String? = null,
+    val weight: Double? = null,
+    val notes: String? = null,
+    val protocol: String? = null,
+    @SerialName("edge_depth_mm") val edgeDepthMm: Int? = null,
+    val hand: String? = null,
+    val grip: String? = null,
+    @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
+    @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
 )
 
 @Serializable
@@ -411,6 +447,7 @@ data class AscentDetailDto(
 @Serializable
 data class SessionPatchDto(
     val title: String? = null,
+    val subtitle: String? = null,
     val notes: String? = null,
 )
 
@@ -421,4 +458,128 @@ data class ProfileUpdateDto(
     @SerialName("home_gym_id") val homeGymId: Int? = null,
     val password: String? = null,
     @SerialName("current_password") val currentPassword: String? = null,
+)
+
+@Serializable
+data class FriendDto(
+    val id: Int,
+    val username: String,
+    @SerialName("profile_picture") val profilePicture: String? = null,
+    @SerialName("friendship_id") val friendshipId: Int = 0,
+    val since: String? = null,
+)
+
+@Serializable
+data class FriendshipRequestDto(
+    val id: Int,
+    @SerialName("user_id") val userId: Int = 0,
+    @SerialName("friend_id") val friendId: Int = 0,
+    val status: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("user_username") val userUsername: String? = null,
+    @SerialName("user_profile_picture") val userProfilePicture: String? = null,
+    @SerialName("friend_username") val friendUsername: String? = null,
+)
+
+@Serializable
+data class UserSearchResultDto(
+    val id: Int,
+    val username: String,
+    @SerialName("profile_picture") val profilePicture: String? = null,
+    @SerialName("friendship_status") val friendshipStatus: String? = null,
+)
+
+@Serializable
+data class FriendshipCreateDto(
+    @SerialName("friend_id") val friendId: Int,
+)
+
+@Serializable
+data class WrappedSummaryDto(
+    val year: Int = 0,
+    val available: Boolean = false,
+    val sessions: Int = 0,
+    val blocks: Int = 0,
+    val hours: Int = 0,
+    val gyms: Int = 0,
+    @SerialName("max_grade") val maxGrade: String? = null,
+)
+
+@Serializable
+data class GymCreateDto(
+    val name: String,
+    val location: String? = null,
+    @SerialName("grading_system_type") val gradingSystemType: String = "colors",
+)
+
+@Serializable
+data class GymUpdateDto(
+    val name: String,
+    val location: String? = null,
+    @SerialName("grading_system_type") val gradingSystemType: String = "colors",
+)
+
+@Serializable
+data class GradeCreateDto(
+    @SerialName("gym_id") val gymId: Int,
+    val label: String,
+    @SerialName("color_hex") val colorHex: String? = null,
+    @SerialName("relative_difficulty") val relativeDifficulty: Double = 0.0,
+    val order: Int = 0,
+)
+
+@Serializable
+data class GradeUpdateDto(
+    val label: String,
+    @SerialName("color_hex") val colorHex: String? = null,
+    @SerialName("relative_difficulty") val relativeDifficulty: Double = 0.0,
+    val order: Int = 0,
+)
+
+@Serializable
+data class CompetitionLeaderboardDto(
+    @SerialName("competition_id") val competitionId: Int = 0,
+    @SerialName("competition_name") val competitionName: String = "",
+    @SerialName("gym_name") val gymName: String? = null,
+    val status: String = "",
+    val weeks: List<CompetitionWeekDto> = emptyList(),
+    val weekly: List<List<LeaderboardEntryDto>> = emptyList(),
+    val total: List<LeaderboardEntryDto> = emptyList(),
+)
+
+@Serializable
+data class CompetitionWeekDto(
+    val week: Int = 0,
+    @SerialName("start_date") val startDate: String = "",
+    @SerialName("end_date") val endDate: String = "",
+    @SerialName("is_current") val isCurrent: Boolean = false,
+    @SerialName("is_rest") val isRest: Boolean = false,
+)
+
+@Serializable
+data class LeaderboardEntryDto(
+    @SerialName("user_id") val userId: Int = 0,
+    val username: String = "",
+    @SerialName("profile_picture") val profilePicture: String? = null,
+    val points: Int = 0,
+    @SerialName("scored_boulders") val scoredBoulders: Int = 0,
+    @SerialName("is_me") val isMe: Boolean = false,
+    val breakdown: List<GradeBreakdownDto> = emptyList(),
+)
+
+@Serializable
+data class GradeBreakdownDto(
+    @SerialName("grade_id") val gradeId: Int = 0,
+    val label: String? = null,
+    @SerialName("color_hex") val colorHex: String? = null,
+    val count: Int = 0,
+    val points: Int = 0,
+    val blocks: List<Int> = emptyList(),
+)
+
+@Serializable
+data class StravaUploadDto(
+    @SerialName("strava_activity_id") val stravaActivityId: Int? = null,
+    @SerialName("strava_url") val stravaUrl: String? = null,
+    val detail: String? = null,
 )

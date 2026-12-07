@@ -6,12 +6,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.AuthRepository
 import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.SessionRepository
+import es.chalkin.app.data.SyncRepository
 import es.chalkin.app.data.local.GymEntity
 import es.chalkin.app.data.local.SessionWithAscents
 import es.chalkin.app.data.remote.ChalkinApi
 import es.chalkin.app.data.remote.CompetitionDto
-import es.chalkin.app.data.remote.FeedItemDto
+import es.chalkin.app.data.remote.FriendshipRequestDto
+import es.chalkin.app.data.remote.SessionSummaryDto
 import es.chalkin.app.data.remote.StatsDto
+import es.chalkin.app.data.remote.WrappedSummaryDto
 import es.chalkin.app.sync.SyncScheduler
 import java.time.LocalDate
 import javax.inject.Inject
@@ -32,6 +35,9 @@ data class HomeUiState(
     val summary: StatsDto? = null,
     val competitions: List<CompetitionDto> = emptyList(),
     val calendarDates: List<LocalDate> = emptyList(),
+    val calendarCounts: Map<String, Int> = emptyMap(),
+    val wrapped: WrappedSummaryDto? = null,
+    val friendRequests: List<FriendshipRequestDto> = emptyList(),
 ) {
     fun gymName(gymId: Int?): String =
         gyms.firstOrNull { it.id == gymId }?.name ?: "Entrenamiento en casa"
@@ -56,6 +62,7 @@ class HomeViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val api: ChalkinApi,
     private val syncScheduler: SyncScheduler,
+    private val sync: SyncRepository,
 ) : ViewModel() {
     private val _startedSession = MutableStateFlow<Long?>(null)
     val startedSession = _startedSession.asStateFlow()
@@ -63,7 +70,10 @@ class HomeViewModel @Inject constructor(
     private data class RemoteHome(
         val stats: StatsDto? = null,
         val competitions: List<CompetitionDto> = emptyList(),
-        val dates: List<LocalDate> = emptyList(),
+        val sessions: List<SessionSummaryDto> = emptyList(),
+        val wrapped: WrappedSummaryDto? = null,
+        val requests: List<FriendshipRequestDto> = emptyList(),
+        val loaded: Boolean = false,
     )
 
     private val remote = MutableStateFlow(RemoteHome())
@@ -79,9 +89,22 @@ class HomeViewModel @Inject constructor(
         remote,
     ) { local, remoteData ->
         val (sessionList, pending, gymList) = local
-        val localDates = sessionList.mapNotNull {
-            runCatching { LocalDate.parse(it.session.date) }.getOrNull()
+        val localCounts = sessionList.groupingBy { it.session.date }.eachCount()
+        val unsyncedCounts = sessionList
+            .filter { it.session.serverId == null }
+            .groupingBy { it.session.date }
+            .eachCount()
+        val remoteCounts = remoteData.sessions.groupingBy { it.date }.eachCount()
+        val counts = if (remoteData.loaded) {
+            remoteCounts.toMutableMap().apply {
+                unsyncedCounts.forEach { (date, count) -> merge(date, count, Int::plus) }
+            }
+        } else {
+            localCounts
         }
+        val dates = counts.keys.mapNotNull {
+            runCatching { LocalDate.parse(it) }.getOrNull()
+        }.sorted()
         HomeUiState(
             username = auth.username(),
             sessions = sessionList,
@@ -90,7 +113,10 @@ class HomeViewModel @Inject constructor(
             active = sessionList.firstOrNull { it.session.endedAt == null },
             summary = remoteData.stats,
             competitions = remoteData.competitions,
-            calendarDates = (localDates + remoteData.dates).distinct().sorted(),
+            calendarDates = dates,
+            calendarCounts = counts,
+            wrapped = remoteData.wrapped,
+            friendRequests = remoteData.requests,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -107,28 +133,34 @@ class HomeViewModel @Inject constructor(
             auth.refreshProfile()
             catalog.refresh()
             syncScheduler.enqueue()
-            try {
-                val summary = api.stats()
-                val competitions = api.competitions()
-                val feed = api.feed()
+            viewModelScope.launch { runCatching { sync.pullSessions() } }
+            val summary = runCatching { api.stats() }.getOrNull()
+            val competitions = runCatching { api.competitions() }.getOrDefault(emptyList())
+            val allSessions = runCatching { api.sessions(limit = 100) }.getOrDefault(emptyList())
+            val wrapped = runCatching { api.wrappedSummary() }.getOrNull()
+            val requests = runCatching { api.friendRequests() }.getOrDefault(emptyList())
+            if (summary != null || competitions.isNotEmpty() || allSessions.isNotEmpty() ||
+                wrapped != null || requests.isNotEmpty()
+            ) {
                 remote.value = RemoteHome(
                     stats = summary,
                     competitions = competitions,
-                    dates = feed.items
-                        .filter { it.isOwn }
-                        .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() },
+                    sessions = allSessions,
+                    wrapped = wrapped,
+                    requests = requests,
+                    loaded = true,
                 )
-            } catch (_: Exception) {
-                // Offline: keep the cached local data and the last summary.
             }
         }
     }
 
-    fun startSession(gymId: Int?) {
+    fun startSession(gymId: Int?, title: String? = null, notes: String? = null) {
         viewModelScope.launch {
             val id = sessions.startSession(
                 gymId = gymId,
                 activityType = if (gymId == null) "home" else "gym",
+                title = title?.takeIf { it.isNotBlank() },
+                notes = notes?.takeIf { it.isNotBlank() },
             )
             _startedSession.value = id
         }
@@ -140,5 +172,23 @@ class HomeViewModel @Inject constructor(
 
     fun syncNow() {
         syncScheduler.enqueueNow()
+    }
+
+    fun acceptRequest(request: FriendshipRequestDto) {
+        viewModelScope.launch {
+            runCatching { api.acceptFriendRequest(request.id) }
+            remote.value = remote.value.copy(
+                requests = remote.value.requests.filterNot { it.id == request.id },
+            )
+        }
+    }
+
+    fun rejectRequest(request: FriendshipRequestDto) {
+        viewModelScope.launch {
+            runCatching { api.rejectFriendRequest(request.id) }
+            remote.value = remote.value.copy(
+                requests = remote.value.requests.filterNot { it.id == request.id },
+            )
+        }
     }
 }

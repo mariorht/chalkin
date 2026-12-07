@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -31,13 +30,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -105,11 +100,13 @@ private val SessionIcon: ImageVector by lazy {
 @Composable
 fun GymsScreen(
     onOpenSession: (Long) -> Unit,
+    onNewGym: () -> Unit,
+    onEditGym: (Int) -> Unit,
     viewModel: GymsViewModel = hiltViewModel(),
 ) {
     val gyms by viewModel.gyms.collectAsStateWithLifecycle()
     val started by viewModel.startedSession.collectAsStateWithLifecycle()
-    var showComingSoon by remember { mutableStateOf(false) }
+
 
     LaunchedEffect(started) {
         started?.let {
@@ -131,7 +128,7 @@ fun GymsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(
-                onClick = { showComingSoon = true },
+                onClick = onNewGym,
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
             ) {
@@ -153,23 +150,13 @@ fun GymsScreen(
                         gym = gym,
                         gradesFlow = viewModel.grades(gym.id),
                         onStart = { viewModel.startSession(gym.id) },
-                        onEdit = { showComingSoon = true },
+                        onEdit = { onEditGym(gym.id) },
                     )
                 }
             }
         }
     }
 
-    if (showComingSoon) {
-        AlertDialog(
-            onDismissRequest = { showComingSoon = false },
-            title = { Text("Próximamente") },
-            text = { Text("La creación y edición de gimnasios desde la app llegará en una fase posterior. Mientras tanto, puedes hacerlo en la web.") },
-            confirmButton = {
-                TextButton(onClick = { showComingSoon = false }) { Text("Entendido") }
-            },
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

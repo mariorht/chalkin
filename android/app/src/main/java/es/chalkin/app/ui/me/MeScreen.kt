@@ -138,6 +138,10 @@ fun MeScreen(
                 (profile?.totalSends ?: state.localBlocks).toString(),
                 "BLOQUES ÚNICOS",
             )
+            ProfileStat(
+                profile?.maxGradeLabel ?: "—",
+                "GRADO MÁXIMO",
+            )
         }
         Spacer(Modifier.height(18.dp))
         Hairline()

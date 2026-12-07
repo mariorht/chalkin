@@ -100,6 +100,34 @@ class SessionViewModel @Inject constructor(
         }
     }
 
+    fun addExercise(
+        type: String,
+        sets: Int?,
+        reps: String?,
+        weight: Double?,
+        notes: String?,
+    ) {
+        viewModelScope.launch {
+            sessions.addExercise(
+                sessionLocalId = localId,
+                exerciseType = type,
+                sets = sets,
+                reps = reps,
+                weight = weight,
+                notes = notes,
+            )
+        }
+    }
+
+    fun deleteExercise(localId: Long, serverId: Int?) {
+        viewModelScope.launch {
+            if (serverId != null) {
+                runCatching { api.deleteExercise(serverId) }
+            }
+            sessions.deleteExercise(localId)
+        }
+    }
+
     fun finish() {
         viewModelScope.launch { sessions.finishSession(localId) }
     }
@@ -108,14 +136,32 @@ class SessionViewModel @Inject constructor(
         syncScheduler.enqueueNow()
     }
 
-    fun rename(title: String, onDone: () -> Unit) {
+    fun rename(title: String, subtitle: String, onDone: () -> Unit) {
         val item = ui.value.session ?: return
+        val cleanSubtitle = subtitle.takeIf { it.isNotBlank() }
         viewModelScope.launch {
-            sessions.renameSession(localId, title)
+            sessions.renameSession(localId, title, cleanSubtitle)
             item.session.serverId?.let { serverId ->
-                runCatching { api.updateSession(serverId, SessionPatchDto(title = title)) }
+                runCatching {
+                    api.updateSession(
+                        serverId,
+                        SessionPatchDto(title = title, subtitle = cleanSubtitle),
+                    )
+                }
             }
             onDone()
+        }
+    }
+
+    fun uploadToStrava(serverId: Int, onResult: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val response = api.uploadSessionToStrava(serverId)
+                response.stravaUrl
+                    ?: response.stravaActivityId?.let { "https://www.strava.com/activities/$it" }
+                    ?: error("Strava no devolvió la actividad.")
+            }
+            onResult(result)
         }
     }
 

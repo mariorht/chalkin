@@ -1,6 +1,7 @@
 package es.chalkin.app.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,7 +34,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import es.chalkin.app.BuildConfig
 import es.chalkin.app.R
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
@@ -125,6 +130,7 @@ val bottomDestinations = listOf(
 @Composable
 fun ChalkinHeader(
     username: String?,
+    profilePicture: String? = null,
     onProfile: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -157,6 +163,7 @@ fun ChalkinHeader(
             Box(
                 modifier = Modifier
                     .size(38.dp)
+                    .clip(CircleShape)
                     .background(ChalkinOrange, CircleShape)
                     .clickable(onClick = onProfile),
                 contentAlignment = Alignment.Center,
@@ -167,6 +174,14 @@ fun ChalkinHeader(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
+                if (!profilePicture.isNullOrBlank()) {
+                    AsyncImage(
+                        model = mediaUrl(profilePicture),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             Spacer(Modifier.width(10.dp))
             Text(
@@ -179,6 +194,33 @@ fun ChalkinHeader(
             )
         }
     }
+}
+
+@Composable
+fun ProfileAvatar(
+    username: String,
+    profilePicture: String?,
+    size: Dp,
+) {
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        GradientAvatar(username, size = size)
+        if (!profilePicture.isNullOrBlank()) {
+            AsyncImage(
+                model = mediaUrl(profilePicture),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+internal fun mediaUrl(path: String): String {
+    if (path.startsWith("http")) return path
+    return BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
 }
 
 @Composable

@@ -2,6 +2,7 @@ package es.chalkin.app.data
 
 import es.chalkin.app.data.local.AscentStatus
 import es.chalkin.app.data.local.LocalAscentEntity
+import es.chalkin.app.data.local.LocalExerciseEntity
 import es.chalkin.app.data.local.LocalSessionEntity
 import es.chalkin.app.data.local.LocalStats
 import es.chalkin.app.data.local.SessionDao
@@ -32,6 +33,8 @@ class SessionRepository @Inject constructor(
         gymId: Int?,
         activityType: String,
         title: String? = null,
+        subtitle: String? = null,
+        notes: String? = null,
     ): Long {
         val localId = dao.insertSession(
             LocalSessionEntity(
@@ -41,6 +44,8 @@ class SessionRepository @Inject constructor(
                 date = LocalDate.now().toString(),
                 startedAt = System.currentTimeMillis(),
                 title = title,
+                subtitle = subtitle,
+                notes = notes,
                 syncState = SyncState.PENDING,
             )
         )
@@ -71,6 +76,35 @@ class SessionRepository @Inject constructor(
         return id
     }
 
+    suspend fun addExercise(
+        sessionLocalId: Long,
+        exerciseType: String,
+        sets: Int?,
+        reps: String?,
+        weight: Double?,
+        notes: String?,
+    ): Long {
+        val id = dao.insertExercise(
+            LocalExerciseEntity(
+                clientUuid = UUID.randomUUID().toString(),
+                sessionLocalId = sessionLocalId,
+                exerciseType = exerciseType,
+                sets = sets,
+                reps = reps,
+                weight = weight,
+                notes = notes?.takeIf { it.isNotBlank() },
+                syncState = SyncState.PENDING,
+            )
+        )
+        dao.markSessionPending(sessionLocalId)
+        syncScheduler.enqueue()
+        return id
+    }
+
+    suspend fun deleteExercise(localId: Long) {
+        dao.deleteExercise(localId)
+    }
+
     suspend fun finishSession(localId: Long) {
         val current = dao.session(localId)?.session ?: return
         if (current.endedAt != null) return
@@ -84,13 +118,19 @@ class SessionRepository @Inject constructor(
         syncScheduler.enqueue()
     }
 
+    suspend fun localIdForServerId(serverId: Int): Long? = dao.localIdForServerId(serverId)
+
     suspend fun delete(localId: Long) {
         dao.deleteSession(localId)
     }
 
-    suspend fun renameSession(localId: Long, title: String) {
+    suspend fun clearAll() {
+        dao.clearSessions()
+    }
+
+    suspend fun renameSession(localId: Long, title: String, subtitle: String? = null) {
         val current = dao.session(localId)?.session ?: return
-        dao.updateSession(current.copy(title = title))
+        dao.updateSession(current.copy(title = title, subtitle = subtitle))
     }
 
     suspend fun markPending(localId: Long) {

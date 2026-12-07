@@ -1,0 +1,233 @@
+package es.chalkin.app.ui.competitions
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.chalkin.app.data.remote.CompetitionLeaderboardDto
+import es.chalkin.app.data.remote.LeaderboardEntryDto
+import es.chalkin.app.ui.components.Hairline
+import es.chalkin.app.ui.components.ProfileAvatar
+import es.chalkin.app.ui.theme.ChalkinBorder
+import es.chalkin.app.ui.theme.ChalkinInk
+import es.chalkin.app.ui.theme.ChalkinMuted
+import es.chalkin.app.ui.theme.ChalkinOrange
+import es.chalkin.app.ui.theme.ChalkinSuccess
+import es.chalkin.app.ui.theme.ChalkinTeal
+
+@Composable
+fun CompetitionDetailScreen(
+    onBack: () -> Unit,
+    viewModel: CompetitionDetailViewModel = hiltViewModel(),
+) {
+    val state by viewModel.ui.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+            }
+            Text(
+                "Liga",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        if (state.loading) {
+            Text("Cargando…", color = ChalkinMuted, modifier = Modifier.padding(vertical = 24.dp))
+            return@Column
+        }
+        val data = state.data
+        if (data == null) {
+            Text(
+                state.error ?: "No se pudo cargar la liga.",
+                color = ChalkinMuted,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+            return@Column
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            data.competitionName,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        data.gymName?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = ChalkinMuted)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(
+                if (data.status == "finished") "FINALIZADA"
+                else if (data.status == "draft") "BORRADOR"
+                else "EN CURSO",
+                if (data.status == "active") ChalkinTeal.copy(alpha = 0.14f) else ChalkinMuted.copy(alpha = 0.12f),
+                if (data.status == "active") ChalkinTeal else ChalkinMuted,
+            )
+            Pill(
+                "${data.weeks.size} SEMANAS",
+                ChalkinMuted.copy(alpha = 0.12f),
+                ChalkinMuted,
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            WeekChip("Total", state.week == 0) { viewModel.selectWeek(0) }
+            data.weeks.forEach { week ->
+                WeekChip(
+                    text = if (week.isRest) "S${week.week} · descanso" else "S${week.week}",
+                    selected = state.week == week.week,
+                    highlight = week.isCurrent,
+                ) { viewModel.selectWeek(week.week) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Hairline()
+        Spacer(Modifier.height(10.dp))
+
+        val entries = if (state.week == 0) {
+            data.total
+        } else {
+            data.weekly.getOrNull(state.week - 1).orEmpty()
+        }
+        val selectedWeek = data.weeks.firstOrNull { it.week == state.week }
+        if (selectedWeek?.isRest == true) {
+            Text(
+                "Semana de descanso: no hay puntos en juego.",
+                color = ChalkinMuted,
+                modifier = Modifier.padding(vertical = 20.dp),
+            )
+        } else if (entries.isEmpty()) {
+            Text(
+                "Todavía no hay puntos registrados.",
+                color = ChalkinMuted,
+                modifier = Modifier.padding(vertical = 20.dp),
+            )
+        } else {
+            entries.forEachIndexed { index, entry ->
+                LeaderboardRow(index + 1, entry)
+                Hairline()
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun LeaderboardRow(rank: Int, entry: LeaderboardEntryDto) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            rank.toString(),
+            modifier = Modifier.width(24.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = when (rank) {
+                1 -> Color(0xFFF59E0B)
+                2 -> Color(0xFF9CA3AF)
+                3 -> Color(0xFFB45309)
+                else -> ChalkinMuted
+            },
+        )
+        ProfileAvatar(entry.username, entry.profilePicture, size = 38.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                entry.username + if (entry.isMe) " (tú)" else "",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (entry.isMe) ChalkinOrange else ChalkinInk,
+            )
+            Text(
+                "${entry.scoredBoulders} bloque${if (entry.scoredBoulders == 1) "" else "s"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+        }
+        Text(
+            "${entry.points}",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Spacer(Modifier.width(4.dp))
+        Text("pts", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+    }
+}
+
+@Composable
+private fun WeekChip(text: String, selected: Boolean, highlight: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) ChalkinOrange else Color.Transparent,
+        shape = RoundedCornerShape(8.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (highlight && !selected) ChalkinTeal else ChalkinBorder,
+        ),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) Color.White else ChalkinInk,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
+}
+
+@Composable
+private fun Pill(text: String, background: Color, color: Color) {
+    Surface(color = background, shape = CircleShape) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
+}

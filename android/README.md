@@ -21,6 +21,14 @@ Primera vertical funcional:
 - Ranking de amigos por gimnasio con leyenda, barras por grado y totales.
 - Mis sesiones agrupadas por mes, con acceso al detalle de cada sesión,
   descarga bajo demanda de las creadas en la web y borrado.
+- Amigos: búsqueda, solicitudes, aceptar/rechazar, eliminar y acceso al perfil
+  público desde el feed.
+- Feed con amigos, fotos, detalle remoto de sesión y acceso al perfil.
+- Gimnasios: crear, editar y gestionar grados (alta, edición y borrado).
+- Ligas: lista y detalle con ranking total y por semana.
+- Entrenamiento complementario: ejercicios con series, reps, peso y notas,
+  incluidos en la sincronización offline.
+- Sesiones con título, subtítulo y notas, y subida a Strava si está conectado.
 - Tarjeta PNG 1080×1920 de Wrapped para compartir.
 - Perfil editable: nombre, email, gimnasio, foto y cambio de contraseña.
 - Refresh tokens: access de 30 minutos y refresh de 90 días cifrado; la web
@@ -87,7 +95,7 @@ El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 ## Notas
 
 - `compileSdk` y `targetSdk` están en 36.
-- Room usa migración destructiva en desarrollo; se sustituirá por migraciones
-  reales antes de la release.
+- Room tiene migración 1→2 (subtítulo y ejercicios); el resto del esquema sigue
+  usando migración destructiva en desarrollo.
 - El servicio BLE en primer plano mantiene la conexión mientras la app está en
   segundo plano; el sensor sigue siendo el mismo cliente BLE de `chalkin_sense`.

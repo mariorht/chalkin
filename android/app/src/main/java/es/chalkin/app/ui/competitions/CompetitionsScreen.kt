@@ -1,5 +1,6 @@
 package es.chalkin.app.ui.competitions
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import java.util.Locale
 @Composable
 fun CompetitionsScreen(
     onBack: () -> Unit,
+    onOpenCompetition: (Int) -> Unit,
     viewModel: CompetitionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -91,7 +93,10 @@ fun CompetitionsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.items, key = { it.id }) { competition ->
-                    CompetitionCard(competition)
+                    CompetitionCard(
+                        competition = competition,
+                        onClick = { onOpenCompetition(competition.id) },
+                    )
                 }
             }
         }
@@ -99,13 +104,16 @@ fun CompetitionsScreen(
 }
 
 @Composable
-private fun CompetitionCard(competition: CompetitionDto) {
+private fun CompetitionCard(
+    competition: CompetitionDto,
+    onClick: () -> Unit,
+) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(12.dp),
         shadowElevation = 2.dp,
         border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(

@@ -46,6 +46,18 @@ interface SessionDao {
     @Insert
     suspend fun insertAscent(ascent: LocalAscentEntity): Long
 
+    @Insert
+    suspend fun insertExercise(exercise: LocalExerciseEntity): Long
+
+    @Update
+    suspend fun updateExercise(exercise: LocalExerciseEntity)
+
+    @Query("DELETE FROM local_exercises WHERE localId = :localId")
+    suspend fun deleteExercise(localId: Long)
+
+    @Query("DELETE FROM local_exercises WHERE serverId = :serverId")
+    suspend fun deleteExerciseByServerId(serverId: Int)
+
     @Update
     suspend fun updateAscent(ascent: LocalAscentEntity)
 
@@ -70,7 +82,12 @@ interface SessionDao {
         """
         SELECT DISTINCT s.* FROM local_sessions s
         LEFT JOIN local_ascents a ON a.sessionLocalId = s.localId
-        WHERE s.syncState != 'SYNCED' OR a.syncState != 'SYNCED'
+        WHERE s.syncState != 'SYNCED'
+           OR a.syncState != 'SYNCED'
+           OR EXISTS (
+               SELECT 1 FROM local_exercises e
+               WHERE e.sessionLocalId = s.localId AND e.syncState != 'SYNCED'
+           )
         ORDER BY s.startedAt ASC
         """
     )
@@ -92,7 +109,8 @@ interface SessionDao {
         """
         SELECT
             (SELECT COUNT(*) FROM local_sessions WHERE syncState != 'SYNCED') +
-            (SELECT COUNT(*) FROM local_ascents WHERE syncState != 'SYNCED')
+            (SELECT COUNT(*) FROM local_ascents WHERE syncState != 'SYNCED') +
+            (SELECT COUNT(*) FROM local_exercises WHERE syncState != 'SYNCED')
         """
     )
     fun observePendingCount(): Flow<Int>
@@ -129,6 +147,15 @@ interface SessionDao {
 
     @Query(
         """
+        UPDATE local_exercises
+        SET syncState = 'SYNCED', lastError = NULL
+        WHERE sessionLocalId = :localId
+        """
+    )
+    suspend fun markExercisesSynced(localId: Long)
+
+    @Query(
+        """
         UPDATE local_ascents
         SET syncState = 'ERROR', lastError = :error
         WHERE sessionLocalId = :localId
@@ -142,8 +169,14 @@ interface SessionDao {
     @Query("SELECT * FROM local_sessions WHERE serverId = :serverId LIMIT 1")
     suspend fun sessionByServerId(serverId: Int): LocalSessionEntity?
 
+    @Query("SELECT localId FROM local_sessions WHERE serverId = :serverId LIMIT 1")
+    suspend fun localIdForServerId(serverId: Int): Long?
+
     @Query("DELETE FROM local_sessions WHERE localId = :localId")
     suspend fun deleteSession(localId: Long)
+
+    @Query("DELETE FROM local_sessions")
+    suspend fun clearSessions()
 
     @Query("DELETE FROM local_sessions WHERE serverId = :serverId")
     suspend fun deleteSessionByServerId(serverId: Int)
@@ -171,8 +204,9 @@ interface SessionDao {
         GradeEntity::class,
         LocalSessionEntity::class,
         LocalAscentEntity::class,
+        LocalExerciseEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
@@ -181,5 +215,45 @@ abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
 
     companion object {
         const val NAME = "chalkin.db"
+
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE local_sessions ADD COLUMN subtitle TEXT")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS local_exercises (
+                        localId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                        clientUuid TEXT NOT NULL,
+                        serverId INTEGER,
+                        sessionLocalId INTEGER NOT NULL,
+                        exerciseType TEXT NOT NULL,
+                        sets INTEGER,
+                        reps TEXT,
+                        weight REAL,
+                        notes TEXT,
+                        protocol TEXT,
+                        edgeDepthMm INTEGER,
+                        hand TEXT,
+                        grip TEXT,
+                        addedWeightKg REAL,
+                        bodyWeightKg REAL,
+                        syncState TEXT NOT NULL,
+                        lastError TEXT,
+                        createdAt INTEGER NOT NULL,
+                        FOREIGN KEY(sessionLocalId) REFERENCES local_sessions(localId)
+                            ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_local_exercises_clientUuid " +
+                        "ON local_exercises (clientUuid)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_local_exercises_sessionLocalId " +
+                        "ON local_exercises (sessionLocalId)"
+                )
+            }
+        }
     }
 }

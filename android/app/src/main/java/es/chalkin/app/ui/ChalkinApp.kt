@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -17,15 +18,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import es.chalkin.app.ui.auth.LoginScreen
+import es.chalkin.app.ui.competitions.CompetitionDetailScreen
 import es.chalkin.app.ui.competitions.CompetitionsScreen
 import es.chalkin.app.ui.components.ChalkinBottomBar
 import es.chalkin.app.ui.components.ChalkinHeader
 import es.chalkin.app.ui.feed.FeedScreen
+import es.chalkin.app.ui.friends.FriendsScreen
+import es.chalkin.app.ui.gyms.GymEditScreen
 import es.chalkin.app.ui.gyms.GymsScreen
 import es.chalkin.app.ui.home.HomeScreen
 import es.chalkin.app.ui.me.MeScreen
 import es.chalkin.app.ui.profile.ProfileEditScreen
+import es.chalkin.app.ui.profile.UserProfileScreen
 import es.chalkin.app.ui.sense.SenseScreen
+import es.chalkin.app.ui.session.RemoteSessionScreen
 import es.chalkin.app.ui.session.SessionScreen
 import es.chalkin.app.ui.sessions.SessionsScreen
 import es.chalkin.app.ui.stats.StatsScreen
@@ -40,6 +46,8 @@ fun ChalkinApp(viewModel: AppViewModel = hiltViewModel()) {
     } else {
         MainNavigation(
             username = state.username,
+            profilePicture = state.profilePicture,
+            onRefreshHeader = viewModel::refreshHeader,
             onLogout = viewModel::logout,
         )
     }
@@ -48,12 +56,18 @@ fun ChalkinApp(viewModel: AppViewModel = hiltViewModel()) {
 @Composable
 private fun MainNavigation(
     username: String?,
+    profilePicture: String?,
+    onRefreshHeader: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val fullScreen = route == "wrapped"
+    LifecycleResumeEffect(Unit) {
+        onRefreshHeader()
+        onPauseOrDispose {}
+    }
 
     fun goTop(route: String) {
         navController.navigate(route) {
@@ -72,6 +86,7 @@ private fun MainNavigation(
             if (!fullScreen) {
                 ChalkinHeader(
                     username = username,
+                    profilePicture = profilePicture,
                     onProfile = { navController.navigate("profile-edit") },
                     onLogout = onLogout,
                 )
@@ -95,6 +110,7 @@ private fun MainNavigation(
                 HomeScreen(
                     onOpenSession = { id -> navController.navigate("session/$id") },
                     onOpenFeed = { goTop("feed") },
+                    onOpenFriends = { navController.navigate("friends") },
                     onOpenCompetitions = { navController.navigate("competitions") },
                     onOpenWrapped = { navController.navigate("wrapped") },
                 )
@@ -106,7 +122,28 @@ private fun MainNavigation(
                     onEditProfile = { navController.navigate("profile-edit") },
                 )
             }
-            composable("feed") { FeedScreen() }
+            composable("feed") {
+                FeedScreen(
+                    onOpenRemoteSession = { id -> navController.navigate("remote-session/$id") },
+                    onOpenUser = { id -> navController.navigate("user/$id") },
+                    onOpenFriends = { navController.navigate("friends") },
+                )
+            }
+            composable(
+                route = "remote-session/{sessionId}",
+                arguments = listOf(navArgument("sessionId") { type = NavType.IntType }),
+            ) {
+                RemoteSessionScreen(onBack = { navController.popBackStack() })
+            }
+            composable(
+                route = "user/{userId}",
+                arguments = listOf(navArgument("userId") { type = NavType.IntType }),
+            ) {
+                UserProfileScreen(onBack = { navController.popBackStack() })
+            }
+            composable("friends") {
+                FriendsScreen(onBack = { navController.popBackStack() })
+            }
             composable("profile-edit") {
                 ProfileEditScreen(
                     onBack = { navController.popBackStack() },
@@ -125,6 +162,8 @@ private fun MainNavigation(
             composable("gyms") {
                 GymsScreen(
                     onOpenSession = { id -> navController.navigate("session/$id") },
+                    onNewGym = { navController.navigate("gym-edit/-1") },
+                    onEditGym = { id -> navController.navigate("gym-edit/$id") },
                 )
             }
             composable(
@@ -133,11 +172,29 @@ private fun MainNavigation(
             ) {
                 SessionScreen(onBack = { navController.popBackStack() })
             }
+            composable(
+                route = "gym-edit/{gymId}",
+                arguments = listOf(navArgument("gymId") { type = NavType.IntType }),
+            ) {
+                GymEditScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
+            }
             composable("sense") {
                 SenseScreen(onBack = { navController.popBackStack() })
             }
             composable("competitions") {
-                CompetitionsScreen(onBack = { navController.popBackStack() })
+                CompetitionsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenCompetition = { id -> navController.navigate("competition/$id") },
+                )
+            }
+            composable(
+                route = "competition/{competitionId}",
+                arguments = listOf(navArgument("competitionId") { type = NavType.IntType }),
+            ) {
+                CompetitionDetailScreen(onBack = { navController.popBackStack() })
             }
             composable("wrapped") {
                 WrappedScreen(onClose = { navController.popBackStack() })

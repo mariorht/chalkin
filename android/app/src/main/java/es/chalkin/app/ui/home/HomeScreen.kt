@@ -1,6 +1,7 @@
 package es.chalkin.app.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.People
@@ -37,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.R
 import es.chalkin.app.data.local.SessionWithAscents
@@ -83,11 +88,16 @@ import java.util.Locale
 fun HomeScreen(
     onOpenSession: (Long) -> Unit,
     onOpenFeed: () -> Unit,
+    onOpenFriends: () -> Unit,
     onOpenCompetitions: () -> Unit,
     onOpenWrapped: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
     val started by viewModel.startedSession.collectAsStateWithLifecycle()
     var showStart by remember { mutableStateOf(false) }
 
@@ -181,7 +191,7 @@ fun HomeScreen(
                     }
                 }
                 OutlinedButton(
-                    onClick = onOpenFeed,
+                    onClick = onOpenFriends,
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp),
@@ -196,34 +206,58 @@ fun HomeScreen(
             Spacer(Modifier.height(16.dp))
         }
 
+        if (state.friendRequests.isNotEmpty()) {
+            item {
+                FriendRequestsCard(
+                    requests = state.friendRequests,
+                    onOpenAll = onOpenFriends,
+                    onAccept = viewModel::acceptRequest,
+                    onReject = viewModel::rejectRequest,
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenWrapped)
-                    .padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "CHALKIN WRAPPED ${state.summary?.let { "" } ?: ""}2026",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ChalkinOrange,
-                    )
-                    Text(
-                        "Vuelve a ver tu año en vertical",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+            val wrapped = state.wrapped
+            if (wrapped == null || wrapped.available) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenWrapped)
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "CHALKIN WRAPPED" + (wrapped?.let { " ${it.year}" } ?: ""),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ChalkinOrange,
+                        )
+                        Text(
+                            wrapped?.let { "Tu ${it.year}, en vertical." }
+                                ?: "Vuelve a ver tu año en vertical",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (wrapped != null) {
+                            Text(
+                                "${wrapped.sessions} sesiones · ${wrapped.blocks} bloques · " +
+                                    "máx. ${wrapped.maxGrade ?: "—"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ChalkinMuted,
+                            )
+                        }
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = ChalkinMuted,
                     )
                 }
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = ChalkinMuted,
-                )
+                Hairline()
+                Spacer(Modifier.height(8.dp))
             }
-            Hairline()
-            Spacer(Modifier.height(8.dp))
         }
 
         if (state.pending > 0) {
@@ -258,7 +292,7 @@ fun HomeScreen(
 
         item {
             CalendarSection(
-                dates = state.calendarDates,
+                counts = state.calendarCounts,
                 onMonthChange = {},
             )
             Spacer(Modifier.height(22.dp))
@@ -292,13 +326,13 @@ fun HomeScreen(
         StartSessionDialog(
             gyms = state.gyms,
             onDismiss = { showStart = false },
-            onStartHome = {
+            onStartHome = { title, notes ->
                 showStart = false
-                viewModel.startSession(null)
+                viewModel.startSession(null, title, notes)
             },
-            onStartGym = { gymId ->
+            onStartGym = { gymId, title, notes ->
                 showStart = false
-                viewModel.startSession(gymId)
+                viewModel.startSession(gymId, title, notes)
             },
             onRefresh = viewModel::refresh,
         )
@@ -340,6 +374,75 @@ private fun DashboardStat(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
         )
+    }
+}
+
+@Composable
+private fun FriendRequestsCard(
+    requests: List<es.chalkin.app.data.remote.FriendshipRequestDto>,
+    onOpenAll: () -> Unit,
+    onAccept: (es.chalkin.app.data.remote.FriendshipRequestDto) -> Unit,
+    onReject: (es.chalkin.app.data.remote.FriendshipRequestDto) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Solicitudes de amistad",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Ver todas",
+                style = MaterialTheme.typography.labelLarge,
+                color = ChalkinOrange,
+                modifier = Modifier.clickable(onClick = onOpenAll),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        requests.take(3).forEach { request ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                es.chalkin.app.ui.components.ProfileAvatar(
+                    request.userUsername ?: "?",
+                    request.userProfilePicture,
+                    size = 40.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    request.userUsername ?: "Usuario",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { onReject(request) },
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Rechazar",
+                        tint = ChalkinMuted,
+                    )
+                }
+                IconButton(
+                    onClick = { onAccept(request) },
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = "Aceptar",
+                        tint = ChalkinSuccess,
+                    )
+                }
+            }
+        }
+        Hairline()
     }
 }
 
@@ -429,11 +532,16 @@ private fun CompetitionCard(
 
 @Composable
 private fun CalendarSection(
-    dates: List<LocalDate>,
+    counts: Map<String, Int>,
     onMonthChange: (Int) -> Unit,
 ) {
     var month by remember { mutableStateOf(YearMonth.now()) }
-    val activeDates = remember(dates) { dates.toSet() }
+    val countsByDate = remember(counts) {
+        counts.mapNotNull { (key, value) ->
+            runCatching { LocalDate.parse(key) to value }.getOrNull()
+        }.toMap()
+    }
+    val dates = countsByDate.keys.toList()
     val streak = remember(dates) { consecutiveWeeks(dates) }
     val firstDay = month.atDay(1)
     val offset = firstDay.dayOfWeek.value - 1
@@ -517,22 +625,34 @@ private fun CalendarSection(
             repeat(7) { column ->
                 val dayNumber = row * 7 + column - offset + 1
                 val date = runCatching { month.atDay(dayNumber) }.getOrNull()
-                val active = date != null && date in activeDates
+                val count = date?.let { countsByDate[it] } ?: 0
+                val active = count > 0
                 val today = date == LocalDate.now()
+                val background = when {
+                    count >= 4 -> ChalkinOrange
+                    count == 3 -> Color(0xFFFF8B72)
+                    count == 2 -> Color(0xFFFFB8A8)
+                    count == 1 -> Color(0xFFFFE4DE)
+                    date != null -> Color(0xFFF3F4F6)
+                    else -> Color.Transparent
+                }
+                val contentColor = when {
+                    count >= 4 -> Color.White
+                    active -> ChalkinInk
+                    else -> ChalkinMuted
+                }
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
                         .padding(2.dp)
-                        .background(
-                            color = when {
-                                active -> ChalkinOrange.copy(alpha = 0.16f)
-                                else -> Color.Transparent
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                        )
+                        .background(background, RoundedCornerShape(6.dp))
                         .then(
-                            if (today) Modifier.background(Color.Transparent) else Modifier
+                            if (today) {
+                                Modifier.border(2.dp, ChalkinOrange, RoundedCornerShape(6.dp))
+                            } else {
+                                Modifier
+                            }
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -540,9 +660,21 @@ private fun CalendarSection(
                         Text(
                             text = dayNumber.toString(),
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (active) ChalkinOrange else ChalkinMuted,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                            color = contentColor,
+                            fontWeight = if (active || today) FontWeight.Bold else FontWeight.Normal,
                         )
+                        if (active) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 4.dp)
+                                    .size(4.dp)
+                                    .background(
+                                        if (count >= 4) Color.White else ChalkinOrange,
+                                        CircleShape,
+                                    ),
+                            )
+                        }
                     }
                 }
             }
@@ -607,10 +739,12 @@ private fun SessionRow(
 private fun StartSessionDialog(
     gyms: List<es.chalkin.app.data.local.GymEntity>,
     onDismiss: () -> Unit,
-    onStartHome: () -> Unit,
-    onStartGym: (Int) -> Unit,
+    onStartHome: (String, String) -> Unit,
+    onStartGym: (Int, String, String) -> Unit,
     onRefresh: () -> Unit,
 ) {
+    var title by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Empezar sesión") },
@@ -622,7 +756,26 @@ private fun StartSessionDialog(
                     color = ChalkinMuted,
                 )
                 Spacer(Modifier.height(10.dp))
-                TextButton(onClick = onStartHome, modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Título (opcional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notas (opcional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                TextButton(
+                    onClick = { onStartHome(title, notes) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text("Entrenar en casa")
                 }
                 HorizontalDivider(color = ChalkinBorder)
@@ -642,7 +795,7 @@ private fun StartSessionDialog(
                     LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                         items(gyms, key = { it.id }) { gym ->
                             TextButton(
-                                onClick = { onStartGym(gym.id) },
+                                onClick = { onStartGym(gym.id, title, notes) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {

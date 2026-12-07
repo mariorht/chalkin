@@ -1,6 +1,8 @@
 package es.chalkin.app.ui.feed
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,9 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.data.remote.FeedItemDto
-import es.chalkin.app.ui.components.GradientAvatar
+import es.chalkin.app.ui.components.ProfileAvatar
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
@@ -45,8 +48,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun FeedScreen(viewModel: FeedViewModel = hiltViewModel()) {
+fun FeedScreen(
+    onOpenRemoteSession: (Int) -> Unit = {},
+    onOpenUser: (Int) -> Unit = {},
+    onOpenFriends: () -> Unit = {},
+    viewModel: FeedViewModel = hiltViewModel(),
+) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -83,8 +95,36 @@ fun FeedScreen(viewModel: FeedViewModel = hiltViewModel()) {
                 )
             }
         } else {
+            if (!state.hasFriends) {
+                item {
+                    androidx.compose.material3.Surface(
+                        color = ChalkinMuted.copy(alpha = 0.08f),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Añade amigos para ver su actividad en el feed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ChalkinMuted,
+                                modifier = Modifier.weight(1f),
+                            )
+                            androidx.compose.material3.TextButton(onClick = onOpenFriends) {
+                                Text("Buscar amigos", color = ChalkinInk)
+                            }
+                        }
+                    }
+                }
+            }
             items(state.items, key = { it.sessionId }) { item ->
-                FeedRow(item)
+                FeedRow(
+                    item = item,
+                    onClick = { onOpenRemoteSession(item.sessionId) },
+                    onOpenUser = { onOpenUser(item.userId) },
+                )
             }
         }
     }
@@ -94,10 +134,29 @@ fun FeedScreen(viewModel: FeedViewModel = hiltViewModel()) {
 fun FeedRow(
     item: FeedItemDto,
     onDelete: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    onOpenUser: ((Int) -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            )
+            .padding(vertical = 14.dp),
+    ) {
         Row(verticalAlignment = Alignment.Top) {
-            GradientAvatar(item.username, size = 56.dp)
+            Box(
+                modifier = Modifier.then(
+                    if (onOpenUser != null) {
+                        Modifier.clickable { onOpenUser(item.userId) }
+                    } else {
+                        Modifier
+                    }
+                ),
+            ) {
+                ProfileAvatar(item.username, item.profilePicture, size = 56.dp)
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -105,6 +164,11 @@ fun FeedRow(
                         text = item.username,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        modifier = if (onOpenUser != null) {
+                            Modifier.clickable { onOpenUser(item.userId) }
+                        } else {
+                            Modifier
+                        },
                     )
                     if (item.isOwn) {
                         Text(

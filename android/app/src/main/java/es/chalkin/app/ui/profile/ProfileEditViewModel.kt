@@ -6,16 +6,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.AuthRepository
+import es.chalkin.app.data.apiMessage
 import es.chalkin.app.data.AuthStore
 import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.local.GymEntity
 import es.chalkin.app.data.remote.ChalkinApi
-import es.chalkin.app.data.remote.ProfileUpdateDto
+
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -110,17 +115,19 @@ class ProfileEditViewModel @Inject constructor(
         _ui.value = state.copy(saving = true, error = null)
         viewModelScope.launch {
             val passwordChanged = state.newPassword.isNotBlank()
-            val result = runCatching {
-                api.updateProfile(
-                    ProfileUpdateDto(
-                        username = state.username,
-                        email = state.email,
-                        homeGymId = state.homeGymId,
-                        password = state.newPassword.takeIf { passwordChanged },
-                        currentPassword = state.currentPassword.takeIf { passwordChanged },
-                    )
+            val body = buildJsonObject {
+                put("username", state.username)
+                put("email", state.email)
+                put(
+                    "home_gym_id",
+                    state.homeGymId?.let { JsonPrimitive(it) } ?: JsonNull,
                 )
+                if (passwordChanged) {
+                    put("password", state.newPassword)
+                    put("current_password", state.currentPassword)
+                }
             }
+            val result = runCatching { api.updateProfile(body) }
             result.onSuccess { user ->
                 store.saveProfile(user.username, user.email, user.profilePicture)
                 _ui.value = _ui.value.copy(
@@ -132,7 +139,7 @@ class ProfileEditViewModel @Inject constructor(
             }.onFailure { error ->
                 _ui.value = _ui.value.copy(
                     saving = false,
-                    error = error.message ?: "No se pudo guardar el perfil.",
+                    error = error.apiMessage("No se pudo guardar el perfil."),
                 )
             }
         }
@@ -144,11 +151,15 @@ class ProfileEditViewModel @Inject constructor(
             val result = runCatching {
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: error("No se pudo leer la imagen")
-                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                if (bytes.size > 5 * 1024 * 1024) {
+                    error("La imagen no puede superar 5 MB.")
+                }
+                val detected = detectImageMime(bytes)
+                    ?: error("Formato no compatible. Usa JPG, PNG, GIF o WebP.")
                 val part = MultipartBody.Part.createFormData(
                     "file",
-                    "profile." + mime.substringAfter('/', "jpg"),
-                    bytes.toRequestBody(mime.toMediaType()),
+                    "profile.${detected.second}",
+                    bytes.toRequestBody(detected.first.toMediaType()),
                 )
                 api.uploadProfilePicture(part)
             }
@@ -161,7 +172,7 @@ class ProfileEditViewModel @Inject constructor(
             }.onFailure { error ->
                 _ui.value = _ui.value.copy(
                     saving = false,
-                    error = error.message ?: "No se pudo subir la foto.",
+                    error = error.apiMessage("No se pudo subir la foto."),
                 )
             }
         }
@@ -178,7 +189,7 @@ class ProfileEditViewModel @Inject constructor(
                 .onFailure { error ->
                     _ui.value = _ui.value.copy(
                         saving = false,
-                        error = error.message ?: "No se pudo quitar la foto.",
+                        error = error.apiMessage("No se pudo quitar la foto."),
                     )
                 }
         }
@@ -187,4 +198,26 @@ class ProfileEditViewModel @Inject constructor(
     fun clearError() {
         _ui.value = _ui.value.copy(error = null)
     }
+}
+
+
+private fun detectImageMime(bytes: ByteArray): Pair<String, String>? {
+    if (bytes.size >= 3 &&
+        bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
+    ) return "image/jpeg" to "jpg"
+    if (bytes.size >= 8 && bytes.copyOfRange(0, 8).contentEquals(
+            byteArrayOf(
+                0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            )
+        )
+    ) return "image/png" to "png"
+    if (bytes.size >= 6) {
+        val head = String(bytes, 0, 6, Charsets.US_ASCII)
+        if (head == "GIF87a" || head == "GIF89a") return "image/gif" to "gif"
+    }
+    if (bytes.size >= 12 &&
+        String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+        String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP"
+    ) return "image/webp" to "webp"
+    return null
 }

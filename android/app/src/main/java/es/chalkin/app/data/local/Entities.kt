@@ -64,6 +64,7 @@ data class LocalSessionEntity(
     val startedAt: Long,
     val endedAt: Long? = null,
     val title: String? = null,
+    val subtitle: String? = null,
     val notes: String? = null,
     val syncState: String = SyncState.PENDING,
     val lastError: String? = null,
@@ -100,10 +101,48 @@ data class LocalAscentEntity(
     val lastError: String? = null,
 )
 
+@Entity(
+    tableName = "local_exercises",
+    foreignKeys = [
+        ForeignKey(
+            entity = LocalSessionEntity::class,
+            parentColumns = ["localId"],
+            childColumns = ["sessionLocalId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index("sessionLocalId"),
+        Index(value = ["clientUuid"], unique = true),
+    ],
+)
+data class LocalExerciseEntity(
+    @PrimaryKey(autoGenerate = true) val localId: Long = 0,
+    val clientUuid: String,
+    val serverId: Int? = null,
+    val sessionLocalId: Long,
+    val exerciseType: String,
+    val sets: Int? = null,
+    val reps: String? = null,
+    val weight: Double? = null,
+    val notes: String? = null,
+    val protocol: String? = null,
+    val edgeDepthMm: Int? = null,
+    val hand: String? = null,
+    val grip: String? = null,
+    val addedWeightKg: Double? = null,
+    val bodyWeightKg: Double? = null,
+    val syncState: String = SyncState.PENDING,
+    val lastError: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
 data class SessionWithAscents(
     @Embedded val session: LocalSessionEntity,
     @Relation(parentColumn = "localId", entityColumn = "sessionLocalId")
     val ascents: List<LocalAscentEntity>,
+    @Relation(parentColumn = "localId", entityColumn = "sessionLocalId")
+    val exercises: List<LocalExerciseEntity> = emptyList(),
 )
 
 data class LocalStats(

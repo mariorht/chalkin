@@ -13,3 +13,5 @@ keystore.properties
 app/release/
 app/debug/
 dist/
+
+.kotlin/
