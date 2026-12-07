@@ -318,3 +318,95 @@ body.has-active-session {
         padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
     }
 }
+
+/* Banner de descarga de la app nativa en Android */
+.android-app-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: calc(100% - 2rem);
+    max-width: 1200px;
+    margin: 0.75rem auto 0;
+    padding: 0.75rem 1rem;
+    box-sizing: border-box;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-left: 4px solid var(--primary);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.android-app-banner-icon {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--primary);
+    background: rgba(255, 107, 53, 0.1);
+}
+
+.android-app-banner-icon svg { width: 22px; height: 22px; }
+
+.android-app-banner-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.android-app-banner-copy strong {
+    color: var(--ink);
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.android-app-banner-copy span {
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.3;
+}
+
+.android-app-banner-cta {
+    flex: 0 0 auto;
+    padding: 0.5rem 0.8rem;
+    background: var(--primary);
+    color: #FFFFFF;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.android-app-banner-close {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 1.2rem;
+    line-height: 1;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.android-app-banner-close:hover {
+    background: #F3F4F6;
+    color: var(--ink);
+}
+
+@media (max-width: 480px) {
+    .android-app-banner {
+        width: calc(100% - 1.5rem);
+        margin-top: 0.6rem;
+        padding: 0.7rem 0.8rem;
+        gap: 0.6rem;
+    }
+    .android-app-banner-copy span { font-size: 0.7rem; }
+    .android-app-banner-cta { padding: 0.45rem 0.65rem; font-size: 0.72rem; }
+}

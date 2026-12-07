@@ -58,6 +58,7 @@ const AppShell = {
         // Renderizar el shell
         this.renderHeader();
         this.renderBottomNav(options.activePage || '');
+        this.renderAndroidAppBanner(options.activePage || '');
 
         // Refrescar los datos del usuario desde el servidor y repintar el header
         // (así se recoge, por ejemplo, una foto de perfil subida después del login)
@@ -393,6 +394,50 @@ const AppShell = {
         document.body.insertBefore(header, document.body.firstChild);
     },
     
+    // Banner para ofrecer la app nativa a quienes entran desde Android.
+    renderAndroidAppBanner: function(activePage) {
+        if (activePage === 'wrapped') return;
+        if (document.getElementById('androidAppBanner')) return;
+        if (!/Android/i.test(navigator.userAgent)) return;
+        try {
+            const until = Number(localStorage.getItem('chalkin_android_banner_until') || 0);
+            if (Date.now() < until) return;
+        } catch (error) {
+            /* sin storage: se muestra igualmente */
+        }
+        const header = document.querySelector('.app-header');
+        if (!header) return;
+
+        const banner = document.createElement('div');
+        banner.id = 'androidAppBanner';
+        banner.className = 'android-app-banner';
+        banner.innerHTML = `
+            <span class="android-app-banner-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14zm-5 2c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/></svg>
+            </span>
+            <span class="android-app-banner-copy">
+                <strong>Chalkin para Android</strong>
+                <span>Descarga la app nativa: offline, Chalkin Sense y avisos de actualización.</span>
+            </span>
+            <a class="android-app-banner-cta"
+               href="https://github.com/mariorht/chalkin/releases/latest/download/chalkin.apk"
+               rel="noopener">Descargar</a>
+            <button type="button" class="android-app-banner-close" aria-label="Cerrar aviso">×</button>
+        `;
+        header.insertAdjacentElement('afterend', banner);
+        banner.querySelector('.android-app-banner-close').addEventListener('click', () => {
+            try {
+                localStorage.setItem(
+                    'chalkin_android_banner_until',
+                    String(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                );
+            } catch (error) {
+                /* sin storage */
+            }
+            banner.remove();
+        });
+    },
+
     // Renderizar la navegación inferior
     renderBottomNav: function(activePage) {
         const existingNav = document.querySelector('.bottom-nav');

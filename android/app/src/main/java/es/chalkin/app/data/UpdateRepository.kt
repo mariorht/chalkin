@@ -139,7 +139,7 @@ class UpdateRepository @Inject constructor(
             "https://github.com/mariorht/chalkin/releases/latest"
         const val KEY_LAST_CHECK = "last_check"
         const val KEY_DISMISSED = "dismissed_version"
-        const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        const val CHECK_INTERVAL_MS = 15 * 60 * 1000L
     }
 }
 

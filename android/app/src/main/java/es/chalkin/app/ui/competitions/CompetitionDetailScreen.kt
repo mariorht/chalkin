@@ -172,91 +172,6 @@ fun CompetitionDetailScreen(
                 color = ChalkinMuted,
             )
         } else {
-        val weeklyTotals = data.weekly.map { week -> week.sumOf { it.points } }
-        var participantId by remember(data.competitionId) { mutableStateOf<Int?>(null) }
-        val participants = data.total
-        val series = if (participantId == null) {
-            weeklyTotals
-        } else {
-            var accumulated = 0
-            data.weekly.map { week ->
-                accumulated += week.firstOrNull { it.userId == participantId }?.points ?: 0
-                accumulated
-            }
-        }
-        val selectedName = participants.firstOrNull { it.userId == participantId }?.username
-        if (participants.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Text("Progreso por semana", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                listOf<Pair<Int?, String>>(null to "Todos") +
-                    participants.map { it.userId to if (it.isMe) "Tú" else it.username }
-                .forEach { (id, label) ->
-                    Surface(
-                        color = if (participantId == id) {
-                            ChalkinOrange.copy(alpha = 0.16f)
-                        } else {
-                            ChalkinMuted.copy(alpha = 0.10f)
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.clickable { participantId = id },
-                    ) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (participantId == id) ChalkinOrange else ChalkinMuted,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        if (series.any { it > 0 } || participantId != null) {
-            if (selectedName != null) {
-                Text(
-                    "Acumulado de $selectedName",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ChalkinMuted,
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-            val maxWeek = series.maxOrNull()?.coerceAtLeast(1) ?: 1
-            Row(
-                modifier = Modifier.fillMaxWidth().height(90.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                series.forEachIndexed { index, total ->
-                    Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom,
-                    ) {
-                        Box(
-                            Modifier
-                                .width(12.dp)
-                                .height((total.toFloat() / maxWeek * 64).dp.coerceAtLeast(2.dp))
-                                .background(
-                                    if (state.week == index + 1) ChalkinOrange else ChalkinTeal,
-                                    RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
-                                ),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "S${index + 1}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ChalkinMuted,
-                        )
-                    }
-                }
-            }
-        }
-
         Spacer(Modifier.height(14.dp))
         Hairline()
         Spacer(Modifier.height(10.dp))
@@ -307,6 +222,13 @@ fun CompetitionDetailScreen(
                 Hairline()
             }
         }
+
+        Spacer(Modifier.height(24.dp))
+        CompetitionChart(
+            weeks = data.weeks,
+            weekly = data.weekly,
+            total = data.total,
+        )
         }
         Spacer(Modifier.height(24.dp))
     }
