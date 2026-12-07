@@ -1,576 +1,185 @@
-# Chalkin - Boulder Climbing Tracker 🧗
+# Chalkin 🧗
 
-[![Run Tests](https://github.com/mariorht/chalkin/actions/workflows/run-tests.yml/badge.svg)](https://github.com/mariorht/chalkin/actions/workflows/run-tests.yml)
+[![Tests](https://github.com/mariorht/chalkin/actions/workflows/run-tests.yml/badge.svg)](https://github.com/mariorht/chalkin/actions/workflows/run-tests.yml)
 [![Deploy](https://github.com/mariorht/chalkin/actions/workflows/deploy.yml/badge.svg)](https://github.com/mariorht/chalkin/actions/workflows/deploy.yml)
+[![Android](https://img.shields.io/github/v/release/mariorht/chalkin?label=Android&color=FF6B35)](https://github.com/mariorht/chalkin/releases)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
-Track your climbing sessions, log boulder ascents, and monitor your progress. Like Strava, but for climbers.
+Chalkin registra sesiones de bloque, guarda tus avances y te compara con tus
+amigos. Web y app Android nativa sobre la misma API.
 
-## Features
+- **Web:** [chalkin.es](https://chalkin.es)
+- **Android:** [GitHub Releases](https://github.com/mariorht/chalkin/releases)
+- **API:** FastAPI + SQLite + Docker
+- **Licencia:** AGPL-3.0
 
-- 🏠 **Multi-gym support** - Track across different climbing gyms with maps
-- 🎨 **Flexible grading** - Colors, V-scale, Font scale, or custom
-- 📊 **Progress tracking** - Weekly stats, grade distribution, PRs
-- 👥 **Social features** - Follow friends, activity feed, friend requests
-- 🗺️ **Map integration** - Locate gyms with OpenStreetMap
-- 📱 **Web interface** - Full frontend included (no React needed!)
+## Qué incluye
 
----
+- **Sesiones:** bloques, tipos de actividad, entrenamiento complementario,
+  Chalkin Sense y tarjetas para compartir.
+- **Progreso:** dashboard, estadísticas, calendario de actividad, gráfica de
+  8 semanas, grados máximos y Wrapped.
+- **Social:** amigos, solicitudes, feed, perfiles públicos y ranking de amigos.
+- **Gimnasios:** catálogo, mapas, sistemas de grados y presets.
+- **Competiciones:** ligas por gimnasio, ranking total/semanal y gráficas
+  acumuladas por participante.
+- **Administración:** usuarios, invitaciones, verificación de gimnasios y CRUD
+  de ligas.
+- **Android:** app nativa con sesiones offline, sincronización, Chalkin Sense
+  por BLE y aviso de actualizaciones.
+- **Strava:** conexión y subida de sesiones desde el servidor.
+- **Web Push:** notificaciones si se configuran las claves VAPID.
 
-## Project Structure
+## Stack
 
-```plaintext
+- **Backend:** FastAPI, SQLAlchemy, Alembic, Pydantic.
+- **Web:** HTML, CSS y JavaScript sin framework; OpenStreetMap/Leaflet.
+- **Base de datos:** SQLite por defecto; SQLAlchemy permite PostgreSQL.
+- **Android:** Kotlin, Jetpack Compose, Hilt, Room, Retrofit/OkHttp,
+  WorkManager y BLE.
+- **Infraestructura:** Docker Compose, Nginx, GitHub Actions y backups de
+  SQLite antes de cada deploy.
+
+## Estructura
+
+```text
 .
-├── README.md                # Project documentation
-├── docker-compose.yml       # Docker Compose configuration
 ├── src/
-│   ├── Dockerfile           # Docker configuration for the backend
-│   ├── alembic/             # Database migrations
-│   │   ├── versions/        # Migration files
-│   │   │   ├── 001_initial.py
-│   │   │   └── 002_add_friendships.py
-│   │   └── env.py           # Alembic config
 │   ├── app/
-│   │   ├── main.py          # FastAPI server entry point
-│   │   ├── database.py      # Database connection
-│   │   ├── core/            # Config, security, dependencies
-│   │   ├── db/              # Database setup
-│   │   ├── models/          # SQLAlchemy models
-│   │   │   ├── user.py      # User model
-│   │   │   ├── gym.py       # Gym model
-│   │   │   ├── grade.py     # Grade model
-│   │   │   ├── session.py   # Session model
-│   │   │   ├── ascent.py    # Ascent model
-│   │   │   └── friendship.py # Friendship model
-│   │   ├── routers/         # API endpoints
-│   │   │   ├── auth.py      # Authentication
-│   │   │   ├── gyms.py      # Gym CRUD
-│   │   │   ├── grades.py    # Grade management
-│   │   │   ├── sessions.py  # Session management
-│   │   │   ├── ascents.py   # Ascent logging
-│   │   │   ├── stats.py     # Statistics
-│   │   │   └── social.py    # Friends & activity feed
-│   │   ├── schemas/         # Pydantic schemas
-│   │   └── static/          # Static files and HTML templates
-│   │       └── templates/   # Frontend pages
-│   │           ├── index.html
-│   │           ├── login.html
-│   │           ├── register.html
-│   │           ├── dashboard.html
-│   │           ├── gym-new.html
-│   │           ├── gym-edit.html
-│   │           ├── gyms.html
-│   │           ├── session-new.html
-│   │           ├── session-detail.html
-│   │           ├── sessions.html
-│   │           ├── friends.html
-│   │           └── feed.html
-│   └── requirements.txt     # Python dependencies
-├── tests/                   # Test suite (69 tests)
-├── run_tests.sh             # Script to run tests
-├── setup_venv.sh            # Script to setup virtual environment
-└── start_venv.sh            # Script to run with venv
+│   │   ├── core/          # configuración, seguridad y dependencias
+│   │   ├── models/        # modelos SQLAlchemy
+│   │   ├── routers/       # API y páginas
+│   │   ├── schemas/       # esquemas Pydantic
+│   │   ├── services/      # lógica de stats, wrapped, competiciones...
+│   │   └── static/        # CSS, JS, iconos, SDK y plantillas web
+│   ├── alembic/           # migraciones
+│   └── requirements.txt
+├── android/               # app nativa (ver android/README.md)
+├── tests/                 # suite del backend
+├── nginx/                 # configuración del proxy
+├── docker-compose.yml     # desarrollo con Docker
+├── docker-compose.prod.yml
+└── .github/workflows/     # tests y deploy
 ```
 
----
+## Desarrollo local
 
-## Quick Start
-
-### 1. Setup Environment
+### Opción A: entorno virtual
 
 ```bash
-cd src
-
-# Create virtual environment
-python -m venv venv
-
-# Activate (Windows)
-.\venv\Scripts\activate
-
-# Activate (Unix/Mac)
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### 2. Configure
-
-```bash
-# Copy environment template (from the repo root into src/, where the app reads it)
-cp ../.env.example .env
-
-# Edit .env with your settings (especially SECRET_KEY for production!)
-```
-
-### 3. Database Migration
-
-```bash
-# Run migrations to create database
-alembic upgrade head
-```
-
-### 4. Run the Server
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Visit:
-- **API Docs**: http://localhost:8000/docs
-- **Web App**: http://localhost:8000
-
----
-
-## API Endpoints
-
-### Authentication
-- `POST /api/auth/register` - Create account
-- `POST /api/auth/login` - Get JWT token
-- `GET /api/auth/me` - Get profile
-
-### Gyms
-- `GET /api/gyms` - List gyms
-- `POST /api/gyms` - Create gym
-- `GET /api/gyms/{id}` - Get gym with grades
-- `GET /api/gyms/{id}/grades` - Get gym's grade scale
-
-### Sessions (Check-in)
-- `GET /api/sessions` - List my sessions
-- `POST /api/sessions` - Start session (check-in)
-- `GET /api/sessions/{id}` - Get session with ascents
-- `POST /api/sessions/{id}/end` - End session
-
-### Ascents (The core action!)
-- `POST /api/sessions/{id}/ascents` - Log a boulder
-- `PATCH /api/ascents/{id}` - Update ascent
-- `DELETE /api/ascents/{id}` - Remove ascent
-
-### Stats (The Strava magic 🪄)
-- `GET /api/stats/me` - Full statistics
-- `GET /api/stats/summary` - Quick dashboard summary
-
-### Social 👥
-- `GET /api/social/users/search` - Search users
-- `POST /api/social/friends/request/{user_id}` - Send friend request
-- `GET /api/social/friends/requests` - Get pending requests
-- `POST /api/social/friends/requests/{id}/accept` - Accept request
-- `POST /api/social/friends/requests/{id}/reject` - Reject request
-- `GET /api/social/friends` - List friends
-- `GET /api/social/feed` - Activity feed
-
----
-
-## Database Migrations
-
-Using Alembic for version control:
-
-```bash
-# Create a new migration after model changes
-alembic revision --autogenerate -m "description"
-
-# Apply migrations
-alembic upgrade head
-
-# Rollback one version
-alembic downgrade -1
-
-# See current version
-alembic current
-
-# See history
-alembic history
-```
-
----
-
-## Running Tests
-
-```bash
-# Run all tests
-pytest
-
-# With coverage
-pytest --cov=app
-
-# Specific test file
-pytest tests/test_sessions.py -v
-```
-
-Or use the provided script:
-
-```bash
-./run_tests.sh
-```
-
----
-
-## Grading System
-
-The `relative_difficulty` field (0-15) allows comparing grades across gyms:
-
-| relative_difficulty | V-Scale | Font | Colors (typical) |
-|---------------------|---------|------|------------------|
-| 1-2                 | V0-V1   | 4-5  | Green/Yellow     |
-| 3-4                 | V2-V3   | 5+-6A| Blue             |
-| 5-6                 | V4-V5   | 6B-6C| Red              |
-| 7-8                 | V6-V7   | 7A   | Black            |
-| 9-10                | V8-V9   | 7B-7C| White/Pink       |
-| 11+                 | V10+    | 8A+  | Pro circuit      |
-
----
-
-## Running with Docker
-
-1. **Prerequisites:**
-   - Ensure **Docker** and **Docker Compose** are installed.
-
-2. **Use the `start_docker.sh` Script:**
-
-   ```bash
-   ./start_docker.sh
-   ```
-
-3. **Access the Application:**
-
-   Open your browser at `http://localhost:8001`.
-
-4. **Stop the Project:**
-
-   ```bash
-   docker-compose down
-   ```
-
----
-
-## Technologies Used
-
-- **Backend:** FastAPI, SQLAlchemy, Alembic
-- **Database:** SQLite (swappable to PostgreSQL)
-- **Auth:** JWT with passlib/bcrypt
-- **Containerization:** Docker and Docker Compose
-- **Tests:** pytest
-
----
-
-## 🚀 Deployment Guide
-
-### Archivos de configuración
-
-| Archivo | Propósito | ¿En Git? |
-|---------|-----------|----------|
-| `docker-compose.yml` | Desarrollo local con Docker | ✅ Sí |
-| `docker-compose.prod.yml` | Producción con Nginx | ✅ Sí |
-| `nginx/nginx.conf` | Configuración reverse proxy | ✅ Sí |
-| `.env.example` | Plantilla de variables | ✅ Sí |
-| `.env` | Variables reales (secretos) | ❌ No |
-| `nginx/ssl/` | Certificados SSL | ❌ No |
-
-### Variables de entorno
-
-| Variable | Descripción | Default | ¿Obligatoria en prod? |
-|----------|-------------|---------|----------------------|
-| `SECRET_KEY` | Clave para firmar JWT | - | ⚠️ **SÍ** |
-| `DEBUG` | Modo debug | `true` | No (usar `false`) |
-| `DATABASE_URL` | URL de la BD | `sqlite:///./chalkin.db` | No |
-| `ALGORITHM` | Algoritmo JWT | `HS256` | No |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Expiración del access token | `30` | No |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | Expiración del refresh token | `90` | No |
-| `COOKIE_SECURE` | Cookie de refresh solo por HTTPS | `false` | ⚠️ **SÍ** en prod |
-| `APP_NAME` | Nombre app | `Chalkin` | No |
-| `APP_VERSION` | Versión | `0.1.0` | No |
-
----
-
-## 🖥️ Desarrollo Local (Docker)
-
-Para desarrollo rápido con hot-reload:
-
-```bash
-# 1. Clonar y entrar
-git clone https://github.com/tu-usuario/chalkin.git
-cd chalkin
-
-# 2. (Opcional) Crear .env o usar defaults
-cp .env.example .env
-
-# 3. Arrancar
-docker-compose up -d --build
-
-# 4. Crear tablas
-docker-compose exec api alembic upgrade head
-
-# 5. Ver logs
-docker-compose logs -f
-```
-
-**Acceso:** http://localhost:8001
-
----
-
-## 🌐 Producción (VPS/Cloud)
-
-### Flujo de trabajo completo
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  TU MÁQUINA LOCAL                                           │
-│  ─────────────────                                          │
-│  1. Desarrollas código                                      │
-│  2. git commit && git push                                  │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│  SERVIDOR DE PRODUCCIÓN (VPS, EC2, DigitalOcean...)        │
-│  ───────────────────────────────────────────────────────    │
-│  1. git pull                                                │
-│  2. docker-compose -f docker-compose.prod.yml up -d --build│
-│  3. docker-compose exec api alembic upgrade head           │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Paso 1: Preparar el servidor
-
-```bash
-# Conectar al servidor
-ssh usuario@tu-servidor.com
-
-
-### Paso 2: Clonar el proyecto
-
-```bash
-# Clonar repositorio
-git clone https://github.com/tu-usuario/chalkin.git
-cd chalkin
-```
-
-### Paso 3: Configurar variables de entorno
-
-```bash
-# Generar SECRET_KEY segura
-SECRET_KEY=$(openssl rand -hex 32)
-
-# Crear archivo .env
-cat > .env << EOF
-SECRET_KEY=$SECRET_KEY
-DEBUG=false
-DATABASE_URL=sqlite:///./chalkin.db
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-REFRESH_TOKEN_EXPIRE_DAYS=90
-COOKIE_SECURE=true
-EOF
-
-# Verificar
-cat .env
-```
-
-### Paso 4: Desplegar
-
-```bash
-# Construir y arrancar (primera vez)
-docker-compose -f docker-compose.prod.yml up -d --build
-
-# Ejecutar migraciones
-docker-compose -f docker-compose.prod.yml exec api alembic upgrade head
-
-# Verificar que todo funciona
-docker-compose -f docker-compose.prod.yml ps
-docker-compose -f docker-compose.prod.yml logs -f
-```
-
-**Acceso:** http://tu-servidor.com (puerto 80)
-
----
-
-## 🔄 Actualizar en Producción
-
-Cuando hagas cambios en el código:
-
-```bash
-# En tu máquina local
-git add .
-git commit -m "feat: nueva funcionalidad"
-git push origin main
-
-# En el servidor
-ssh usuario@tu-servidor.com
-cd chalkin
-git pull origin main
-docker-compose -f docker-compose.prod.yml up -d --build
-docker-compose -f docker-compose.prod.yml exec api alembic upgrade head
-```
-
----
-
-## 🛡️ Comandos de Mantenimiento
-
-```bash
-# Ver estado
-docker-compose -f docker-compose.prod.yml ps
-
-# Ver logs en tiempo real
-docker-compose -f docker-compose.prod.yml logs -f
-
-# Ver logs solo de la API
-docker-compose -f docker-compose.prod.yml logs -f api
-
-# Reiniciar todo
-docker-compose -f docker-compose.prod.yml restart
-
-# Reiniciar solo nginx (después de cambiar config)
-docker-compose -f docker-compose.prod.yml restart nginx
-
-# Parar todo
-docker-compose -f docker-compose.prod.yml down
-
-# Parar y eliminar volúmenes (¡BORRA LA BD!)
-docker-compose -f docker-compose.prod.yml down -v
-```
-
----
-
-## 💾 Backups
-
-La base de datos SQLite se almacena en un volumen Docker persistente en `/app/data/chalkin.db`.
-
-```bash
-# Backup de la base de datos
-docker cp chalkin_api:/app/data/chalkin.db ./backup-$(date +%Y%m%d).db
-
-# Restaurar backup
-docker cp ./backup-20231223.db chalkin_api:/app/data/chalkin.db
-docker-compose -f docker-compose.prod.yml restart api
-
-# Verificar que existe la BD
-docker-compose -f docker-compose.prod.yml exec api ls -la /app/data/
-
-# Backup automático diario (añadir a crontab)
-# crontab -e
-# 0 3 * * * docker cp chalkin_api:/app/data/chalkin.db /home/usuario/backups/chalkin-$(date +\%Y\%m\%d).db
-```
-
-⚠️ **Importante**: No uses `docker-compose down -v` ya que esto elimina los volúmenes y la base de datos.
-
----
-
-## 🛠️ Development (sin Docker)
-
-Para debug local usando virtual environment:
-
-### 1. Setup inicial
-
-```bash
-# Crear venv e instalar dependencias
 ./setup_venv.sh
-
-# O manualmente:
-python3 -m venv venv
-source venv/bin/activate  # Linux/Mac
-pip install -r src/requirements.txt
-```
-
-### 2. Configurar y crear BD
-
-```bash
 cp .env.example src/.env
-
 cd src
 source ../venv/bin/activate
 alembic upgrade head
-```
-
-### 3. Iniciar servidor
-
-```bash
-./start_venv.sh
-
-# O manualmente:
-cd src
-source ../venv/bin/activate
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
 ```
 
-### 4. Ejecutar tests
+También puedes usar `./start_venv.sh` después de configurar la base de datos.
+
+- Web: http://localhost:8001
+- Documentación de la API: http://localhost:8001/docs
+- ReDoc: http://localhost:8001/redoc
+
+### Opción B: Docker
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+docker compose exec api alembic upgrade head
+```
+
+La web y la API quedan en http://localhost:8001.
+
+### Variables de entorno
+
+En local, el backend lee `src/.env`. Con Docker, Compose lee el `.env` de la raíz.
+
+| Variable | Uso |
+| --- | --- |
+| `SECRET_KEY` | Firma de JWT y cifrado de tokens. Obligatoria en producción. |
+| `DEBUG` | `true` en local, `false` en producción. |
+| `DATABASE_URL` | `sqlite:///./chalkin.db` por defecto. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Duración del access token (30 min). |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | Duración del refresh token (90 días). |
+| `COOKIE_SECURE` | `true` en producción (HTTPS). |
+| `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` | Integración con Strava. |
+| `STRAVA_REDIRECT_URI` | Callback HTTPS de Strava. |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push. |
+| `DATA_DIR` / `UPLOAD_DIR` | Datos persistentes y subidas. |
+
+Puedes ver todas las claves en [`.env.example`](.env.example).
+
+## Tests
 
 ```bash
 ./run_tests.sh
+# o
+source venv/bin/activate
+PYTHONPATH=./src python -m pytest -q tests
 ```
 
----
+La suite actual cubre autenticación, refresh tokens, sesiones, bloques,
+ejercicios, sync, estadísticas, social, gimnasios, grados, competiciones,
+invitaciones, admin, borrado de cuenta y Strava.
 
-## Database Migrations (Alembic)
+Android tiene su propio flujo de verificación en
+[`android/README.md`](android/README.md): `assembleDebug` y `lintDebug`.
+
+## API
+
+La referencia completa está en `/docs`. Los grupos principales son:
+
+- Autenticación, perfil, foto y borrado de cuenta.
+- Gimnasios, grados y catálogo.
+- Sesiones, bloques, ejercicios y reps de Sense.
+- Sync offline (`POST /api/sync`).
+- Estadísticas, calendario, Wrapped y ranking de amigos.
+- Social, feed y perfiles públicos.
+- Competiciones y ligas.
+- Invitaciones, notificaciones y administración.
+- Strava.
+
+## Android
+
+La app nativa está en [`android/`](android/README.md). Se distribuye como APK
+firmado desde GitHub Releases y comprueba el manifiesto `version.json` para
+avisar de nuevas versiones.
+
+- Debug: **Chalkin Dev** (API local).
+- Release: **Chalkin** (`https://www.chalkin.es/`).
+- Instalación y firma: [`android/RELEASE.md`](android/RELEASE.md).
+
+La web muestra un banner de descarga cuando se abre desde un navegador Android.
+
+## Deploy
+
+El deploy es automático:
+
+1. Se hace merge/push a `main`.
+2. GitHub Actions ejecuta los tests.
+3. El workflow de deploy copia el commit al servidor por SSH.
+4. Se crea un backup de SQLite, se reconstruye Docker y se ejecutan las
+   migraciones de Alembic.
+5. Se comprueba `https://chalkin.es/health`.
+
+El servidor no hace `git pull`: recibe el código desde el runner. `.env`,
+certificados, base de datos y `data/` viven solo en el servidor.
+
+Comandos útiles:
 
 ```bash
-cd src
-
-# Crear nueva migración (después de modificar models/)
-alembic revision --autogenerate -m "Descripción del cambio"
-
-# Aplicar migraciones
-alembic upgrade head
-
-# Rollback
-alembic downgrade -1
-
-# Ver versión actual
-alembic current
+ssh usuario@servidor
+cd ~/chalkin
+docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml logs -f api
 ```
 
----
+Los backups de la base de datos se guardan en `~/db_backup` y se conservan los
+30 más recientes. Para una copia completa del volumen existe `backup.sh`.
 
-## Next Steps
+## Licencia
 
-- [ ] Photo upload to S3/local storage
-- [ ] Push notifications
-- [ ] Gym admin panel
-- [ ] Mobile app (React Native)
-- [ ] Achievements/badges system
-
----
-
-## Web Pages
-
-| Page | URL | Description |
-|------|-----|-------------|
-| Landing | `/` | Welcome page |
-| Login | `/login` | User authentication |
-| Register | `/register` | Create account |
-| Dashboard | `/dashboard` | Main hub with stats |
-| New Gym | `/gyms/new` | Create gym with map |
-| Edit Gym | `/gyms/edit?id={id}` | Edit gym details |
-| Gyms List | `/gyms` | Browse all gyms |
-| New Session | `/sessions/new` | Start climbing session |
-| Session Detail | `/sessions/{id}` | Log ascents |
-| Sessions List | `/sessions` | Session history |
-| Friends | `/friends` | Manage friendships |
-| Feed | `/feed` | Social activity feed |
-
----
-
-## License
-
-Chalkin is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
-
-This means you are free to:
-- ✅ Use the software for any purpose
-- ✅ Study and modify the source code
-- ✅ Distribute copies
-- ✅ Distribute modified versions
-
-**Under the following conditions:**
-- 📝 You must disclose the source code of any modifications
-- 🔗 Modified versions must also be licensed under AGPL-3.0
-- 🌐 If you run a modified version as a web service, you must make the source available to users
-
-See the [LICENSE](LICENSE) file for full details or visit https://www.gnu.org/licenses/agpl-3.0.html
-
----
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
----
-
-¡A escalar! 🧗‍♂️
+Chalkin se distribuye bajo **AGPL-3.0**; consulta [`LICENSE`](LICENSE). El
+cliente BLE y las métricas de Chalkin Sense se reutilizan de `chalkin_sense`
+bajo **GPL-3.0**, conservando sus avisos en el código.
