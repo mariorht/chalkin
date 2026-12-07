@@ -118,7 +118,7 @@ Implementado en esta rama:
 Pendiente inmediato:
 
 - Servicio BLE en primer plano.
-- Admin/invitaciones, selector de año de Wrapped y pulido de paridad.
+- Pulido de paridad y pruebas en dispositivo real.
 - Admin, invitaciones y edición de gimnasios.
 - Target SDK 36 y migraciones Room reales antes de publicar.
 

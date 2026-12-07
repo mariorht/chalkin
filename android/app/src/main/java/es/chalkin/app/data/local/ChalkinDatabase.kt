@@ -55,6 +55,9 @@ interface SessionDao {
     @Query("DELETE FROM local_exercises WHERE localId = :localId")
     suspend fun deleteExercise(localId: Long)
 
+    @Query("DELETE FROM local_ascents WHERE localId = :localId")
+    suspend fun deleteAscent(localId: Long)
+
     @Query("DELETE FROM local_exercises WHERE serverId = :serverId")
     suspend fun deleteExerciseByServerId(serverId: Int)
 

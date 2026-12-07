@@ -22,6 +22,7 @@ data class MeUiState(
     val profile: UserProfileDto? = null,
     val localSessions: Int = 0,
     val localBlocks: Int = 0,
+    val isAdmin: Boolean = false,
     val error: String? = null,
 )
 
@@ -63,9 +64,11 @@ class MeViewModel @Inject constructor(
             }
             try {
                 val profile = api.userProfile(userId)
+                val isAdmin = runCatching { api.adminMe() }.isSuccess
                 _ui.value = _ui.value.copy(
                     loading = false,
                     profile = profile,
+                    isAdmin = isAdmin,
                     error = null,
                 )
             } catch (error: Exception) {

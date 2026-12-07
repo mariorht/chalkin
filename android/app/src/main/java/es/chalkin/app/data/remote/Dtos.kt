@@ -240,12 +240,25 @@ data class UserProfileDto(
 data class CompetitionDto(
     val id: Int,
     val name: String,
+    @SerialName("gym_id") val gymId: Int = 0,
     @SerialName("gym_name") val gymName: String? = null,
+    val description: String? = null,
     @SerialName("start_date") val startDate: String,
     @SerialName("end_date") val endDate: String,
     val status: String = "active",
     @SerialName("is_running") val isRunning: Boolean = false,
     @SerialName("total_weeks") val totalWeeks: Int = 0,
+    @SerialName("week_offsets") val weekOffsets: List<Int> = emptyList(),
+    val points: List<CompetitionPointResponseDto> = emptyList(),
+)
+
+@Serializable
+data class CompetitionPointResponseDto(
+    @SerialName("grade_id") val gradeId: Int = 0,
+    val points: Int = 0,
+    @SerialName("label") val label: String? = null,
+    @SerialName("color_hex") val colorHex: String? = null,
+    @SerialName("relative_difficulty") val relativeDifficulty: Double? = null,
 )
 
 @Serializable
@@ -442,6 +455,8 @@ data class AscentDetailDto(
     val attempts: Int = 1,
     val notes: String? = null,
     @SerialName("client_uuid") val clientUuid: String? = null,
+    @SerialName("competition_id") val competitionId: Int? = null,
+    @SerialName("competition_block") val competitionBlock: Int? = null,
 )
 
 @Serializable
@@ -594,4 +609,59 @@ data class DeleteAccountRequest(
 data class SuggestionsResponseDto(
     val users: List<UserSearchResultDto> = emptyList(),
     @SerialName("has_more") val hasMore: Boolean = false,
+)
+
+@Serializable
+data class AdminUserDto(
+    val id: Int,
+    val username: String,
+    val email: String,
+    @SerialName("is_admin") val isAdmin: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class PasswordResetLinkDto(
+    @SerialName("reset_path") val resetPath: String = "",
+    val token: String = "",
+    @SerialName("expires_at") val expiresAt: String = "",
+    @SerialName("email_subject") val emailSubject: String = "",
+    @SerialName("email_body") val emailBody: String = "",
+)
+
+@Serializable
+data class InvitationLinkDto(
+    val token: String = "",
+    @SerialName("expires_at") val expiresAt: String = "",
+    val link: String = "",
+)
+
+@Serializable
+data class GymVerificationDto(
+    @SerialName("is_verified") val isVerified: Boolean,
+)
+
+@Serializable
+data class CompetitionPointDto(
+    @SerialName("grade_id") val gradeId: Int,
+    val points: Int = 0,
+)
+
+@Serializable
+data class CompetitionCreateDto(
+    val name: String,
+    val description: String? = null,
+    @SerialName("gym_id") val gymId: Int,
+    @SerialName("start_date") val startDate: String,
+    @SerialName("end_date") val endDate: String,
+    val status: String = "active",
+    @SerialName("week_offsets") val weekOffsets: List<Int> = emptyList(),
+    val points: List<CompetitionPointDto> = emptyList(),
+)
+
+@Serializable
+data class AscentPatchDto(
+    val status: String? = null,
+    val attempts: Int? = null,
+    val notes: String? = null,
 )

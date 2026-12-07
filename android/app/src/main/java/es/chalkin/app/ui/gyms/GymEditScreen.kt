@@ -66,6 +66,7 @@ fun GymEditScreen(
     var editingGrade by remember { mutableStateOf<GradeDto?>(null) }
     var showGradeDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<GradeDto?>(null) }
+    var showDeleteGym by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -203,31 +204,78 @@ fun GymEditScreen(
                                 .background(gradeColor(grade.colorHex), CircleShape),
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            grade.label,
-                            modifier = Modifier.weight(1f),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            grade.relativeDifficulty.toString(),
-                            color = ChalkinMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        IconButton(onClick = {
-                            editingGrade = grade
-                            showGradeDialog = true
-                        }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Editar grado", tint = ChalkinMuted)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                grade.label,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                if (grade.isActive) "Dificultad ${grade.relativeDifficulty}"
+                                else "Archivado · dificultad ${grade.relativeDifficulty}",
+                                color = ChalkinMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
-                        IconButton(onClick = { pendingDelete = grade }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Borrar grado", tint = ChalkinMuted)
+                        if (grade.isActive) {
+                            IconButton(onClick = {
+                                editingGrade = grade
+                                showGradeDialog = true
+                            }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Editar grado", tint = ChalkinMuted)
+                            }
+                            IconButton(onClick = { pendingDelete = grade }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Archivar grado", tint = ChalkinMuted)
+                            }
+                        } else {
+                            TextButton(onClick = { viewModel.restoreGrade(grade) }) {
+                                Text("Restaurar", color = ChalkinOrange)
+                            }
                         }
                     }
                     Hairline()
                 }
             }
         }
+
+        if (!state.isNew) {
+            Spacer(Modifier.height(22.dp))
+            Hairline()
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = { showDeleteGym = true },
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xFFDC2626)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Eliminar gimnasio", color = Color(0xFFDC2626), fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Solo un administrador puede borrar gimnasios.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+        }
         Spacer(Modifier.height(30.dp))
+    }
+
+    if (showDeleteGym) {
+        AlertDialog(
+            onDismissRequest = { showDeleteGym = false },
+            title = { Text("Eliminar gimnasio") },
+            text = { Text("Se borrarán el gimnasio y sus datos asociados. Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteGym = false
+                        viewModel.deleteGym(onSaved)
+                    },
+                ) { Text("Eliminar", color = Color(0xFFDC2626)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteGym = false }) { Text("Cancelar") }
+            },
+        )
     }
 
     if (showGradeDialog) {

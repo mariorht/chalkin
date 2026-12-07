@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import es.chalkin.app.ui.admin.AdminScreen
 import es.chalkin.app.ui.auth.LoginScreen
 import es.chalkin.app.ui.competitions.CompetitionDetailScreen
 import es.chalkin.app.ui.competitions.CompetitionsScreen
@@ -68,6 +69,7 @@ private fun MainNavigation(
     val route = backStackEntry?.destination?.route
     val fullScreen = route == "wrapped"
     var homeRefreshKey by remember { mutableIntStateOf(0) }
+    var newSessionKey by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         onRefreshHeader()
         onPauseOrDispose {}
@@ -119,11 +121,16 @@ private fun MainNavigation(
             composable("home") {
                 HomeScreen(
                     refreshKey = homeRefreshKey,
+                    newSessionKey = newSessionKey,
                     onOpenSession = { id -> navController.navigate("session/$id") },
                     onOpenFeed = { goTop("feed") },
                     onOpenFriends = { navController.navigate("friends") },
                     onOpenCompetitions = { navController.navigate("competitions") },
-                    onOpenWrapped = { navController.navigate("wrapped") },
+                    onOpenWrapped = { year ->
+                        navController.navigate(
+                            if (year != null) "wrapped?year=$year" else "wrapped"
+                        )
+                    },
                 )
             }
             composable("me") {
@@ -131,6 +138,7 @@ private fun MainNavigation(
                     onOpenSense = { navController.navigate("sense") },
                     onOpenSessions = { navController.navigate("sessions") },
                     onEditProfile = { navController.navigate("profile-edit") },
+                    onOpenAdmin = { navController.navigate("admin") },
                 )
             }
             composable("feed") {
@@ -155,6 +163,9 @@ private fun MainNavigation(
             composable("friends") {
                 FriendsScreen(onBack = { navController.popBackStack() })
             }
+            composable("admin") {
+                AdminScreen(onBack = { navController.popBackStack() })
+            }
             composable("profile-edit") {
                 ProfileEditScreen(
                     onBack = { navController.popBackStack() },
@@ -166,7 +177,10 @@ private fun MainNavigation(
                 SessionsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenSession = { id -> navController.navigate("session/$id") },
-                    onNewSession = { goTop("gyms") },
+                    onNewSession = {
+                        goTop("home")
+                        newSessionKey += 1
+                    },
                 )
             }
             composable("stats") { StatsScreen() }
@@ -207,7 +221,15 @@ private fun MainNavigation(
             ) {
                 CompetitionDetailScreen(onBack = { navController.popBackStack() })
             }
-            composable("wrapped") {
+            composable(
+                route = "wrapped?year={year}",
+                arguments = listOf(
+                    navArgument("year") {
+                        type = NavType.IntType
+                        defaultValue = -1
+                    },
+                ),
+            ) {
                 WrappedScreen(onClose = { navController.popBackStack() })
             }
         }

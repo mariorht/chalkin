@@ -88,11 +88,12 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     refreshKey: Int = 0,
+    newSessionKey: Int = 0,
     onOpenSession: (Long) -> Unit,
     onOpenFeed: () -> Unit,
     onOpenFriends: () -> Unit,
     onOpenCompetitions: () -> Unit,
-    onOpenWrapped: () -> Unit,
+    onOpenWrapped: (Int?) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -109,6 +110,10 @@ fun HomeScreen(
     }
     val started by viewModel.startedSession.collectAsStateWithLifecycle()
     var showStart by remember { mutableStateOf(false) }
+
+    LaunchedEffect(newSessionKey) {
+        if (newSessionKey > 0) showStart = true
+    }
 
     LaunchedEffect(started) {
         started?.let {
@@ -234,7 +239,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onOpenWrapped)
+                        .clickable { onOpenWrapped(wrapped?.year) }
                         .padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

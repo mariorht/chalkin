@@ -126,6 +126,20 @@ fun FeedScreen(
                     onOpenUser = { onOpenUser(item.userId) },
                 )
             }
+            if (state.hasMore) {
+                item {
+                    androidx.compose.material3.TextButton(
+                        onClick = viewModel::loadMore,
+                        enabled = !state.loadingMore,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (state.loadingMore) "Cargando…" else "Cargar más actividad",
+                            color = ChalkinMuted,
+                        )
+                    }
+                }
+            }
         }
     }
 }

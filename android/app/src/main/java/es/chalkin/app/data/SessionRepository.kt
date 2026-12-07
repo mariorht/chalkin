@@ -59,6 +59,8 @@ class SessionRepository @Inject constructor(
         status: String = AscentStatus.SEND,
         attempts: Int = 1,
         notes: String? = null,
+        competitionId: Int? = null,
+        competitionBlock: Int? = null,
     ): Long {
         val id = dao.insertAscent(
             LocalAscentEntity(
@@ -68,12 +70,49 @@ class SessionRepository @Inject constructor(
                 status = status,
                 attempts = attempts,
                 notes = notes,
+                competitionId = competitionId,
+                competitionBlock = competitionBlock,
                 syncState = SyncState.PENDING,
             )
         )
         dao.markSessionPending(sessionLocalId)
         syncScheduler.enqueue()
         return id
+    }
+
+    suspend fun deleteAscent(localId: Long) {
+        dao.deleteAscent(localId)
+    }
+
+    suspend fun updateAscent(
+        ascent: es.chalkin.app.data.local.LocalAscentEntity,
+        status: String,
+        attempts: Int,
+        notes: String?,
+    ) {
+        dao.updateAscent(
+            ascent.copy(
+                status = status,
+                attempts = attempts,
+                notes = notes?.takeIf { it.isNotBlank() },
+                syncState = SyncState.PENDING,
+            )
+        )
+        dao.markSessionPending(ascent.sessionLocalId)
+        syncScheduler.enqueue()
+    }
+
+    suspend fun reopen(localId: Long) {
+        val current = dao.session(localId)?.session ?: return
+        if (current.endedAt == null) return
+        dao.updateSession(
+            current.copy(
+                endedAt = null,
+                syncState = SyncState.PENDING,
+                lastError = null,
+            )
+        )
+        syncScheduler.enqueue()
     }
 
     suspend fun addExercise(

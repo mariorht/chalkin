@@ -190,16 +190,50 @@ class GymEditViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { api.deleteGrade(grade.id) }
                 .onSuccess {
-                    _ui.value = _ui.value.copy(
-                        saving = false,
-                        grades = _ui.value.grades.filterNot { it.id == grade.id },
-                    )
+                    _ui.value = _ui.value.copy(saving = false)
+                    load()
                     catalog.refresh()
                 }
                 .onFailure {
                     _ui.value = _ui.value.copy(
                         saving = false,
                         error = it.apiMessage("No se pudo borrar el grado."),
+                    )
+                }
+        }
+    }
+
+    fun restoreGrade(grade: GradeDto) {
+        _ui.value = _ui.value.copy(saving = true, error = null)
+        viewModelScope.launch {
+            runCatching { api.restoreGrade(grade.id) }
+                .onSuccess {
+                    _ui.value = _ui.value.copy(saving = false)
+                    load()
+                    catalog.refresh()
+                }
+                .onFailure {
+                    _ui.value = _ui.value.copy(
+                        saving = false,
+                        error = it.apiMessage("No se pudo restaurar el grado."),
+                    )
+                }
+        }
+    }
+
+    fun deleteGym(onDeleted: () -> Unit) {
+        if (gymId <= 0) return
+        _ui.value = _ui.value.copy(saving = true, error = null)
+        viewModelScope.launch {
+            runCatching { api.deleteGym(gymId) }
+                .onSuccess {
+                    catalog.refresh()
+                    onDeleted()
+                }
+                .onFailure {
+                    _ui.value = _ui.value.copy(
+                        saving = false,
+                        error = it.apiMessage("No se pudo borrar el gimnasio."),
                     )
                 }
         }

@@ -20,7 +20,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -59,10 +62,12 @@ fun MeScreen(
     onOpenSense: () -> Unit,
     onOpenSessions: () -> Unit,
     onEditProfile: () -> Unit,
+    onOpenAdmin: () -> Unit,
     viewModel: MeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val profile = state.profile
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -181,6 +186,43 @@ fun MeScreen(
             }
         }
 
+        if (state.isAdmin) {
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenAdmin)
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.Settings,
+                    contentDescription = null,
+                    tint = ChalkinOrange,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Administración",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Usuarios, invitaciones, gimnasios y ligas",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ChalkinMuted,
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = ChalkinMuted,
+                )
+            }
+            Hairline()
+        }
+
         Spacer(Modifier.height(18.dp))
         SectionKicker("Herramientas")
         Spacer(Modifier.height(8.dp))
@@ -193,6 +235,25 @@ fun MeScreen(
             Icon(Icons.Default.Bluetooth, contentDescription = null, tint = ChalkinOrange)
             Spacer(Modifier.width(6.dp))
             Text("Laboratorio Chalkin Sense")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {
+                val intent = android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse(
+                        BuildConfig.API_BASE_URL.trimEnd('/') + "/support"
+                    ),
+                )
+                context.startActivity(intent)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+        ) {
+            Icon(Icons.Default.Info, contentDescription = null, tint = ChalkinMuted)
+            Spacer(Modifier.width(6.dp))
+            Text("Soporte y ayuda", color = ChalkinInk)
         }
         Spacer(Modifier.height(8.dp))
         Button(

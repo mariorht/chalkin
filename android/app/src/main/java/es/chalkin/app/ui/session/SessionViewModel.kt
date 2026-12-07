@@ -58,6 +58,9 @@ class SessionViewModel @Inject constructor(
     private val _gymName = MutableStateFlow("")
     val gymName = _gymName.asStateFlow()
 
+    private val _league = MutableStateFlow<es.chalkin.app.data.remote.CompetitionDto?>(null)
+    val league = _league.asStateFlow()
+
     val ui: StateFlow<SessionUiState> = kotlinx.coroutines.flow.combine(
         sessionFlow,
         gradesFlow,
@@ -79,6 +82,11 @@ class SessionViewModel @Inject constructor(
                 } else {
                     catalog.gym(gymId)?.name ?: "Gimnasio"
                 }
+                if (gymId != null && item?.session?.endedAt == null) {
+                    _league.value = runCatching { api.runningCompetition(gymId) }.getOrNull()
+                } else {
+                    _league.value = null
+                }
             }
         }
     }
@@ -88,6 +96,8 @@ class SessionViewModel @Inject constructor(
         status: String,
         attempts: Int,
         notes: String?,
+        competitionId: Int? = null,
+        competitionBlock: Int? = null,
     ) {
         viewModelScope.launch {
             sessions.addAscent(
@@ -96,6 +106,8 @@ class SessionViewModel @Inject constructor(
                 status = status,
                 attempts = attempts,
                 notes = notes?.takeIf { it.isNotBlank() },
+                competitionId = competitionId,
+                competitionBlock = competitionBlock,
             )
         }
     }
@@ -125,6 +137,47 @@ class SessionViewModel @Inject constructor(
                 runCatching { api.deleteExercise(serverId) }
             }
             sessions.deleteExercise(localId)
+        }
+    }
+
+    fun deleteAscent(ascent: es.chalkin.app.data.local.LocalAscentEntity) {
+        viewModelScope.launch {
+            ascent.serverId?.let { id -> runCatching { api.deleteAscent(id) } }
+            sessions.deleteAscent(ascent.localId)
+        }
+    }
+
+    fun updateAscent(
+        ascent: es.chalkin.app.data.local.LocalAscentEntity,
+        status: String,
+        attempts: Int,
+        notes: String?,
+    ) {
+        viewModelScope.launch {
+            sessions.updateAscent(ascent, status, attempts, notes)
+            ascent.serverId?.let { id ->
+                runCatching {
+                    api.updateAscent(
+                        id,
+                        es.chalkin.app.data.remote.AscentPatchDto(
+                            status = status,
+                            attempts = attempts,
+                            notes = notes?.takeIf { it.isNotBlank() },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun reopen(onDone: () -> Unit) {
+        val item = ui.value.session ?: return
+        viewModelScope.launch {
+            item.session.serverId?.let { id ->
+                runCatching { api.reopenSession(id) }
+            }
+            sessions.reopen(localId)
+            onDone()
         }
     }
 

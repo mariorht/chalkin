@@ -30,6 +30,10 @@ Primera vertical funcional:
   incluidos en la sincronización offline.
 - Sesiones con título, subtítulo y notas, y subida a Strava si está conectado.
 - Borrado de cuenta con contraseña y confirmación escrita.
+- Administración para usuarios admin: búsqueda de usuarios y enlaces de
+  reseteo, invitaciones, verificación de gimnasios y CRUD de ligas.
+- Edición de sesiones terminadas: reabrir, borrar/editar bloques y mostrar notas.
+- Etiquetado de bloques de liga, paginación del feed y enlace a soporte.
 - Tarjeta PNG 1080×1920 de Wrapped para compartir.
 - Perfil editable: nombre, email, gimnasio, foto y cambio de contraseña.
 - Refresh tokens: access de 30 minutos y refresh de 90 días cifrado; la web

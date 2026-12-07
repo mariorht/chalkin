@@ -80,8 +80,11 @@ import es.chalkin.app.ui.theme.ChalkinOrange
 import es.chalkin.app.ui.theme.ChalkinSuccess
 import es.chalkin.app.ui.theme.ChalkinTeal
 import kotlinx.coroutines.delay
+import androidx.compose.material3.Switch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -101,6 +104,11 @@ fun SessionScreen(
     var renameValue by remember { mutableStateOf("") }
     var renameSubtitle by remember { mutableStateOf("") }
     var showExerciseDialog by remember { mutableStateOf(false) }
+    var editingAscent by remember { mutableStateOf<LocalAscentEntity?>(null) }
+    var showReopen by remember { mutableStateOf(false) }
+    var leagueTagged by remember { mutableStateOf(false) }
+    var leagueBlock by remember { mutableStateOf("") }
+    val league by viewModel.league.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
 
@@ -201,6 +209,14 @@ fun SessionScreen(
                             color = ChalkinMuted,
                         )
                     }
+                    session.session.notes?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinMuted,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Default.Place,
@@ -268,12 +284,68 @@ fun SessionScreen(
                                 selected = selectedStatus,
                                 onSelect = { selectedStatus = it },
                             )
+                            val week = league?.let { competition ->
+                                val start = runCatching {
+                                    LocalDate.parse(competition.startDate)
+                                }.getOrNull()
+                                val number = start?.let {
+                                    (ChronoUnit.DAYS.between(it, LocalDate.now()) / 7 + 1).toInt()
+                                }
+                                if (number != null && number in 1..competition.totalWeeks) number else null
+                            }
+                            val restWeek = week != null && week in (league?.weekOffsets ?: emptyList())
+                            if (league != null && week != null && !restWeek) {
+                                Spacer(Modifier.height(12.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "Bloque de liga · ${league?.name}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            "Semana $week",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ChalkinMuted,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = leagueTagged,
+                                        onCheckedChange = {
+                                            leagueTagged = it
+                                            if (!it) leagueBlock = ""
+                                        },
+                                    )
+                                }
+                                if (leagueTagged) {
+                                    OutlinedTextField(
+                                        value = leagueBlock,
+                                        onValueChange = { leagueBlock = it.filter(Char::isDigit) },
+                                        label = { Text("Número de bloque de liga") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(14.dp))
                             Button(
                                 onClick = {
                                     selectedGrade?.let { gradeId ->
-                                        viewModel.addAscent(gradeId, selectedStatus, 1, null)
+                                        val block = leagueBlock.toIntOrNull()
+                                        viewModel.addAscent(
+                                            gradeId = gradeId,
+                                            status = selectedStatus,
+                                            attempts = 1,
+                                            notes = null,
+                                            competitionId = if (leagueTagged) league?.id else null,
+                                            competitionBlock = if (leagueTagged) block else null,
+                                        )
                                         selectedGrade = null
+                                        leagueBlock = ""
+                                        leagueTagged = false
                                     }
                                 },
                                 enabled = selectedGrade != null,
@@ -320,11 +392,7 @@ fun SessionScreen(
                         }
                         Spacer(Modifier.height(20.dp))
                         CompletedActions(
-                            onEdit = {
-                                renameValue = session.session.title.orEmpty()
-                                renameSubtitle = session.session.subtitle.orEmpty()
-                                showRename = true
-                            },
+                            onEdit = { showReopen = true },
                             onDelete = { showDelete = true },
                             onStrava = {
                                 val serverId = session.session.serverId
@@ -371,7 +439,12 @@ fun SessionScreen(
                 } else {
                     items(session.ascents, key = { it.localId }) { ascent ->
                         val grade = state.grades.firstOrNull { it.id == ascent.gradeId }
-                        BlockRow(ascent, grade)
+                        BlockRow(
+                            ascent = ascent,
+                            grade = grade,
+                            onEdit = { editingAscent = ascent },
+                            onDelete = { viewModel.deleteAscent(ascent) },
+                        )
                     }
                 }
                 item {
@@ -470,6 +543,36 @@ fun SessionScreen(
                 }
             }
         }
+    }
+
+    if (showReopen) {
+        AlertDialog(
+            onDismissRequest = { showReopen = false },
+            title = { Text("Editar actividad") },
+            text = { Text("La sesión volverá a estar en curso para que puedas añadir o corregir bloques. Al terminar, podrás cerrarla de nuevo.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showReopen = false
+                        viewModel.reopen {}
+                    },
+                ) { Text("Reabrir sesión") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReopen = false }) { Text("Cancelar") }
+            },
+        )
+    }
+
+    editingAscent?.let { ascent ->
+        AscentEditDialog(
+            ascent = ascent,
+            onDismiss = { editingAscent = null },
+            onSave = { status, attempts, notes ->
+                viewModel.updateAscent(ascent, status, attempts, notes)
+                editingAscent = null
+            },
+        )
     }
 
     if (showExerciseDialog) {
@@ -677,7 +780,12 @@ private fun CompletedActions(
 }
 
 @Composable
-private fun BlockRow(ascent: LocalAscentEntity, grade: GradeEntity?) {
+private fun BlockRow(
+    ascent: LocalAscentEntity,
+    grade: GradeEntity?,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -701,12 +809,26 @@ private fun BlockRow(ascent: LocalAscentEntity, grade: GradeEntity?) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
+            if (ascent.competitionId != null) {
+                Text(
+                    "Liga #${ascent.competitionBlock ?: ""}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinTeal,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             if (ascent.attempts > 1) {
                 Text("${ascent.attempts} intentos", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
             }
         }
         if (ascent.status in setOf(AscentStatus.FLASH, AscentStatus.SEND, AscentStatus.REPEAT)) {
             Icon(Icons.Default.Check, contentDescription = null, tint = ChalkinSuccess)
+        }
+        IconButton(onClick = onEdit) {
+            Icon(Icons.Default.Edit, contentDescription = "Editar bloque", tint = ChalkinMuted)
+        }
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Default.Delete, contentDescription = "Borrar bloque", tint = ChalkinMuted)
         }
     }
     Hairline()
@@ -843,6 +965,56 @@ private fun ExerciseDialog(
                     )
                 },
                 enabled = type.isNotBlank(),
+            ) { Text("Guardar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    )
+}
+
+
+@Composable
+private fun AscentEditDialog(
+    ascent: LocalAscentEntity,
+    onDismiss: () -> Unit,
+    onSave: (String, Int, String?) -> Unit,
+) {
+    var status by remember { mutableStateOf(ascent.status) }
+    var attempts by remember { mutableStateOf(ascent.attempts.toString()) }
+    var notes by remember { mutableStateOf(ascent.notes.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Editar bloque") },
+        text = {
+            Column {
+                StatusSelector(selected = status, onSelect = { status = it })
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = attempts,
+                    onValueChange = { attempts = it.filter(Char::isDigit) },
+                    label = { Text("Intentos") },
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notas") },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(
+                        status,
+                        attempts.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                        notes.trim().takeIf { it.isNotBlank() },
+                    )
+                },
             ) { Text("Guardar") }
         },
         dismissButton = {

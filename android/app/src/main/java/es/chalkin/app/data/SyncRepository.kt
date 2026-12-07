@@ -76,10 +76,28 @@ class SyncRepository @Inject constructor(
      */
     suspend fun pullSessions(limit: Int = 100): Int = withContext(Dispatchers.IO) {
         val remote = api.sessions(limit = limit)
-        val known = dao.syncedServerIds().toSet()
         var imported = 0
         remote.forEach { summary ->
-            if (summary.id in known) return@forEach
+            val local = dao.sessionByServerId(summary.id)
+            if (local != null) {
+                if (local.syncState == SyncState.SYNCED) {
+                    val endedChanged = local.endedAt == null && summary.endedAt != null
+                    val titleChanged = local.title != summary.title
+                    val subtitleChanged = local.subtitle != summary.subtitle
+                    val notesChanged = local.notes != summary.notes
+                    if (endedChanged || titleChanged || subtitleChanged || notesChanged) {
+                        dao.updateSession(
+                            local.copy(
+                                endedAt = parseServerTime(summary.endedAt),
+                                title = summary.title,
+                                subtitle = summary.subtitle,
+                                notes = summary.notes,
+                            )
+                        )
+                    }
+                }
+                return@forEach
+            }
             val detail = runCatching { api.session(summary.id) }.getOrNull() ?: return@forEach
             val started = parseServerTime(detail.startedAt) ?: return@forEach
             val localId = dao.insertSession(
@@ -128,6 +146,8 @@ class SyncRepository @Inject constructor(
                         status = ascent.status,
                         attempts = ascent.attempts,
                         notes = ascent.notes,
+                        competitionId = ascent.competitionId,
+                        competitionBlock = ascent.competitionBlock,
                         syncState = SyncState.SYNCED,
                     )
                 )

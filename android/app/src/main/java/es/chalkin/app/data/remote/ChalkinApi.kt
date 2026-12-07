@@ -45,6 +45,12 @@ interface ChalkinApi {
     @DELETE("api/grades/{id}")
     suspend fun deleteGrade(@Path("id") id: Int)
 
+    @POST("api/grades/{id}/restore")
+    suspend fun restoreGrade(@Path("id") id: Int): GradeDto
+
+    @DELETE("api/gyms/{id}")
+    suspend fun deleteGym(@Path("id") id: Int)
+
     @POST("api/sync")
     suspend fun sync(@Body body: SyncRequestDto): SyncResponseDto
 
@@ -58,7 +64,10 @@ interface ChalkinApi {
     suspend fun yearlyStats(): YearlyStatsDto
 
     @GET("api/social/feed")
-    suspend fun feed(): FeedResponseDto
+    suspend fun feed(
+        @Query("skip") skip: Int = 0,
+        @Query("limit") limit: Int = 20,
+    ): FeedResponseDto
 
     @GET("api/social/friends")
     suspend fun friends(): List<FriendDto>
@@ -87,8 +96,41 @@ interface ChalkinApi {
     @GET("api/social/users/{id}")
     suspend fun userProfile(@Path("id") id: Int): UserProfileDto
 
+    @GET("api/admin/me")
+    suspend fun adminMe(): AdminUserDto
+
+    @GET("api/admin/users")
+    suspend fun adminUsers(@Query("q") query: String = ""): List<AdminUserDto>
+
+    @POST("api/admin/users/{id}/password-reset")
+    suspend fun generatePasswordReset(@Path("id") id: Int): PasswordResetLinkDto
+
+    @PATCH("api/admin/gyms/{id}/verification")
+    suspend fun setGymVerification(
+        @Path("id") id: Int,
+        @Body body: GymVerificationDto,
+    ): GymDto
+
+    @POST("api/invitations/generate")
+    suspend fun generateInvitation(): InvitationLinkDto
+
+    @POST("api/competitions")
+    suspend fun createCompetition(@Body body: CompetitionCreateDto): CompetitionDto
+
+    @PATCH("api/competitions/{id}")
+    suspend fun updateCompetition(
+        @Path("id") id: Int,
+        @Body body: CompetitionCreateDto,
+    ): CompetitionDto
+
+    @DELETE("api/competitions/{id}")
+    suspend fun deleteCompetition(@Path("id") id: Int)
+
     @GET("api/competitions")
     suspend fun competitions(): List<CompetitionDto>
+
+    @GET("api/competitions/running")
+    suspend fun runningCompetition(@Query("gym_id") gymId: Int): CompetitionDto?
 
     @GET("api/competitions/{id}/leaderboard")
     suspend fun competitionLeaderboard(@Path("id") id: Int): CompetitionLeaderboardDto
@@ -113,6 +155,18 @@ interface ChalkinApi {
 
     @DELETE("api/sessions/exercises/{id}")
     suspend fun deleteExercise(@Path("id") id: Int)
+
+    @DELETE("api/ascents/{id}")
+    suspend fun deleteAscent(@Path("id") id: Int)
+
+    @PATCH("api/ascents/{id}")
+    suspend fun updateAscent(
+        @Path("id") id: Int,
+        @Body body: AscentPatchDto,
+    )
+
+    @POST("api/sessions/{id}/reopen")
+    suspend fun reopenSession(@Path("id") id: Int)
 
     @POST("api/strava/upload-session/{id}")
     suspend fun uploadSessionToStrava(@Path("id") id: Int): StravaUploadDto
