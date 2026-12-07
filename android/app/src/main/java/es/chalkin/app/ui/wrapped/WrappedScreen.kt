@@ -181,17 +181,9 @@ fun WrappedScreen(
                     if (page < slides.size) {
                         slides[page]()
                     } else {
-                        val shareText = "${data.totals.blocks} bloques después. " +
-                            "${data.totals.sessions} sesiones y ${data.totals.hours} horas en Chalkin."
                         FinalPage(
                             data = data,
-                            onShare = {
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Compartir mi año"))
-                            },
+                            onShare = { shareWrappedCard(context, data) },
                             onRestart = {
                                 scope.launch { pagerState.animateScrollToPage(0) }
                             },

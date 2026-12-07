@@ -5,18 +5,33 @@ import os
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Request
+from urllib.parse import urlsplit
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Request, Response
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
-from app.core.security import verify_password, get_password_hash, create_access_token, hash_token
+from app.core.security import (
+    verify_password,
+    get_password_hash,
+    create_access_token,
+    hash_token,
+    generate_refresh_token,
+)
 from app.core.deps import get_current_user
 from app.core.config import settings
 from app.core.ratelimit import SlidingWindowLimiter
 from app.models.user import User
 from app.models.invitation import Invitation
 from app.models.password_reset import PasswordResetToken
-from app.schemas.user import UserCreate, UserResponse, UserLogin, Token, UserUpdate
+from app.models.refresh_token import RefreshToken
+from app.schemas.user import (
+    UserCreate,
+    UserResponse,
+    UserLogin,
+    Token,
+    UserUpdate,
+    RefreshRequest,
+)
 from app.schemas.admin import PasswordResetRequest, PasswordResetResponse
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -60,6 +75,48 @@ _DUMMY_PASSWORD_HASH = get_password_hash("chalkin-dummy-password")
 
 # Allow 10 failed login attempts per email/IP per 15 minutes.
 _login_limiter = SlidingWindowLimiter(max_attempts=10, window_seconds=900)
+
+
+REFRESH_COOKIE = "chalkin_refresh"
+
+
+def _is_web_client(request: Request) -> bool:
+    """Browsers send Origin on cross/same-origin POSTs; native clients do not."""
+    return bool(request.headers.get("origin"))
+
+
+def _origin_matches_host(request: Request) -> bool:
+    origin = request.headers.get("origin")
+    if not origin:
+        return True
+    return urlsplit(origin).netloc == request.headers.get("host", "")
+
+
+def _issue_refresh_token(db: Session, user_id: int, request: Request) -> str:
+    raw = generate_refresh_token()
+    db.add(
+        RefreshToken(
+            user_id=user_id,
+            token_hash=hash_token(raw),
+            expires_at=datetime.utcnow()
+            + timedelta(days=settings.refresh_token_expire_days),
+            user_agent=(request.headers.get("user-agent") or "")[:255],
+        )
+    )
+    db.commit()
+    return raw
+
+
+def _set_refresh_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=REFRESH_COOKIE,
+        value=token,
+        max_age=settings.refresh_token_expire_days * 24 * 60 * 60,
+        httponly=True,
+        samesite="strict",
+        secure=settings.cookie_secure,
+        path="/api/auth",
+    )
 
 
 def _client_ip(request: Request) -> str:
@@ -147,7 +204,12 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
+def login(
+    credentials: UserLogin,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     """
     Login and get access token.
     """
@@ -184,11 +246,106 @@ def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db
         data={"sub": str(user.id)},
         expires_delta=timedelta(minutes=settings.access_token_expire_minutes)
     )
-    
+    refresh_token = _issue_refresh_token(db, user.id, request)
+    web = _is_web_client(request)
+    if web:
+        _set_refresh_cookie(response, refresh_token)
+
     return Token(
         access_token=access_token,
+        expires_in=settings.access_token_expire_minutes * 60,
+        refresh_token=None if web else refresh_token,
         user={"id": user.id, "username": user.username, "email": user.email, "profile_picture": user.profile_picture}
     )
+
+
+@router.post("/refresh", response_model=Token)
+def refresh_session(
+    request: Request,
+    response: Response,
+    data: Optional[RefreshRequest] = None,
+    db: Session = Depends(get_db),
+):
+    """Rotate a refresh token and issue a fresh short-lived access token."""
+    if not _origin_matches_host(request):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid origin",
+        )
+
+    raw = (data.refresh_token if data else None) or request.cookies.get(REFRESH_COOKIE)
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing refresh token",
+        )
+
+    stored = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.token_hash == hash_token(raw))
+        .first()
+    )
+    now = datetime.utcnow()
+    if not stored or stored.revoked or stored.expires_at < now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+        )
+
+    user = db.query(User).filter(User.id == stored.user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+        )
+
+    stored.revoked = True
+    stored.last_used_at = now
+    db.commit()
+
+    new_refresh = _issue_refresh_token(db, user.id, request)
+    web = _is_web_client(request) or data is None
+    if web:
+        _set_refresh_cookie(response, new_refresh)
+
+    access_token = create_access_token(
+        data={"sub": str(user.id)},
+        expires_delta=timedelta(minutes=settings.access_token_expire_minutes),
+    )
+    return Token(
+        access_token=access_token,
+        expires_in=settings.access_token_expire_minutes * 60,
+        refresh_token=None if web else new_refresh,
+        user={
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "profile_picture": user.profile_picture,
+        },
+    )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    request: Request,
+    response: Response,
+    data: Optional[RefreshRequest] = None,
+    db: Session = Depends(get_db),
+):
+    """Revoke the current refresh token and clear the web cookie."""
+    raw = (data.refresh_token if data else None) or request.cookies.get(REFRESH_COOKIE)
+    if raw:
+        stored = (
+            db.query(RefreshToken)
+            .filter(RefreshToken.token_hash == hash_token(raw))
+            .first()
+        )
+        if stored:
+            stored.revoked = True
+            db.commit()
+    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
 
 
 @router.post("/reset-password", response_model=PasswordResetResponse)

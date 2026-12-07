@@ -363,13 +363,13 @@ body.raw #rawShare{display:block;width:1080px;height:1920px}
 </div>
 <canvas id="rawShare"></canvas>
 
+<script src="/static/js/app-shell.js"></script>
 <script>
 /* ============================================================
    Chalkin Wrapped
    ============================================================ */
 const API = '/api';
 const params = new URLSearchParams(location.search);
-const token = localStorage.getItem('token');
 const yearParam = parseInt(params.get('year'), 10);
 const hasYearParam = Number.isFinite(yearParam);
 const YEAR = hasYearParam ? yearParam : new Date().getFullYear();
@@ -387,7 +387,6 @@ const progressBar = document.getElementById('progressBar');
 let cards = [];
 let data = null;
 
-if (!token) location.replace('/login');
 
 function escapeHtml(value) {
   return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -1197,14 +1196,7 @@ window.addEventListener('resize', function () {
 /* ---------------- arranque ---------------- */
 async function loadWrapped() {
   try {
-    const response = await fetch(API + '/stats/wrapped' + (hasYearParam ? '?year=' + yearParam : ''), {
-      headers: { 'Authorization': 'Bearer ' + token },
-    });
-    if (response.status === 401) {
-      localStorage.removeItem('token');
-      location.replace('/login');
-      return;
-    }
+    const response = await fetch(API + '/stats/wrapped' + (hasYearParam ? '?year=' + yearParam : ''));
     if (!response.ok) throw new Error('HTTP ' + response.status);
     data = await response.json();
     document.getElementById('chromeYear').textContent = data.year;
@@ -1225,9 +1217,7 @@ async function loadWrapped() {
   }
 }
 
-if (token) {
-  loadWrapped();
-}
+loadWrapped();
 </script>
 </body>
 </html>

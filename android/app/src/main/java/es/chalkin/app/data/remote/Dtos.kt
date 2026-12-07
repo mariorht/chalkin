@@ -21,7 +21,14 @@ data class TokenUser(
 data class LoginResponse(
     @SerialName("access_token") val accessToken: String,
     @SerialName("token_type") val tokenType: String = "bearer",
+    @SerialName("expires_in") val expiresIn: Long = 0,
+    @SerialName("refresh_token") val refreshToken: String? = null,
     val user: TokenUser? = null,
+)
+
+@Serializable
+data class RefreshRequest(
+    @SerialName("refresh_token") val refreshToken: String? = null,
 )
 
 @Serializable
@@ -351,3 +358,67 @@ data class WrappedDto(
     val sessions: Int = 0, val blocks: Int = 0, val ascents: Int = 0,
 )
 @Serializable data class WrappedDayDto(val date: String = "", val blocks: Int = 0)
+
+@Serializable
+data class SessionSummaryDto(
+    val id: Int,
+    @SerialName("user_id") val userId: Int = 0,
+    @SerialName("gym_id") val gymId: Int? = null,
+    @SerialName("activity_type") val activityType: String = "gym",
+    val date: String,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val notes: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("ended_at") val endedAt: String? = null,
+    @SerialName("gym_name") val gymName: String? = null,
+    @SerialName("total_ascents") val totalAscents: Int = 0,
+    val flashes: Int = 0,
+    val sends: Int = 0,
+    @SerialName("max_grade_label") val maxGradeLabel: String? = null,
+)
+
+@Serializable
+data class SessionDetailDto(
+    val id: Int,
+    @SerialName("user_id") val userId: Int = 0,
+    @SerialName("gym_id") val gymId: Int? = null,
+    @SerialName("activity_type") val activityType: String = "gym",
+    val date: String,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val notes: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("ended_at") val endedAt: String? = null,
+    @SerialName("gym_name") val gymName: String? = null,
+    val ascents: List<AscentDetailDto> = emptyList(),
+    @SerialName("total_ascents") val totalAscents: Int = 0,
+    val flashes: Int = 0,
+    val sends: Int = 0,
+    @SerialName("max_grade_label") val maxGradeLabel: String? = null,
+)
+
+@Serializable
+data class AscentDetailDto(
+    val id: Int,
+    @SerialName("grade_id") val gradeId: Int,
+    val status: String = "send",
+    val attempts: Int = 1,
+    val notes: String? = null,
+    @SerialName("client_uuid") val clientUuid: String? = null,
+)
+
+@Serializable
+data class SessionPatchDto(
+    val title: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class ProfileUpdateDto(
+    val username: String? = null,
+    val email: String? = null,
+    @SerialName("home_gym_id") val homeGymId: Int? = null,
+    val password: String? = null,
+    @SerialName("current_password") val currentPassword: String? = null,
+)

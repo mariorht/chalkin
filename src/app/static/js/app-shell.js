@@ -12,43 +12,59 @@ function escapeHtml(value) {
     });
 }
 
+// Las pantallas capturan AppShell.token al arrancar, antes de que termine el
+// refresh. Este wrapper inyecta el token vigente y reintenta una vez tras
+// renovarlo, sin que cada plantilla tenga que esperar.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async function(input, init = {}) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const isApi = url.indexOf('/api/') !== -1;
+    const isAuth = url.indexOf('/api/auth/login') !== -1
+        || url.indexOf('/api/auth/refresh') !== -1
+        || url.indexOf('/api/auth/logout') !== -1;
+    if (!isApi || isAuth) return nativeFetch(input, init);
+
+    if (!AppShell.token) await AppShell.refreshSession();
+    const headers = new Headers(init.headers || {});
+    if (AppShell.token) headers.set('Authorization', `Bearer ${AppShell.token}`);
+    let response = await nativeFetch(input, { ...init, headers });
+    if (response.status === 401 && await AppShell.refreshSession()) {
+        headers.set('Authorization', `Bearer ${AppShell.token}`);
+        response = await nativeFetch(input, { ...init, headers });
+    }
+    return response;
+};
+
 const AppShell = {
     API_URL: '/api',
     
-    // Estado del usuario
+    // Estado del usuario. El access token vive solo en memoria; la sesión
+    // larga se guarda en una cookie HttpOnly que el JavaScript no puede leer.
     user: null,
     token: null,
+    refreshPromise: null,
     
     // Inicializar el app shell
-    init: function(options = {}) {
-        this.token = localStorage.getItem('token');
+    init: async function(options = {}) {
         this.loadUser();
-        
-        // Verificar autenticación si es requerido
+        document.body.classList.add('has-app-shell');
+        await this.refreshSession();
+
         if (options.requireAuth !== false && !this.token) {
             window.location.href = '/login';
             return false;
         }
-        
+
         // Renderizar el shell
         this.renderHeader();
         this.renderBottomNav(options.activePage || '');
-        
+
         // Refrescar los datos del usuario desde el servidor y repintar el header
         // (así se recoge, por ejemplo, una foto de perfil subida después del login)
         if (this.token) {
             this.refreshUser();
-        }
-
-        // Cargar notificaciones de amigos
-        if (this.token) {
             this.loadFriendRequestsCount();
-            // TODO: Push notifications desactivadas temporalmente (requiere HTTPS)
-            // this.setupPush();
         }
-        
-        // Añadir clase al body
-        document.body.classList.add('has-app-shell');
 
         // Decoración de Halloween (29-31 de octubre), cada vez que se abre
         // el dashboard.
@@ -56,6 +72,38 @@ const AppShell = {
 
         return true;
     },
+
+    // Renueva el access token usando la cookie HttpOnly. Solo se hace una
+    // petición a la vez aunque varias pantallas arranquen en paralelo.
+    refreshSession: async function() {
+        if (this.refreshPromise) return this.refreshPromise;
+        this.refreshPromise = (async () => {
+            try {
+                const response = await fetch('/api/auth/refresh', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                });
+                if (!response.ok) {
+                    this.token = null;
+                    return false;
+                }
+                const data = await response.json();
+                this.token = data.access_token || null;
+                if (data.user) {
+                    this.user = data.user;
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                }
+                return !!this.token;
+            } catch (error) {
+                this.token = null;
+                return false;
+            } finally {
+                this.refreshPromise = null;
+            }
+        })();
+        return this.refreshPromise;
+    },
+
 
     // Animación de murciélagos para Halloween. Se lanza cada vez que se abre
     // el dashboard (29-31 de octubre), con un vuelo en tres dimensiones.
@@ -266,9 +314,7 @@ const AppShell = {
     // Refrescar los datos del usuario desde la API y repintar el header si cambian
     refreshUser: async function() {
         try {
-            const res = await fetch(`${this.API_URL}/auth/me`, {
-                headers: { 'Authorization': `Bearer ${this.token}` }
-            });
+            const res = await this.fetchWithAuth(`${this.API_URL}/auth/me`);
             if (res.status === 401) return;
             if (!res.ok) return;
 
@@ -407,26 +453,39 @@ const AppShell = {
         }
     },
     
-    // Fetch con autenticación
+    // Fetch con autenticación (reintenta una vez tras renovar el token)
     fetchWithAuth: async function(url, options = {}) {
+        if (!this.token) await this.refreshSession();
         const headers = {
             ...options.headers,
-            'Authorization': `Bearer ${this.token}`
+            'Authorization': `Bearer ${this.token}`,
         };
-        
-        const response = await fetch(url, { ...options, headers });
-        
+        let response = await fetch(url, { ...options, headers });
         if (response.status === 401) {
-            this.logout();
-            return null;
+            const refreshed = await this.refreshSession();
+            if (!refreshed) {
+                this.logout();
+                return null;
+            }
+            response = await fetch(url, {
+                ...options,
+                headers: {
+                    ...options.headers,
+                    'Authorization': `Bearer ${this.token}`,
+                },
+            });
         }
-        
         return response;
     },
     
-    // Cerrar sesión
+    // Cerrar sesión (revoca la cookie y limpia el estado en memoria)
     logout: function() {
-        localStorage.removeItem('token');
+        fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+        }).catch(() => {});
+        this.token = null;
+        this.user = null;
         localStorage.removeItem('user');
         window.location.href = '/login';
     },

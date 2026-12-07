@@ -102,8 +102,8 @@ class SenseBleClient(private val context: Context) {
 
     fun isBluetoothEnabled(): Boolean = adapter?.isEnabled == true
 
-    fun requiredPermissions(): Array<String> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    fun requiredPermissions(): Array<String> {
+        val bluetooth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             arrayOf(
                 Manifest.permission.BLUETOOTH_SCAN,
                 Manifest.permission.BLUETOOTH_CONNECT,
@@ -111,6 +111,12 @@ class SenseBleClient(private val context: Context) {
         } else {
             arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            bluetooth + Manifest.permission.POST_NOTIFICATIONS
+        } else {
+            bluetooth
+        }
+    }
 
     fun hasPermissions(): Boolean = requiredPermissions().all { permission ->
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

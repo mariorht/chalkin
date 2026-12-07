@@ -40,8 +40,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,6 +85,7 @@ import java.util.Locale
 
 @Composable
 fun SessionScreen(
+    onBack: () -> Unit = {},
     viewModel: SessionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -91,6 +94,9 @@ fun SessionScreen(
     var selectedGrade by remember { mutableStateOf<Int?>(null) }
     var selectedStatus by remember { mutableStateOf(AscentStatus.SEND) }
     var comingSoon by remember { mutableStateOf<String?>(null) }
+    var showRename by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var renameValue by remember { mutableStateOf("") }
     val context = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
 
@@ -163,11 +169,25 @@ fun SessionScreen(
                 item { Text(stringResource(R.string.loading), color = ChalkinMuted) }
             } else {
                 item {
-                    Text(
-                        text = state.gymName,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = session.session.title?.takeIf { it.isNotBlank() }
+                                ?: state.gymName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = {
+                            renameValue = session.session.title.orEmpty()
+                            showRename = true
+                        }) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Editar título",
+                                tint = ChalkinMuted,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -288,6 +308,11 @@ fun SessionScreen(
                         }
                         Spacer(Modifier.height(20.dp))
                         CompletedActions(
+                            onEdit = {
+                                renameValue = session.session.title.orEmpty()
+                                showRename = true
+                            },
+                            onDelete = { showDelete = true },
                             onShare = {
                                 val text = "Mi sesión en ${state.gymName}: ${session.ascents.size} bloques."
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -347,6 +372,51 @@ fun SessionScreen(
                 }
             }
         }
+    }
+
+    if (showRename) {
+        AlertDialog(
+            onDismissRequest = { showRename = false },
+            title = { Text("Editar título") },
+            text = {
+                OutlinedTextField(
+                    value = renameValue,
+                    onValueChange = { renameValue = it },
+                    label = { Text("Título de la sesión") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRename = false
+                        viewModel.rename(renameValue) {}
+                    },
+                ) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRename = false }) { Text("Cancelar") }
+            },
+        )
+    }
+
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false },
+            title = { Text("Eliminar sesión") },
+            text = { Text("Se borrará la sesión y sus bloques. Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDelete = false
+                        viewModel.delete(onBack)
+                    },
+                ) { Text("Eliminar", color = Color(0xFFEF4444)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDelete = false }) { Text("Cancelar") }
+            },
+        )
     }
 
     comingSoon?.let { message ->
@@ -472,23 +542,21 @@ private fun SessionStat(value: String, label: String, modifier: Modifier = Modif
 
 @Composable
 private fun CompletedActions(
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onShare: () -> Unit,
     onComingSoon: (String) -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton("Compartir\nactividad", Icons.Default.Share, ChalkinTeal, Modifier.weight(1f), onShare)
         OutlinedActionButton("Subir a\nStrava", Icons.Default.Upload, ChalkinOrange, Modifier.weight(1f)) {
-            onComingSoon("Subir a Strava desde la app llegará en la siguiente fase.")
+            onComingSoon("Conecta Strava desde la web de Chalkin y vuelve a intentarlo.")
         }
     }
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ActionButton("Editar\nactividad", Icons.Default.Edit, ChalkinTeal, Modifier.weight(1f)) {
-            onComingSoon("La edición de sesiones desde la app llegará en la siguiente fase.")
-        }
-        ActionButton("Eliminar\nsesión", Icons.Default.Delete, Color(0xFFEF4444), Modifier.weight(1f)) {
-            onComingSoon("Borrar una sesión sincronizada se hará desde la web en esta fase.")
-        }
+        ActionButton("Editar\nactividad", Icons.Default.Edit, ChalkinTeal, Modifier.weight(1f), onEdit)
+        ActionButton("Eliminar\nsesión", Icons.Default.Delete, Color(0xFFEF4444), Modifier.weight(1f), onDelete)
     }
 }
 

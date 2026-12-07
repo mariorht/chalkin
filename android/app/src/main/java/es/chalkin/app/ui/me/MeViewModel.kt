@@ -34,6 +34,7 @@ class MeViewModel @Inject constructor(
 ) : ViewModel() {
     val username: String? = auth.username()
     val email: String? = auth.email()
+    val profilePicture: String? = auth.profilePicture()
 
     private val _ui = MutableStateFlow(MeUiState())
     val ui = _ui.asStateFlow()

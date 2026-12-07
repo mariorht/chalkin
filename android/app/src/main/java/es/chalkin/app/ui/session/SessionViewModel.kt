@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.SessionRepository
+import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.SessionPatchDto
 import es.chalkin.app.data.local.AscentStatus
 import es.chalkin.app.data.local.GradeEntity
 import es.chalkin.app.data.local.SessionWithAscents
@@ -33,6 +35,7 @@ class SessionViewModel @Inject constructor(
     private val sessions: SessionRepository,
     private val catalog: CatalogRepository,
     private val syncScheduler: SyncScheduler,
+    private val api: ChalkinApi,
 ) : ViewModel() {
     private val localId: Long = savedStateHandle.get<Long>("localId") ?: 0L
 
@@ -103,6 +106,30 @@ class SessionViewModel @Inject constructor(
 
     fun syncNow() {
         syncScheduler.enqueueNow()
+    }
+
+    fun rename(title: String, onDone: () -> Unit) {
+        val item = ui.value.session ?: return
+        viewModelScope.launch {
+            sessions.renameSession(localId, title)
+            item.session.serverId?.let { serverId ->
+                runCatching { api.updateSession(serverId, SessionPatchDto(title = title)) }
+            }
+            onDone()
+        }
+    }
+
+    fun delete(onDone: () -> Unit) {
+        val item = ui.value.session ?: return
+        viewModelScope.launch {
+            val serverId = item.session.serverId
+            if (serverId != null) {
+                val result = runCatching { api.deleteSession(serverId) }
+                if (result.isFailure) return@launch
+            }
+            sessions.delete(localId)
+            onDone()
+        }
     }
 
     fun defaultStatus(): String = AscentStatus.SEND

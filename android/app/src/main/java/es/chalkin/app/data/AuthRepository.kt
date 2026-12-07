@@ -2,6 +2,7 @@ package es.chalkin.app.data
 
 import es.chalkin.app.data.remote.ChalkinApi
 import es.chalkin.app.data.remote.LoginRequest
+import es.chalkin.app.data.remote.RefreshRequest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ class AuthRepository @Inject constructor(
             val user = response.user
             store.saveSession(
                 token = response.accessToken,
+                refreshToken = response.refreshToken,
                 userId = user?.id,
                 username = user?.username,
                 email = user?.email,
@@ -50,8 +52,15 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    fun refreshToken(): String? = store.refreshToken()
+
     fun logout() {
         store.clear()
+    }
+
+    suspend fun revokeSession(refreshToken: String?) {
+        if (refreshToken.isNullOrBlank()) return
+        runCatching { api.logout(RefreshRequest(refreshToken)) }
     }
 
     private fun loginErrorMessage(error: Exception): String {

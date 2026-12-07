@@ -1,12 +1,14 @@
 package es.chalkin.app.ui.sense
 
 import android.content.Context
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import es.chalkin.app.sense.SenseConnectionManager
+import es.chalkin.app.sense.SenseForegroundService
 import es.chalkin.app.sense.ble.DiscoveredSenseDevice
-import es.chalkin.app.sense.ble.SenseBleClient
 import es.chalkin.app.sense.ble.SenseConnectionState
 import es.chalkin.app.sense.ble.SenseProtocol
 import javax.inject.Inject
@@ -27,9 +29,9 @@ data class SenseUiState(
 
 @HiltViewModel
 class SenseViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
+    private val client: SenseConnectionManager,
 ) : ViewModel() {
-    private val client = SenseBleClient(context)
 
     private val _ui = MutableStateFlow(SenseUiState())
     val ui = _ui.asStateFlow()
@@ -85,30 +87,36 @@ class SenseViewModel @Inject constructor(
 
     fun scan() {
         _ui.value = _ui.value.copy(error = null)
-        client.scanForDevices()
+        client.scan()
     }
 
     fun connect(device: DiscoveredSenseDevice) {
         _ui.value = _ui.value.copy(error = null)
-        client.connectTo(device.address, device.name)
+        ContextCompat.startForegroundService(
+            context,
+            android.content.Intent(context, SenseForegroundService::class.java),
+        )
+        client.connect(device)
     }
 
     fun disconnect() {
         client.disconnect()
+        context.stopService(android.content.Intent(context, SenseForegroundService::class.java))
     }
 
-    fun tare() = client.sendCommand(SenseProtocol.CMD_TARE)
+    fun tare() = client.tare()
 
-    fun getCalibration() = client.sendCommand(SenseProtocol.CMD_GET_CAL)
+    fun getCalibration() = client.getCalibration()
 
-    fun calibrate() = client.calibrate(10.0)
+    fun calibrate() = client.calibrate()
 
     fun clearError() {
         _ui.value = _ui.value.copy(error = null)
     }
 
     override fun onCleared() {
-        client.disconnect()
+        // The foreground service keeps the sensor connected when leaving the
+        // lab screen; disconnect explicitly if the service is not running.
         super.onCleared()
     }
 }

@@ -24,6 +24,7 @@ import es.chalkin.app.ui.feed.FeedScreen
 import es.chalkin.app.ui.gyms.GymsScreen
 import es.chalkin.app.ui.home.HomeScreen
 import es.chalkin.app.ui.me.MeScreen
+import es.chalkin.app.ui.profile.ProfileEditScreen
 import es.chalkin.app.ui.sense.SenseScreen
 import es.chalkin.app.ui.session.SessionScreen
 import es.chalkin.app.ui.sessions.SessionsScreen
@@ -71,7 +72,7 @@ private fun MainNavigation(
             if (!fullScreen) {
                 ChalkinHeader(
                     username = username,
-                    onProfile = { goTop("me") },
+                    onProfile = { navController.navigate("profile-edit") },
                     onLogout = onLogout,
                 )
             }
@@ -102,9 +103,17 @@ private fun MainNavigation(
                 MeScreen(
                     onOpenSense = { navController.navigate("sense") },
                     onOpenSessions = { navController.navigate("sessions") },
+                    onEditProfile = { navController.navigate("profile-edit") },
                 )
             }
             composable("feed") { FeedScreen() }
+            composable("profile-edit") {
+                ProfileEditScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                    onLoggedOut = onLogout,
+                )
+            }
             composable("sessions") {
                 SessionsScreen(
                     onBack = { navController.popBackStack() },
@@ -122,7 +131,7 @@ private fun MainNavigation(
                 route = "session/{localId}",
                 arguments = listOf(navArgument("localId") { type = NavType.LongType }),
             ) {
-                SessionScreen()
+                SessionScreen(onBack = { navController.popBackStack() })
             }
             composable("sense") {
                 SenseScreen(onBack = { navController.popBackStack() })

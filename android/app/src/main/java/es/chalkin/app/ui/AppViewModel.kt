@@ -30,7 +30,14 @@ class AppViewModel @Inject constructor(
     val ui = _ui.asStateFlow()
 
     init {
-        if (_ui.value.loggedIn) bootstrap()
+        // Sessions created before refresh tokens existed cannot be renewed:
+        // force a single sign-in after the migration.
+        if (_ui.value.loggedIn && authRepository.refreshToken().isNullOrBlank()) {
+            authRepository.logout()
+            _ui.value = AppUiState(loggedIn = false)
+        } else if (_ui.value.loggedIn) {
+            bootstrap()
+        }
     }
 
     fun onLoggedIn() {
@@ -42,14 +49,20 @@ class AppViewModel @Inject constructor(
     }
 
     fun logout() {
+        val refresh = authRepository.refreshToken()
         authRepository.logout()
         _ui.value = AppUiState(loggedIn = false)
+        viewModelScope.launch { authRepository.revokeSession(refresh) }
     }
 
     private fun bootstrap() {
         _ui.value = _ui.value.copy(bootstrapping = true)
         viewModelScope.launch {
             authRepository.refreshProfile()
+            if (!authRepository.isLoggedIn()) {
+                _ui.value = AppUiState(loggedIn = false)
+                return@launch
+            }
             syncScheduler.enqueue()
             _ui.value = _ui.value.copy(
                 bootstrapping = false,

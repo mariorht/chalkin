@@ -29,6 +29,19 @@ class AuthStore @Inject constructor(
 
     fun token(): String? = prefs.getString(KEY_TOKEN, null)
 
+    fun refreshToken(): String? = prefs.getString(KEY_REFRESH, null)
+
+    fun updateAccessToken(token: String) {
+        prefs.edit().putString(KEY_TOKEN, token).apply()
+    }
+
+    fun updateSessionTokens(accessToken: String, refreshToken: String?) {
+        prefs.edit()
+            .putString(KEY_TOKEN, accessToken)
+            .putString(KEY_REFRESH, refreshToken)
+            .apply()
+    }
+
     fun hasSession(): Boolean = !token().isNullOrBlank()
 
     fun userId(): Int? = prefs.getInt(KEY_USER_ID, 0).takeIf { it > 0 }
@@ -41,6 +54,7 @@ class AuthStore @Inject constructor(
 
     fun saveSession(
         token: String,
+        refreshToken: String?,
         userId: Int?,
         username: String?,
         email: String?,
@@ -48,6 +62,7 @@ class AuthStore @Inject constructor(
     ) {
         prefs.edit()
             .putString(KEY_TOKEN, token)
+            .putString(KEY_REFRESH, refreshToken)
             .putInt(KEY_USER_ID, userId ?: 0)
             .putString(KEY_USERNAME, username)
             .putString(KEY_EMAIL, email)
@@ -69,6 +84,7 @@ class AuthStore @Inject constructor(
 
     private companion object {
         const val KEY_TOKEN = "access_token"
+        const val KEY_REFRESH = "refresh_token"
         const val KEY_USER_ID = "user_id"
         const val KEY_USERNAME = "username"
         const val KEY_EMAIL = "email"

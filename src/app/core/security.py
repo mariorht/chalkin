@@ -59,8 +59,15 @@ def get_password_hash(password: str) -> str:
 
 
 def hash_token(token: str) -> str:
-    """Hash a reset/invitation token for safe storage (SHA-256 hex digest)."""
+    """Hash a reset/invitation/refresh token for safe storage."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def generate_refresh_token() -> str:
+    """Generate an opaque, high-entropy refresh token."""
+    import secrets
+
+    return secrets.token_urlsafe(64)
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -74,8 +81,9 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     else:
         expire = now + timedelta(minutes=settings.access_token_expire_minutes)
     
-    # iat is a float epoch so tokens issued before a password change can be revoked
-    to_encode.update({"exp": expire, "iat": time.time()})
+    # iat is a float epoch so tokens issued before a password change can be revoked.
+    # v invalidates tokens issued before the refresh-token migration.
+    to_encode.update({"exp": expire, "iat": time.time(), "v": 2})
     encoded_jwt = jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
     
     return encoded_jwt

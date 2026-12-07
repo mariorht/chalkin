@@ -136,6 +136,18 @@ interface SessionDao {
     )
     suspend fun markAscentsError(localId: Long, error: String?)
 
+    @Query("SELECT serverId FROM local_sessions WHERE serverId IS NOT NULL")
+    suspend fun syncedServerIds(): List<Int>
+
+    @Query("SELECT * FROM local_sessions WHERE serverId = :serverId LIMIT 1")
+    suspend fun sessionByServerId(serverId: Int): LocalSessionEntity?
+
+    @Query("DELETE FROM local_sessions WHERE localId = :localId")
+    suspend fun deleteSession(localId: Long)
+
+    @Query("DELETE FROM local_sessions WHERE serverId = :serverId")
+    suspend fun deleteSessionByServerId(serverId: Int)
+
     @Query("SELECT COUNT(*) FROM local_sessions")
     suspend fun sessionCount(): Int
 

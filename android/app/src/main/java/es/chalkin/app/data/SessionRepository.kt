@@ -84,6 +84,10 @@ class SessionRepository @Inject constructor(
         syncScheduler.enqueue()
     }
 
+    suspend fun delete(localId: Long) {
+        dao.deleteSession(localId)
+    }
+
     suspend fun renameSession(localId: Long, title: String) {
         val current = dao.session(localId)?.session ?: return
         dao.updateSession(current.copy(title = title))

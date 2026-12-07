@@ -64,7 +64,13 @@ class Token(BaseModel):
     """Schema for JWT token response."""
     access_token: str
     token_type: str = "bearer"
+    expires_in: int = 0
+    refresh_token: Optional[str] = None
     user: Optional[TokenUser] = None
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: Optional[str] = None
 
 
 class TokenData(BaseModel):

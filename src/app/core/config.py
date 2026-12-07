@@ -33,7 +33,10 @@ class Settings(BaseSettings):
     # JWT Auth
     secret_key: str = "your-secret-key-change-in-production"
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60 * 24 * 7  # 1 week
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 90
+    # Set COOKIE_SECURE=true in production (HTTPS).
+    cookie_secure: bool = False
 
     # Optional Fernet key used to encrypt third-party tokens at rest.
     # If unset, a key is derived from SECRET_KEY.

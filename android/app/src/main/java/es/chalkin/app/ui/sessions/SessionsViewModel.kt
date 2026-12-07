@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.AuthStore
 import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.SessionRepository
+import es.chalkin.app.data.SyncRepository
 import es.chalkin.app.data.local.AscentStatus
 import es.chalkin.app.data.local.SessionWithAscents
 import es.chalkin.app.data.remote.FeedItemDto
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class SessionRowUi(
     val localId: Long,
@@ -26,9 +28,38 @@ data class SessionRowUi(
 class SessionsViewModel @Inject constructor(
     private val sessions: SessionRepository,
     private val catalog: CatalogRepository,
+    private val sync: SyncRepository,
+    private val api: es.chalkin.app.data.remote.ChalkinApi,
     authStore: AuthStore,
 ) : ViewModel() {
     val username: String = authStore.username() ?: ""
+
+    private val _error = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    init {
+        viewModelScope.launch {
+            runCatching { sync.pullSessions() }
+                .onFailure { _error.value = "No se pudieron descargar las sesiones." }
+        }
+    }
+
+    fun delete(row: SessionRowUi) {
+        viewModelScope.launch {
+            if (row.dto.sessionId > 0) {
+                val result = runCatching { api.deleteSession(row.dto.sessionId) }
+                if (result.isFailure) {
+                    _error.value = "No se pudo borrar la sesión. Inténtalo de nuevo."
+                    return@launch
+                }
+            }
+            sessions.delete(row.localId)
+        }
+    }
+
+    fun clearError() {
+        _error.value = null
+    }
 
     val rows: StateFlow<List<SessionRowUi>> = sessions.sessions
         .map { items -> items.map { SessionRowUi(it.session.localId, toDto(it)) } }

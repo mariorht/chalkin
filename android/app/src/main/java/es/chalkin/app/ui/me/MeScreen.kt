@@ -2,9 +2,11 @@ package es.chalkin.app.ui.me
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,11 +31,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import es.chalkin.app.BuildConfig
 import es.chalkin.app.data.remote.FeedItemDto
 import es.chalkin.app.ui.components.GradientAvatar
@@ -51,11 +58,16 @@ import java.util.Locale
 fun MeScreen(
     onOpenSense: () -> Unit,
     onOpenSessions: () -> Unit,
+    onEditProfile: () -> Unit,
     viewModel: MeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
     val profile = state.profile
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
 
     Column(
         modifier = Modifier
@@ -68,7 +80,22 @@ fun MeScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            GradientAvatar(viewModel.username ?: "?", size = 108.dp)
+            val picture = profile?.profilePicture ?: viewModel.profilePicture
+            Box(
+                modifier = Modifier.size(108.dp).clip(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (picture != null) {
+                    AsyncImage(
+                        model = mediaUrl(picture),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    GradientAvatar(viewModel.username ?: "?", size = 108.dp)
+                }
+            }
             Spacer(Modifier.height(14.dp))
             Text(
                 text = viewModel.username ?: "—",
@@ -90,6 +117,14 @@ fun MeScreen(
                         color = ChalkinMuted,
                     )
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onEditProfile,
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+            ) {
+                Text("Editar perfil", color = ChalkinInk, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -191,3 +226,9 @@ private fun ProfileStat(value: String, label: String) {
     }
 }
 
+
+
+private fun mediaUrl(path: String): String {
+    if (path.startsWith("http")) return path
+    return BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
+}

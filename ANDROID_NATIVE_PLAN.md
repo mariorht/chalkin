@@ -8,7 +8,7 @@ No se despliega nada a producción desde esta rama.
 - App en `android/`, paquete `es.chalkin.app`, nombre visible **Chalkin**.
 - Kotlin + Jetpack Compose + Room + WorkManager + Retrofit/OkHttp +
   kotlinx.serialization + Hilt. Monolito modular.
-- `minSdk 29`, `targetSdk 35` de momento (subir a 36 antes de Play).
+- `minSdk 29`, `targetSdk 36`.
 - Licencia AGPL-3.0; se reutiliza el módulo BLE GPL-3.0 de `chalkin_sense`
   manteniendo atribución.
 - La PWA sigue existiendo para iOS/escritorio. La app nativa es la vía Android.
@@ -66,7 +66,8 @@ No se despliega nada a producción desde esta rama.
 
 ## Auth
 
-- Refresh tokens para web y móvil.
+- Refresh tokens para web y móvil: access 30 min, refresh 90 días, cookie
+  HttpOnly + SameSite=Strict + Origin en web y token cifrado en la app.
 - Access 30 min, refresh 90 días, rotado y revocable.
 - Web: refresh en cookie HttpOnly + Secure + SameSite=Strict; access en memoria.
   Endpoints de refresh/logout con comprobación de Origin.
@@ -117,9 +118,7 @@ Implementado en esta rama:
 Pendiente inmediato:
 
 - Servicio BLE en primer plano.
-- Refresh tokens web/móvil.
-- Perfil editable, notificaciones locales, borrado de sesiones y acciones de
-  Strava/editar.
+- Perfil de cuenta y borrado, Strava y migraciones reales de Room.
 - Admin, invitaciones y edición de gimnasios.
 - Target SDK 36 y migraciones Room reales antes de publicar.
 

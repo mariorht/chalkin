@@ -33,6 +33,13 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     
+    if payload.get("v") != 2:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     user_id = payload.get("sub")
     if user_id is None:
         raise HTTPException(
@@ -96,6 +103,13 @@ def get_optional_user(
     if payload is None:
         return None
     
+    if payload.get("v") != 2:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     user_id = payload.get("sub")
     if user_id is None:
         return None

@@ -273,7 +273,9 @@ The `relative_difficulty` field (0-15) allows comparing grades across gyms:
 | `DEBUG` | Modo debug | `true` | No (usar `false`) |
 | `DATABASE_URL` | URL de la BD | `sqlite:///./chalkin.db` | No |
 | `ALGORITHM` | Algoritmo JWT | `HS256` | No |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Expiración token | `10080` (1 semana) | No |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Expiración del access token | `30` | No |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | Expiración del refresh token | `90` | No |
+| `COOKIE_SECURE` | Cookie de refresh solo por HTTPS | `false` | ⚠️ **SÍ** en prod |
 | `APP_NAME` | Nombre app | `Chalkin` | No |
 | `APP_VERSION` | Versión | `0.1.0` | No |
 
@@ -354,7 +356,9 @@ SECRET_KEY=$SECRET_KEY
 DEBUG=false
 DATABASE_URL=sqlite:///./chalkin.db
 ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=10080
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+REFRESH_TOKEN_EXPIRE_DAYS=90
+COOKIE_SECURE=true
 EOF
 
 # Verificar

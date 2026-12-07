@@ -19,19 +19,25 @@ Primera vertical funcional:
 - Wrapped nativo con las mismas tarjetas que la web: portada, números,
   gimnasio, grados, estilo, meses, constancia, progresión, tribu, liga y cierre.
 - Ranking de amigos por gimnasio con leyenda, barras por grado y totales.
-- Mis sesiones agrupadas por mes, con acceso al detalle de cada sesión.
-- Registro inline de bloques (color y estado) en la sesión activa.
-- Laboratorio Chalkin Sense: permisos, escaneo, conexión y fuerza en vivo
-  reutilizando el cliente BLE de `chalkin_sense`.
+- Mis sesiones agrupadas por mes, con acceso al detalle de cada sesión,
+  descarga bajo demanda de las creadas en la web y borrado.
+- Tarjeta PNG 1080×1920 de Wrapped para compartir.
+- Perfil editable: nombre, email, gimnasio, foto y cambio de contraseña.
+- Refresh tokens: access de 30 minutos y refresh de 90 días cifrado; la web
+  usa cookie HttpOnly + SameSite=Strict y acceso solo en memoria.
+- Registro inline de bloques (color y estado) en la sesión activa, edición de
+  título y borrado de sesión.
+- Laboratorio Chalkin Sense con servicio en primer plano mientras el sensor
+  está conectado.
+- Notificación local cuando la sincronización deja sesiones pendientes.
 
-Pendiente de las siguientes fases: feed/amigos, ligas, Wrapped nativo,
-perfil completo, notificaciones locales, servicio BLE en primer plano,
-admin/invitaciones/Strava y refresh tokens.
+Pendiente de las siguientes fases: perfil de cuenta y borrado, Strava,
+admin/invitaciones y migraciones reales de Room.
 
 ## Requisitos
 
 - JDK 21.
-- Android SDK Platform 35 y Build Tools 35.
+- Android SDK Platform 36 y Build Tools 36.
 - Emulador o móvil Android 10+.
 
 ```bash
@@ -80,8 +86,8 @@ El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Notas
 
-- `targetSdk` está en 35; antes de publicar en Play hay que subirlo a 36.
+- `compileSdk` y `targetSdk` están en 36.
 - Room usa migración destructiva en desarrollo; se sustituirá por migraciones
   reales antes de la release.
-- El servicio BLE en primer plano, las notificaciones locales y el refresh
-  token llegarán en las siguientes fases.
+- El servicio BLE en primer plano mantiene la conexión mientras la app está en
+  segundo plano; el sensor sigue siendo el mismo cliente BLE de `chalkin_sense`.

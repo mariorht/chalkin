@@ -307,8 +307,8 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    // Store token
-                    localStorage.setItem('token', data.access_token);
+                    // El access token no se guarda: la sesión vive en la cookie
+                    // HttpOnly. Solo cacheamos el perfil para pintar la cabecera.
                     if (data.user) {
                         localStorage.setItem('user', JSON.stringify(data.user));
                     }

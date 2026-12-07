@@ -1,5 +1,7 @@
 package es.chalkin.app.data
 
+import es.chalkin.app.data.local.LocalAscentEntity
+import es.chalkin.app.data.local.LocalSessionEntity
 import es.chalkin.app.data.local.SessionDao
 import es.chalkin.app.data.local.SessionWithAscents
 import es.chalkin.app.data.local.SyncState
@@ -8,6 +10,8 @@ import es.chalkin.app.data.remote.SyncAscentDto
 import es.chalkin.app.data.remote.SyncRequestDto
 import es.chalkin.app.data.remote.SyncSessionDto
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +63,60 @@ class SyncRepository @Inject constructor(
         }
 
         SyncOutcome(synced = synced, failed = failed, error = lastError)
+    }
+
+    /**
+     * Downloads the user's sessions from the server and stores them as already
+     * synced rows. Only sessions that are not in the local database are fetched,
+     * so repeated pulls stay cheap. This is the "pull on demand" used by the
+     * session history screen.
+     */
+    suspend fun pullSessions(limit: Int = 100): Int = withContext(Dispatchers.IO) {
+        val remote = api.sessions(limit = limit)
+        val known = dao.syncedServerIds().toSet()
+        var imported = 0
+        remote.forEach { summary ->
+            if (summary.id in known) return@forEach
+            val detail = runCatching { api.session(summary.id) }.getOrNull() ?: return@forEach
+            val started = parseServerTime(detail.startedAt) ?: return@forEach
+            val localId = dao.insertSession(
+                LocalSessionEntity(
+                    clientUuid = "server-${detail.id}",
+                    serverId = detail.id,
+                    gymId = detail.gymId,
+                    activityType = detail.activityType,
+                    date = detail.date,
+                    startedAt = started,
+                    endedAt = parseServerTime(detail.endedAt),
+                    title = detail.title,
+                    notes = detail.notes,
+                    syncState = SyncState.SYNCED,
+                )
+            )
+            detail.ascents.forEach { ascent ->
+                dao.insertAscent(
+                    LocalAscentEntity(
+                        clientUuid = "server-ascent-${ascent.id}",
+                        serverId = ascent.id,
+                        sessionLocalId = localId,
+                        gradeId = ascent.gradeId,
+                        status = ascent.status,
+                        attempts = ascent.attempts,
+                        notes = ascent.notes,
+                        syncState = SyncState.SYNCED,
+                    )
+                )
+            }
+            imported += 1
+        }
+        imported
+    }
+
+    private fun parseServerTime(value: String?): Long? {
+        if (value.isNullOrBlank()) return null
+        return runCatching {
+            LocalDateTime.parse(value).toInstant(ZoneOffset.UTC).toEpochMilli()
+        }.getOrNull()
     }
 
     private fun SessionWithAscents.toDto(): SyncSessionDto {

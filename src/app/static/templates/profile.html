@@ -914,9 +914,7 @@
                     // Changing the password invalidates the session: re-login.
                     if (newPassword) {
                         showAlert('success', 'Contraseña cambiada. Inicia sesión de nuevo.');
-                        localStorage.removeItem('token');
-                        localStorage.removeItem('user');
-                        setTimeout(() => { window.location.href = '/login'; }, 1200);
+                        setTimeout(() => AppShell.logout(), 1200);
                         return;
                     }
                     
