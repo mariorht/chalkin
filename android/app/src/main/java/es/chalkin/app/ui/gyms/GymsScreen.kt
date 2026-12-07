@@ -54,6 +54,7 @@ import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
+import es.chalkin.app.ui.theme.ChalkinSuccess
 
 private val SessionIcon: ImageVector by lazy {
     ImageVector.Builder(
@@ -170,18 +171,20 @@ private fun GymSection(
     val grades by gradesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-        if (!gym.isVerified) {
-            Surface(color = ChalkinOrange.copy(alpha = 0.12f), shape = CircleShape) {
-                Text(
-                    "SIN VERIFICAR",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ChalkinOrange,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
+        Surface(
+            color = if (gym.isVerified) ChalkinSuccess.copy(alpha = 0.12f)
+            else ChalkinOrange.copy(alpha = 0.12f),
+            shape = CircleShape,
+        ) {
+            Text(
+                if (gym.isVerified) "VERIFICADO" else "SIN VERIFICAR",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (gym.isVerified) ChalkinSuccess else ChalkinOrange,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            )
         }
+        Spacer(Modifier.height(8.dp))
         Text(
             gym.name,
             style = MaterialTheme.typography.titleLarge,
