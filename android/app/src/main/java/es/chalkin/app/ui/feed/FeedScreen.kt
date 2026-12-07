@@ -50,6 +50,7 @@ import java.util.Locale
 @Composable
 fun FeedScreen(
     onOpenRemoteSession: (Int) -> Unit = {},
+    onOpenLocalSession: (Long) -> Unit = {},
     onOpenUser: (Int) -> Unit = {},
     onOpenFriends: () -> Unit = {},
     viewModel: FeedViewModel = hiltViewModel(),
@@ -122,7 +123,15 @@ fun FeedScreen(
             items(state.items, key = { it.sessionId }) { item ->
                 FeedRow(
                     item = item,
-                    onClick = { onOpenRemoteSession(item.sessionId) },
+                    onClick = {
+                        if (item.isOwn) {
+                            viewModel.openSession(item) { localId ->
+                                onOpenLocalSession(localId)
+                            }
+                        } else {
+                            onOpenRemoteSession(item.sessionId)
+                        }
+                    },
                     onOpenUser = { onOpenUser(item.userId) },
                 )
             }

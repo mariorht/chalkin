@@ -311,7 +311,10 @@ fun HomeScreen(
         item {
             CalendarSection(
                 counts = state.calendarCounts,
-                onMonthChange = {},
+                year = state.calendarYear,
+                monthNumber = state.calendarMonth,
+                streak = state.calendarStreak,
+                onMonthChange = viewModel::loadCalendar,
             )
             Spacer(Modifier.height(22.dp))
         }
@@ -625,16 +628,18 @@ private fun CompetitionCard(
 @Composable
 private fun CalendarSection(
     counts: Map<String, Int>,
-    onMonthChange: (Int) -> Unit,
+    year: Int,
+    monthNumber: Int,
+    streak: Int,
+    onMonthChange: (Int, Int) -> Unit,
 ) {
-    var month by remember { mutableStateOf(YearMonth.now()) }
+    val month = YearMonth.of(year, monthNumber)
     val countsByDate = remember(counts) {
         counts.mapNotNull { (key, value) ->
             runCatching { LocalDate.parse(key) to value }.getOrNull()
         }.toMap()
     }
     val dates = countsByDate.keys.toList()
-    val streak = remember(dates) { consecutiveWeeks(dates) }
     val firstDay = month.atDay(1)
     val offset = firstDay.dayOfWeek.value - 1
     val days = month.lengthOfMonth()
@@ -685,7 +690,10 @@ private fun CalendarSection(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { month = month.minusMonths(1); onMonthChange(-1) }) {
+        IconButton(onClick = {
+            val previous = month.minusMonths(1)
+            onMonthChange(previous.year, previous.monthValue)
+        }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mes anterior")
         }
         Text(
@@ -694,7 +702,10 @@ private fun CalendarSection(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
-        IconButton(onClick = { month = month.plusMonths(1); onMonthChange(1) }) {
+        IconButton(onClick = {
+            val next = month.plusMonths(1)
+            onMonthChange(next.year, next.monthValue)
+        }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Mes siguiente")
         }
     }

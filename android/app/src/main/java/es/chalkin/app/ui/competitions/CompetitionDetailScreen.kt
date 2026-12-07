@@ -93,6 +93,18 @@ fun CompetitionDetailScreen(
         data.gymName?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = ChalkinMuted)
         }
+        state.competition?.description?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+        }
+        state.competition?.let { competition ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${competition.startDate} – ${competition.endDate} · ${competition.totalWeeks} semanas",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(
@@ -121,6 +133,30 @@ fun CompetitionDetailScreen(
                     selected = state.week == week.week,
                     highlight = week.isCurrent,
                 ) { viewModel.selectWeek(week.week) }
+            }
+        }
+        state.competition?.points?.takeIf { it.isNotEmpty() }?.let { points ->
+            Spacer(Modifier.height(14.dp))
+            Text("Puntos por grado", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                points.forEach { point ->
+                    Surface(
+                        color = gradeColor(point.colorHex).copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(6.dp),
+                    ) {
+                        Text(
+                            "${point.label ?: "Grado"} · ${point.points} pts",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.height(14.dp))

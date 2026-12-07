@@ -63,6 +63,7 @@ import es.chalkin.app.ui.theme.ChalkinSuccess
 @Composable
 fun FriendsScreen(
     onBack: () -> Unit,
+    onOpenUser: (Int) -> Unit,
     viewModel: FriendsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -122,6 +123,7 @@ fun FriendsScreen(
                         user = user,
                         busy = state.actionInProgress == user.id,
                         onAdd = { viewModel.sendRequest(user.id) },
+                        onOpen = { onOpenUser(user.id) },
                     )
                     Hairline()
                 }
@@ -152,6 +154,7 @@ fun FriendsScreen(
                         user = user,
                         busy = state.actionInProgress == user.id,
                         onAdd = { viewModel.sendRequest(user.id) },
+                        onOpen = { onOpenUser(user.id) },
                     )
                     Hairline()
                 }
@@ -189,6 +192,7 @@ fun FriendsScreen(
                             friend = friend,
                             busy = state.actionInProgress == friend.id,
                             onRemove = { pendingRemove = friend },
+                            onOpen = { onOpenUser(friend.id) },
                         )
                         Hairline()
                     }
@@ -199,6 +203,7 @@ fun FriendsScreen(
                             busy = state.actionInProgress == request.id,
                             onAccept = { viewModel.accept(request) },
                             onReject = { viewModel.reject(request) },
+                            onOpen = { onOpenUser(request.userId) },
                         )
                         Hairline()
                     }
@@ -284,18 +289,21 @@ private fun SearchResultRow(
     user: UserSearchResultDto,
     busy: Boolean,
     onAdd: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(user.username, user.profilePicture, size = 44.dp)
+        Box(Modifier.clickable(onClick = onOpen)) {
+            ProfileAvatar(user.username, user.profilePicture, size = 44.dp)
+        }
         Spacer(Modifier.width(12.dp))
         Text(
             user.username,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).clickable(onClick = onOpen),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -333,18 +341,21 @@ private fun FriendRow(
     friend: FriendDto,
     busy: Boolean,
     onRemove: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(friend.username, friend.profilePicture, size = 44.dp)
+        Box(Modifier.clickable(onClick = onOpen)) {
+            ProfileAvatar(friend.username, friend.profilePicture, size = 44.dp)
+        }
         Spacer(Modifier.width(12.dp))
         Text(
             friend.username,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).clickable(onClick = onOpen),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -360,18 +371,21 @@ private fun RequestRow(
     busy: Boolean,
     onAccept: () -> Unit,
     onReject: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(
-            request.userUsername ?: "?",
-            request.userProfilePicture,
-            size = 44.dp,
-        )
+        Box(Modifier.clickable(onClick = onOpen)) {
+            ProfileAvatar(
+                request.userUsername ?: "?",
+                request.userProfilePicture,
+                size = 44.dp,
+            )
+        }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
             Text(
                 request.userUsername ?: "Usuario",
                 style = MaterialTheme.typography.bodyLarge,

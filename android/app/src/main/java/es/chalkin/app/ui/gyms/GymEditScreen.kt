@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import android.location.Geocoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.data.remote.GradeDto
 import es.chalkin.app.ui.components.Hairline
@@ -67,6 +72,8 @@ fun GymEditScreen(
     var showGradeDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<GradeDto?>(null) }
     var showDeleteGym by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     Column(
         modifier = Modifier
@@ -111,6 +118,49 @@ fun GymEditScreen(
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth(),
         )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = state.latitude,
+                onValueChange = viewModel::setLatitude,
+                label = { Text("Latitud") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = state.longitude,
+                onValueChange = viewModel::setLongitude,
+                label = { Text("Longitud") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        TextButton(
+            onClick = {
+                val address = state.location.trim()
+                if (address.isBlank()) {
+                    viewModel.setError("Escribe una dirección para buscarla.")
+                    return@TextButton
+                }
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            @Suppress("DEPRECATION")
+                            Geocoder(context).getFromLocationName(address, 1)
+                        }.getOrNull()
+                    }
+                    val location = result?.firstOrNull()
+                    if (location != null) {
+                        viewModel.setCoordinates(location.latitude, location.longitude)
+                    } else {
+                        viewModel.setError("No se encontraron coordenadas para esa dirección.")
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Buscar coordenadas de la dirección", color = ChalkinOrange)
+        }
         Spacer(Modifier.height(12.dp))
         Box {
             OutlinedButton(

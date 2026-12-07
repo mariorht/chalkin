@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.AuthRepository
 import es.chalkin.app.data.SessionRepository
+import es.chalkin.app.data.SyncRepository
 import es.chalkin.app.data.remote.ChalkinApi
 import es.chalkin.app.data.remote.UserProfileDto
 import es.chalkin.app.sync.SyncScheduler
@@ -33,6 +34,7 @@ class MeViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val api: ChalkinApi,
     private val sessions: SessionRepository,
+    private val syncRepository: SyncRepository,
     private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
     val username: String? = auth.username()
@@ -79,6 +81,17 @@ class MeViewModel @Inject constructor(
                     error = "Sin conexión: mostrando datos locales.",
                 )
             }
+        }
+    }
+
+    fun openSession(serverId: Int, onReady: (Long) -> Unit) {
+        viewModelScope.launch {
+            var localId = sessions.localIdForServerId(serverId)
+            if (localId == null) {
+                runCatching { syncRepository.pullSessions() }
+                localId = sessions.localIdForServerId(serverId)
+            }
+            localId?.let(onReady)
         }
     }
 

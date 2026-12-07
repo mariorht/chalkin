@@ -109,6 +109,14 @@ fun RemoteSessionScreen(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
         )
+        session.subtitle?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ChalkinMuted,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -128,6 +136,14 @@ fun RemoteSessionScreen(
             Text(
                 "Duración: $it",
                 style = MaterialTheme.typography.bodyMedium,
+                color = ChalkinMuted,
+            )
+        }
+        session.notes?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
                 color = ChalkinMuted,
             )
         }

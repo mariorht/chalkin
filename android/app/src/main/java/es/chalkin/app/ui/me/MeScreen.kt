@@ -65,6 +65,7 @@ fun MeScreen(
     onOpenSessions: () -> Unit,
     onEditProfile: () -> Unit,
     onOpenAdmin: () -> Unit,
+    onOpenSession: (Long) -> Unit,
     viewModel: MeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -199,7 +200,14 @@ fun MeScreen(
             )
         } else {
             recent.forEach { item ->
-                FeedRow(item)
+                FeedRow(
+                    item = item,
+                    onClick = {
+                        viewModel.openSession(item.sessionId) { localId ->
+                            onOpenSession(localId)
+                        }
+                    },
+                )
             }
         }
 

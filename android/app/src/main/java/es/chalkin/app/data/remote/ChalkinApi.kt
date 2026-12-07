@@ -6,6 +6,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
+import retrofit2.http.PUT
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
@@ -79,7 +80,10 @@ interface ChalkinApi {
     suspend fun searchUsers(@Query("q") query: String): List<UserSearchResultDto>
 
     @GET("api/social/search/suggestions")
-    suspend fun friendSuggestions(): SuggestionsResponseDto
+    suspend fun friendSuggestions(
+        @Query("skip") skip: Int = 0,
+        @Query("limit") limit: Int = 10,
+    ): SuggestionsResponseDto
 
     @POST("api/social/friends")
     suspend fun sendFriendRequest(@Body body: FriendshipCreateDto): FriendshipRequestDto
@@ -130,6 +134,12 @@ interface ChalkinApi {
         @Body body: CompetitionCreateDto,
     ): CompetitionDto
 
+    @PUT("api/competitions/{id}/points")
+    suspend fun setCompetitionPoints(
+        @Path("id") id: Int,
+        @Body points: List<CompetitionPointDto>,
+    ): CompetitionDto
+
     @DELETE("api/competitions/{id}")
     suspend fun deleteCompetition(@Path("id") id: Int)
 
@@ -138,6 +148,9 @@ interface ChalkinApi {
 
     @GET("api/competitions/running")
     suspend fun runningCompetition(@Query("gym_id") gymId: Int): CompetitionDto?
+
+    @GET("api/competitions/{id}")
+    suspend fun competition(@Path("id") id: Int): CompetitionDto
 
     @GET("api/competitions/{id}/leaderboard")
     suspend fun competitionLeaderboard(@Path("id") id: Int): CompetitionLeaderboardDto
@@ -213,6 +226,12 @@ interface ChalkinApi {
 
     @GET("api/stats/wrapped")
     suspend fun wrapped(@Query("year") year: Int? = null): WrappedDto
+
+    @GET("api/stats/activity-calendar")
+    suspend fun activityCalendar(
+        @Query("year") year: Int,
+        @Query("month") month: Int,
+    ): ActivityCalendarDto
 
     @GET("api/stats/wrapped/summary")
     suspend fun wrappedSummary(@Query("year") year: Int? = null): WrappedSummaryDto

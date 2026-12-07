@@ -10,6 +10,7 @@ import es.chalkin.app.data.SyncRepository
 import es.chalkin.app.data.local.GymEntity
 import es.chalkin.app.data.local.SessionWithAscents
 import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.ActivityCalendarDto
 import es.chalkin.app.data.remote.CompetitionDto
 import es.chalkin.app.data.remote.FriendshipRequestDto
 import es.chalkin.app.data.remote.SessionSummaryDto
@@ -36,6 +37,9 @@ data class HomeUiState(
     val competitions: List<CompetitionDto> = emptyList(),
     val calendarDates: List<LocalDate> = emptyList(),
     val calendarCounts: Map<String, Int> = emptyMap(),
+    val calendarYear: Int = LocalDate.now().year,
+    val calendarMonth: Int = LocalDate.now().monthValue,
+    val calendarStreak: Int = 0,
     val wrapped: WrappedSummaryDto? = null,
     val friendRequests: List<FriendshipRequestDto> = emptyList(),
     val weeklyActivity: List<WeekActivity> = emptyList(),
@@ -84,6 +88,7 @@ class HomeViewModel @Inject constructor(
     )
 
     private val remote = MutableStateFlow(RemoteHome())
+    private val calendar = MutableStateFlow<ActivityCalendarDto?>(null)
 
     val ui: StateFlow<HomeUiState> = combine(
         combine(
@@ -94,7 +99,8 @@ class HomeViewModel @Inject constructor(
             Triple(sessionList, pending, gymList)
         },
         remote,
-    ) { local, remoteData ->
+        calendar,
+    ) { local, remoteData, calendarData ->
         val (sessionList, pending, gymList) = local
         val localCounts = sessionList.groupingBy { it.session.date }.eachCount()
         val unsyncedCounts = sessionList
@@ -102,7 +108,7 @@ class HomeViewModel @Inject constructor(
             .groupingBy { it.session.date }
             .eachCount()
         val remoteCounts = remoteData.sessions.groupingBy { it.date }.eachCount()
-        val counts = if (remoteData.loaded) {
+        val counts = calendarData?.activityDays ?: if (remoteData.loaded) {
             remoteCounts.toMutableMap().apply {
                 unsyncedCounts.forEach { (date, count) -> merge(date, count, Int::plus) }
             }
@@ -123,6 +129,9 @@ class HomeViewModel @Inject constructor(
             competitions = remoteData.competitions,
             calendarDates = dates,
             calendarCounts = counts,
+            calendarYear = calendarData?.year ?: LocalDate.now().year,
+            calendarMonth = calendarData?.month ?: LocalDate.now().monthValue,
+            calendarStreak = calendarData?.consecutiveWeeks ?: 0,
             wrapped = remoteData.wrapped,
             friendRequests = remoteData.requests,
             weeklyActivity = weeklyActivity,
@@ -141,6 +150,10 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             auth.refreshProfile()
             catalog.refresh()
+            loadCalendar(
+                calendar.value?.year ?: LocalDate.now().year,
+                calendar.value?.month ?: LocalDate.now().monthValue,
+            )
             syncScheduler.enqueue()
             viewModelScope.launch { runCatching { sync.pullSessions() } }
             val summary = runCatching { api.stats() }.getOrNull()
@@ -160,6 +173,13 @@ class HomeViewModel @Inject constructor(
                     loaded = true,
                 )
             }
+        }
+    }
+
+    fun loadCalendar(year: Int, month: Int) {
+        viewModelScope.launch {
+            runCatching { api.activityCalendar(year, month) }
+                .onSuccess { calendar.value = it }
         }
     }
 

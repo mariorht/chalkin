@@ -24,6 +24,8 @@ data class FriendsUiState(
     val searching: Boolean = false,
     val results: List<UserSearchResultDto> = emptyList(),
     val suggestions: List<UserSearchResultDto> = emptyList(),
+    val suggestionsHasMore: Boolean = false,
+    val suggestionsLoading: Boolean = false,
     val friends: List<FriendDto> = emptyList(),
     val requests: List<FriendshipRequestDto> = emptyList(),
     val error: String? = null,
@@ -129,6 +131,30 @@ class FriendsViewModel @Inject constructor(
         }
     }
 
+    fun loadMoreSuggestions() {
+        val state = _ui.value
+        if (state.suggestionsLoading || !state.suggestionsHasMore) return
+        _ui.value = state.copy(suggestionsLoading = true)
+        viewModelScope.launch {
+            runCatching { api.friendSuggestions(state.suggestions.size, 10) }
+                .onSuccess { response ->
+                    val known = state.suggestions.map { it.id }.toSet()
+                    _ui.value = _ui.value.copy(
+                        suggestions = state.suggestions + response.users
+                            .filter { it.id !in known && it.friendshipStatus != "accepted" },
+                        suggestionsHasMore = response.hasMore,
+                        suggestionsLoading = false,
+                    )
+                }
+                .onFailure {
+                    _ui.value = _ui.value.copy(
+                        suggestionsLoading = false,
+                        error = "No se pudieron cargar más sugerencias.",
+                    )
+                }
+        }
+    }
+
     fun clearError() {
         _ui.value = _ui.value.copy(error = null)
     }
@@ -139,8 +165,7 @@ class FriendsViewModel @Inject constructor(
                 Triple(
                     api.friends(),
                     api.friendRequests(),
-                    api.friendSuggestions().users
-                        .filter { it.friendshipStatus != "accepted" },
+                    api.friendSuggestions(0, 10),
                 )
             }
                 .onSuccess { (friends, requests, suggestions) ->
@@ -148,7 +173,8 @@ class FriendsViewModel @Inject constructor(
                         loading = false,
                         friends = friends,
                         requests = requests,
-                        suggestions = suggestions,
+                        suggestions = suggestions.users.filter { it.friendshipStatus != "accepted" },
+                        suggestionsHasMore = suggestions.hasMore,
                         actionInProgress = null,
                         error = null,
                     )

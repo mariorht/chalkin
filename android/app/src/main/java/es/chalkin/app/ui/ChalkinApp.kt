@@ -140,11 +140,13 @@ private fun MainNavigation(
                     onOpenSessions = { navController.navigate("sessions") },
                     onEditProfile = { navController.navigate("profile-edit") },
                     onOpenAdmin = { navController.navigate("admin") },
+                    onOpenSession = { id -> navController.navigate("session/$id") },
                 )
             }
             composable("feed") {
                 FeedScreen(
                     onOpenRemoteSession = { id -> navController.navigate("remote-session/$id") },
+                    onOpenLocalSession = { id -> navController.navigate("session/$id") },
                     onOpenUser = { id -> navController.navigate("user/$id") },
                     onOpenFriends = { navController.navigate("friends") },
                 )
@@ -175,7 +177,10 @@ private fun MainNavigation(
                 )
             }
             composable("friends") {
-                FriendsScreen(onBack = { navController.popBackStack() })
+                FriendsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenUser = { id -> navController.navigate("user/$id") },
+                )
             }
             composable("admin") {
                 AdminScreen(onBack = { navController.popBackStack() })

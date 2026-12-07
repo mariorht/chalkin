@@ -45,6 +45,8 @@ data class GymDto(
     val id: Int,
     val name: String,
     val location: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String? = null,
     @SerialName("is_verified") val isVerified: Boolean = false,
 )
@@ -65,6 +67,8 @@ data class GymWithGradesDto(
     val id: Int,
     val name: String,
     val location: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String? = null,
     @SerialName("is_verified") val isVerified: Boolean = false,
     val grades: List<GradeDto> = emptyList(),
@@ -528,6 +532,8 @@ data class WrappedSummaryDto(
 data class GymCreateDto(
     val name: String,
     val location: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String = "colors",
 )
 
@@ -535,6 +541,8 @@ data class GymCreateDto(
 data class GymUpdateDto(
     val name: String,
     val location: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String = "colors",
 )
 
@@ -689,4 +697,12 @@ data class ExercisePatchDto(
     val reps: String? = null,
     val weight: Double? = null,
     val notes: String? = null,
+)
+
+@Serializable
+data class ActivityCalendarDto(
+    @SerialName("activity_days") val activityDays: Map<String, Int> = emptyMap(),
+    @SerialName("consecutive_weeks") val consecutiveWeeks: Int = 0,
+    val year: Int = 0,
+    val month: Int = 0,
 )

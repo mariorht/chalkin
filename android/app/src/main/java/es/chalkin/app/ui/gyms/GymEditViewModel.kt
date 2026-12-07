@@ -23,6 +23,8 @@ data class GymEditUiState(
     val isNew: Boolean = true,
     val name: String = "",
     val location: String = "",
+    val latitude: String = "",
+    val longitude: String = "",
     val gradingSystem: String = "colors",
     val grades: List<GradeDto> = emptyList(),
     val error: String? = null,
@@ -56,6 +58,8 @@ class GymEditViewModel @Inject constructor(
                         isNew = false,
                         name = gym.name,
                         location = gym.location.orEmpty(),
+                        latitude = gym.latitude?.toString().orEmpty(),
+                        longitude = gym.longitude?.toString().orEmpty(),
                         gradingSystem = gym.gradingSystemType ?: "colors",
                         grades = gym.grades.sortedBy { it.order },
                     )
@@ -71,6 +75,14 @@ class GymEditViewModel @Inject constructor(
 
     fun setName(value: String) { _ui.value = _ui.value.copy(name = value, error = null) }
     fun setLocation(value: String) { _ui.value = _ui.value.copy(location = value, error = null) }
+    fun setLatitude(value: String) { _ui.value = _ui.value.copy(latitude = value) }
+    fun setLongitude(value: String) { _ui.value = _ui.value.copy(longitude = value) }
+    fun setCoordinates(latitude: Double, longitude: Double) {
+        _ui.value = _ui.value.copy(
+            latitude = latitude.toString(),
+            longitude = longitude.toString(),
+        )
+    }
     fun setGradingSystem(value: String) { _ui.value = _ui.value.copy(gradingSystem = value) }
 
     fun save(onSaved: () -> Unit) {
@@ -87,6 +99,8 @@ class GymEditViewModel @Inject constructor(
                         GymCreateDto(
                             name = state.name.trim(),
                             location = state.location.trim().takeIf { it.isNotBlank() },
+                            latitude = state.latitude.replace(',', '.').toDoubleOrNull(),
+                            longitude = state.longitude.replace(',', '.').toDoubleOrNull(),
                             gradingSystemType = state.gradingSystem,
                         )
                     )
@@ -96,6 +110,8 @@ class GymEditViewModel @Inject constructor(
                         GymUpdateDto(
                             name = state.name.trim(),
                             location = state.location.trim().takeIf { it.isNotBlank() },
+                            latitude = state.latitude.replace(',', '.').toDoubleOrNull(),
+                            longitude = state.longitude.replace(',', '.').toDoubleOrNull(),
                             gradingSystemType = state.gradingSystem,
                         ),
                     )
@@ -252,6 +268,10 @@ class GymEditViewModel @Inject constructor(
                     )
                 }
         }
+    }
+
+    fun setError(message: String) {
+        _ui.value = _ui.value.copy(error = message)
     }
 
     fun clearError() {

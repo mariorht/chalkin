@@ -261,7 +261,12 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val id = state.editingId
-                if (id == null) api.createCompetition(body) else api.updateCompetition(id, body)
+                if (id == null) {
+                    api.createCompetition(body)
+                } else {
+                    api.updateCompetition(id, body)
+                    api.setCompetitionPoints(id, body.points)
+                }
             }.onSuccess {
                 _ui.value = _ui.value.copy(saving = false, formVisible = false)
                 loadCompetitions()
