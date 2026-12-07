@@ -268,6 +268,55 @@ fun MeScreen(
         )
         Spacer(Modifier.height(24.dp))
     }
+    state.invitationLink?.let { link ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = viewModel::clearInvitation,
+            title = { Text("Invitación generada") },
+            text = {
+                Column {
+                    Text(
+                        "Comparte este enlace para que alguien pueda registrarse:",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        link,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ChalkinMuted,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { clipboard.setText(AnnotatedString(link)) },
+                            shape = RoundedCornerShape(8.dp),
+                        ) { Text("Copiar") }
+                        OutlinedButton(
+                            onClick = {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_SEND,
+                                ).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, link)
+                                }
+                                context.startActivity(
+                                    android.content.Intent.createChooser(
+                                        intent,
+                                        "Compartir invitación",
+                                    )
+                                )
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                        ) { Text("Compartir") }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = viewModel::clearInvitation,
+                ) { Text("Cerrar") }
+            },
+        )
+    }
 }
 
 @Composable
