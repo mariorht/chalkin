@@ -298,12 +298,14 @@ fun HomeScreen(
             }
         }
 
-        item {
-            CompetitionCard(
-                competitions = state.competitions,
-                onOpenAll = onOpenCompetitions,
-            )
-            Spacer(Modifier.height(22.dp))
+        if (state.competitions.isNotEmpty()) {
+            item {
+                CompetitionCard(
+                    competitions = state.competitions,
+                    onOpenAll = onOpenCompetitions,
+                )
+                Spacer(Modifier.height(22.dp))
+            }
         }
 
         item {
@@ -579,6 +581,7 @@ private fun CompetitionCard(
                     val finished = competition.status == "finished" || (end != null && end < today)
                     val upcoming = !finished && start != null && start > today
                     val group = when {
+                        competition.status == "draft" -> "BORRADORES"
                         finished -> "FINALIZADAS"
                         upcoming -> "PRÓXIMAS"
                         else -> "EN CURSO"
