@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,6 +70,7 @@ fun ProfileEditScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     onLoggedOut: () -> Unit,
+    onOpenAdmin: () -> Unit,
     viewModel: ProfileEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -119,6 +121,20 @@ fun ProfileEditScreen(
             )
         }
         Spacer(Modifier.height(10.dp))
+
+        if (state.isAdmin) {
+            OutlinedButton(
+                onClick = onOpenAdmin,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinOrange),
+            ) {
+                Icon(Icons.Default.Settings, contentDescription = null, tint = ChalkinOrange)
+                Spacer(Modifier.width(6.dp))
+                Text("Administración", color = ChalkinOrange, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(14.dp))
+        }
 
         Column(
             modifier = Modifier.fillMaxWidth(),

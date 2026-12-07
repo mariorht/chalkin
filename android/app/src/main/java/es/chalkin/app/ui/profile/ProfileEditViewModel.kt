@@ -45,6 +45,7 @@ data class ProfileEditUiState(
     val stravaConnected: Boolean = false,
     val stravaBusy: Boolean = false,
     val stravaAuthUrl: String? = null,
+    val isAdmin: Boolean = false,
 )
 
 @HiltViewModel
@@ -65,6 +66,7 @@ class ProfileEditViewModel @Inject constructor(
                 gyms = gyms,
                 stravaConnected = strava?.connected == true,
             )
+            val isAdmin = runCatching { api.adminMe() }.isSuccess
             runCatching { api.me() }
                 .onSuccess { user ->
                     _ui.value = _ui.value.copy(
@@ -73,6 +75,7 @@ class ProfileEditViewModel @Inject constructor(
                         email = user.email,
                         homeGymId = user.homeGymId,
                         profilePicture = user.profilePicture,
+                        isAdmin = isAdmin,
                         error = null,
                     )
                 }
@@ -82,6 +85,7 @@ class ProfileEditViewModel @Inject constructor(
                         username = auth.username().orEmpty(),
                         email = auth.email().orEmpty(),
                         profilePicture = auth.profilePicture(),
+                        isAdmin = isAdmin,
                         error = "Sin conexión: no se pudo cargar el perfil.",
                     )
                 }

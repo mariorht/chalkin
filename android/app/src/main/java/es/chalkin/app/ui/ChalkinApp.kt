@@ -190,6 +190,7 @@ private fun MainNavigation(
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() },
                     onLoggedOut = onLogout,
+                    onOpenAdmin = { navController.navigate("admin") },
                 )
             }
             composable("sessions") {
