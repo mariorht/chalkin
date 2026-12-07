@@ -44,6 +44,7 @@ import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
 import es.chalkin.app.ui.theme.ChalkinSuccess
+import es.chalkin.app.ui.theme.ChalkinTeal
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -228,6 +229,9 @@ fun RemoteSessionScreen(
                         exercise.sets?.let { "$it series" },
                         exercise.reps?.takeIf { it.isNotBlank() }?.let { "$it reps" },
                         exercise.weight?.let { "$it kg" },
+                        exercise.protocol?.takeIf { it.isNotBlank() },
+                        exercise.edgeDepthMm?.let { "canto $it mm" },
+                        exercise.addedWeightKg?.let { "+$it kg" },
                         exercise.notes?.takeIf { it.isNotBlank() },
                     ).joinToString(" · ")
                     if (detail.isNotBlank()) {
@@ -235,6 +239,15 @@ fun RemoteSessionScreen(
                             detail,
                             style = MaterialTheme.typography.bodySmall,
                             color = ChalkinMuted,
+                        )
+                    }
+                    if (exercise.senseReps.isNotEmpty()) {
+                        val peak = exercise.senseReps.mapNotNull { it.peakForceKg }.maxOrNull()
+                        Text(
+                            "${exercise.senseReps.size} reps de Sense" +
+                                (peak?.let { " · pico ${"%.1f".format(it)} kg" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinTeal,
                         )
                     }
                 }

@@ -16,6 +16,9 @@ interface CatalogDao {
     @Query("SELECT * FROM grades WHERE gymId = :gymId AND isActive = 1 ORDER BY `order`, relativeDifficulty")
     fun observeGrades(gymId: Int): Flow<List<GradeEntity>>
 
+    @Query("SELECT * FROM grades WHERE gymId = :gymId ORDER BY `order`, relativeDifficulty")
+    fun observeAllGrades(gymId: Int): Flow<List<GradeEntity>>
+
     @Query("SELECT * FROM grades WHERE gymId = :gymId AND isActive = 1 ORDER BY `order`, relativeDifficulty")
     suspend fun gradesOnce(gymId: Int): List<GradeEntity>
 

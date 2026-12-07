@@ -19,6 +19,8 @@ class CatalogRepository @Inject constructor(
 
     fun grades(gymId: Int): Flow<List<GradeEntity>> = dao.observeGrades(gymId)
 
+    fun allGrades(gymId: Int): Flow<List<GradeEntity>> = dao.observeAllGrades(gymId)
+
     suspend fun refresh(): Result<Int> = withContext(Dispatchers.IO) {
         try {
             val remoteGyms = api.gyms()

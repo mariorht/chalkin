@@ -268,15 +268,16 @@ fun SessionScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(14.dp))
-                        if (state.grades.isEmpty()) {
+                        val activeGrades = state.grades.filter { it.isActive }
+                        if (activeGrades.isEmpty()) {
                             Text(
-                                "No hay grados en caché para este gimnasio.",
+                                "No hay grados activos para este gimnasio.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = ChalkinMuted,
                             )
                         } else {
                             GradeGrid(
-                                grades = state.grades,
+                                grades = activeGrades,
                                 selected = selectedGrade,
                                 onSelect = { selectedGrade = it },
                             )
@@ -415,12 +416,12 @@ fun SessionScreen(
                                 }
                             },
                             onShare = {
-                                val text = "Mi sesión en ${state.gymName}: ${session.ascents.size} bloques."
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, text)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Compartir actividad"))
+                                shareSessionCard(
+                                    context = context,
+                                    session = session,
+                                    gymName = state.gymName,
+                                    grades = state.grades,
+                                )
                             },
                             onComingSoon = { comingSoon = it },
                         )
@@ -491,6 +492,9 @@ fun SessionScreen(
                                     exercise.sets?.let { "$it series" },
                                     exercise.reps?.takeIf { it.isNotBlank() }?.let { "$it reps" },
                                     exercise.weight?.let { "$it kg" },
+                                    exercise.protocol?.takeIf { it.isNotBlank() },
+                                    exercise.edgeDepthMm?.let { "canto $it mm" },
+                                    exercise.addedWeightKg?.let { "+$it kg" },
                                     exercise.notes?.takeIf { it.isNotBlank() },
                                 ).joinToString(" · ")
                                 if (detail.isNotBlank()) {
@@ -588,8 +592,10 @@ fun SessionScreen(
         ExerciseDialog(
             exercise = null,
             onDismiss = { showExerciseDialog = false },
-            onSave = { type, sets, reps, weight, notes ->
-                viewModel.addExercise(type, sets, reps, weight, notes)
+            onSave = { type, sets, reps, weight, notes, protocol, edge, added, body ->
+                viewModel.addExercise(
+                    type, sets, reps, weight, notes, protocol, edge, added, body,
+                )
                 showExerciseDialog = false
             },
         )
@@ -599,8 +605,11 @@ fun SessionScreen(
         ExerciseDialog(
             exercise = exercise,
             onDismiss = { editingExercise = null },
-            onSave = { type, sets, reps, weight, notes ->
-                viewModel.updateExercise(exercise, type, sets, reps, weight, notes)
+            onSave = { type, sets, reps, weight, notes, protocol, edge, added, body ->
+                viewModel.updateExercise(
+                    exercise, type, sets, reps, weight, notes,
+                    protocol, edge, added, body,
+                )
                 editingExercise = null
             },
         )
@@ -923,13 +932,17 @@ private fun durationMinutes(start: Long, end: Long): Long =
 private fun ExerciseDialog(
     exercise: es.chalkin.app.data.local.LocalExerciseEntity?,
     onDismiss: () -> Unit,
-    onSave: (String, Int?, String?, Double?, String?) -> Unit,
+    onSave: (String, Int?, String?, Double?, String?, String?, Int?, Double?, Double?) -> Unit,
 ) {
     var type by remember { mutableStateOf(exercise?.exerciseType.orEmpty()) }
     var sets by remember { mutableStateOf(exercise?.sets?.toString().orEmpty()) }
     var reps by remember { mutableStateOf(exercise?.reps.orEmpty()) }
     var weight by remember { mutableStateOf(exercise?.weight?.toString().orEmpty()) }
     var notes by remember { mutableStateOf(exercise?.notes.orEmpty()) }
+    var protocol by remember { mutableStateOf(exercise?.protocol.orEmpty()) }
+    var edge by remember { mutableStateOf(exercise?.edgeDepthMm?.toString().orEmpty()) }
+    var added by remember { mutableStateOf(exercise?.addedWeightKg?.toString().orEmpty()) }
+    var body by remember { mutableStateOf(exercise?.bodyWeightKg?.toString().orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -968,6 +981,37 @@ private fun ExerciseDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
+                    value = protocol,
+                    onValueChange = { protocol = it },
+                    label = { Text("Protocolo (opcional)") },
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = edge,
+                        onValueChange = { edge = it.filter(Char::isDigit) },
+                        label = { Text("Canto mm") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = added,
+                        onValueChange = { added = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                        label = { Text("Lastre kg") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = body,
+                        onValueChange = { body = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                        label = { Text("Peso kg") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Notas") },
@@ -984,6 +1028,10 @@ private fun ExerciseDialog(
                         reps.trim().takeIf { it.isNotBlank() },
                         weight.replace(',', '.').toDoubleOrNull(),
                         notes.trim().takeIf { it.isNotBlank() },
+                        protocol.trim().takeIf { it.isNotBlank() },
+                        edge.toIntOrNull(),
+                        added.replace(',', '.').toDoubleOrNull(),
+                        body.replace(',', '.').toDoubleOrNull(),
                     )
                 },
                 enabled = type.isNotBlank(),

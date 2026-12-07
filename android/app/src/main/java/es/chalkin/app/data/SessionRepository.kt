@@ -122,6 +122,10 @@ class SessionRepository @Inject constructor(
         reps: String?,
         weight: Double?,
         notes: String?,
+        protocol: String? = null,
+        edgeDepthMm: Int? = null,
+        addedWeightKg: Double? = null,
+        bodyWeightKg: Double? = null,
     ): Long {
         val id = dao.insertExercise(
             LocalExerciseEntity(
@@ -132,6 +136,10 @@ class SessionRepository @Inject constructor(
                 reps = reps,
                 weight = weight,
                 notes = notes?.takeIf { it.isNotBlank() },
+                protocol = protocol?.takeIf { it.isNotBlank() },
+                edgeDepthMm = edgeDepthMm,
+                addedWeightKg = addedWeightKg,
+                bodyWeightKg = bodyWeightKg,
                 syncState = SyncState.PENDING,
             )
         )
@@ -151,6 +159,10 @@ class SessionRepository @Inject constructor(
         reps: String?,
         weight: Double?,
         notes: String?,
+        protocol: String? = null,
+        edgeDepthMm: Int? = null,
+        addedWeightKg: Double? = null,
+        bodyWeightKg: Double? = null,
     ) {
         dao.updateExercise(
             exercise.copy(
@@ -159,6 +171,10 @@ class SessionRepository @Inject constructor(
                 reps = reps,
                 weight = weight,
                 notes = notes?.takeIf { it.isNotBlank() },
+                protocol = protocol?.takeIf { it.isNotBlank() },
+                edgeDepthMm = edgeDepthMm,
+                addedWeightKg = addedWeightKg,
+                bodyWeightKg = bodyWeightKg,
                 syncState = SyncState.PENDING,
             )
         )

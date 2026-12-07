@@ -48,7 +48,7 @@ class SessionViewModel @Inject constructor(
 
     private val gradesFlow = sessionFlow.flatMapLatest { item ->
         val gymId = item?.session?.gymId
-        if (gymId == null) flowOf(emptyList()) else catalog.grades(gymId)
+        if (gymId == null) flowOf(emptyList()) else catalog.allGrades(gymId)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -118,6 +118,10 @@ class SessionViewModel @Inject constructor(
         reps: String?,
         weight: Double?,
         notes: String?,
+        protocol: String? = null,
+        edgeDepthMm: Int? = null,
+        addedWeightKg: Double? = null,
+        bodyWeightKg: Double? = null,
     ) {
         viewModelScope.launch {
             sessions.addExercise(
@@ -127,6 +131,10 @@ class SessionViewModel @Inject constructor(
                 reps = reps,
                 weight = weight,
                 notes = notes,
+                protocol = protocol,
+                edgeDepthMm = edgeDepthMm,
+                addedWeightKg = addedWeightKg,
+                bodyWeightKg = bodyWeightKg,
             )
         }
     }
@@ -138,9 +146,16 @@ class SessionViewModel @Inject constructor(
         reps: String?,
         weight: Double?,
         notes: String?,
+        protocol: String? = null,
+        edgeDepthMm: Int? = null,
+        addedWeightKg: Double? = null,
+        bodyWeightKg: Double? = null,
     ) {
         viewModelScope.launch {
-            sessions.updateExercise(exercise, type, sets, reps, weight, notes)
+            sessions.updateExercise(
+                exercise, type, sets, reps, weight, notes,
+                protocol, edgeDepthMm, addedWeightKg, bodyWeightKg,
+            )
             exercise.serverId?.let { id ->
                 runCatching {
                     api.updateExercise(
@@ -151,6 +166,10 @@ class SessionViewModel @Inject constructor(
                             reps = reps,
                             weight = weight,
                             notes = notes?.takeIf { it.isNotBlank() },
+                            protocol = protocol?.takeIf { it.isNotBlank() },
+                            edgeDepthMm = edgeDepthMm,
+                            addedWeightKg = addedWeightKg,
+                            bodyWeightKg = bodyWeightKg,
                         ),
                     )
                 }

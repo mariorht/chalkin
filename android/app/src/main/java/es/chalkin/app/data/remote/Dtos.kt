@@ -453,6 +453,15 @@ data class ExerciseDetailDto(
     val grip: String? = null,
     @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
     @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
+    @SerialName("sense_reps") val senseReps: List<SenseRepDetailDto> = emptyList(),
+)
+
+@Serializable
+data class SenseRepDetailDto(
+    @SerialName("peak_force_kg") val peakForceKg: Double? = null,
+    @SerialName("mean_force_kg") val meanForceKg: Double? = null,
+    @SerialName("rfd_kg_s") val rfdKgS: Double? = null,
+    @SerialName("tut_s") val tutS: Double? = null,
 )
 
 @Serializable
@@ -697,6 +706,12 @@ data class ExercisePatchDto(
     val reps: String? = null,
     val weight: Double? = null,
     val notes: String? = null,
+    val protocol: String? = null,
+    @SerialName("edge_depth_mm") val edgeDepthMm: Int? = null,
+    val hand: String? = null,
+    val grip: String? = null,
+    @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
+    @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
 )
 
 @Serializable
