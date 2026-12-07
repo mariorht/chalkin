@@ -5,12 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.CatalogRepository
+import es.chalkin.app.data.SenseRepInput
 import es.chalkin.app.data.SessionRepository
 import es.chalkin.app.data.remote.ChalkinApi
 import es.chalkin.app.data.remote.SessionPatchDto
 import es.chalkin.app.data.local.AscentStatus
 import es.chalkin.app.data.local.GradeEntity
 import es.chalkin.app.data.local.SessionWithAscents
+import es.chalkin.app.sense.SenseConnectionManager
+import es.chalkin.app.sense.ble.SenseConnectionState
+import es.chalkin.app.sense.domain.ForceMetrics
 import es.chalkin.app.sync.SyncScheduler
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,12 +24,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class SessionUiState(
     val session: SessionWithAscents? = null,
     val grades: List<GradeEntity> = emptyList(),
     val gymName: String = "",
+)
+
+data class SenseCaptureState(
+    val connected: Boolean = false,
+    val recording: Boolean = false,
+    val currentKg: Double = 0.0,
+    val setIndex: Int = 1,
+    val reps: List<SenseRepInput> = emptyList(),
+    val error: String? = null,
 )
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -36,6 +50,7 @@ class SessionViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     private val syncScheduler: SyncScheduler,
     private val api: ChalkinApi,
+    private val sense: SenseConnectionManager,
 ) : ViewModel() {
     private val localId: Long = savedStateHandle.get<Long>("localId") ?: 0L
 
@@ -60,6 +75,10 @@ class SessionViewModel @Inject constructor(
 
     private val _league = MutableStateFlow<es.chalkin.app.data.remote.CompetitionDto?>(null)
     val league = _league.asStateFlow()
+
+    private val _sense = MutableStateFlow(SenseCaptureState())
+    val senseState = _sense.asStateFlow()
+    private val metrics = ForceMetrics()
 
     val ui: StateFlow<SessionUiState> = kotlinx.coroutines.flow.combine(
         sessionFlow,
@@ -88,6 +107,67 @@ class SessionViewModel @Inject constructor(
                     _league.value = null
                 }
             }
+        }
+        viewModelScope.launch {
+            sense.state.collect { state ->
+                _sense.update { it.copy(connected = state is SenseConnectionState.Connected) }
+            }
+        }
+        viewModelScope.launch {
+            sense.frames.collect { frame ->
+                if (!_sense.value.recording) return@collect
+                var current = _sense.value.currentKg
+                frame.samples.forEach { sample ->
+                    current = sample.kg
+                    val snapshot = metrics.addSample(sample.tsMs, sample.kg)
+                    snapshot.pullEnded?.let { pull ->
+                        val state = _sense.value
+                        val rep = SenseRepInput(
+                            setIndex = state.setIndex,
+                            repIndex = state.reps.count { it.setIndex == state.setIndex } + 1,
+                            peakForceKg = pull.peakKg,
+                            meanForceKg = pull.meanKg,
+                            rfdKgS = pull.rfdKgS,
+                            tutS = pull.tutS,
+                            durationS = pull.durationS,
+                        )
+                        _sense.update { it.copy(reps = it.reps + rep) }
+                    }
+                }
+                _sense.update { it.copy(currentKg = current) }
+            }
+        }
+        viewModelScope.launch {
+            sense.errors.collect { error ->
+                if (_sense.value.recording) {
+                    _sense.update { it.copy(error = error) }
+                }
+            }
+        }
+    }
+
+    fun startSenseCapture() {
+        metrics.reset()
+        _sense.update {
+            it.copy(recording = true, currentKg = 0.0, error = null)
+        }
+    }
+
+    fun stopSenseCapture() {
+        _sense.update { it.copy(recording = false, currentKg = 0.0) }
+    }
+
+    fun newSenseSet() {
+        stopSenseCapture()
+        _sense.update {
+            it.copy(setIndex = it.setIndex + 1, currentKg = 0.0, error = null)
+        }
+    }
+
+    fun clearSenseCapture() {
+        metrics.reset()
+        _sense.update {
+            SenseCaptureState(connected = it.connected)
         }
     }
 
@@ -123,8 +203,9 @@ class SessionViewModel @Inject constructor(
         addedWeightKg: Double? = null,
         bodyWeightKg: Double? = null,
     ) {
+        val captured = _sense.value.reps
         viewModelScope.launch {
-            sessions.addExercise(
+            val exerciseId = sessions.addExercise(
                 sessionLocalId = localId,
                 exerciseType = type,
                 sets = sets,
@@ -136,6 +217,8 @@ class SessionViewModel @Inject constructor(
                 addedWeightKg = addedWeightKg,
                 bodyWeightKg = bodyWeightKg,
             )
+            sessions.addSenseReps(localId, exerciseId, captured)
+            clearSenseCapture()
         }
     }
 
@@ -151,11 +234,14 @@ class SessionViewModel @Inject constructor(
         addedWeightKg: Double? = null,
         bodyWeightKg: Double? = null,
     ) {
+        val captured = _sense.value.reps
         viewModelScope.launch {
             sessions.updateExercise(
                 exercise, type, sets, reps, weight, notes,
                 protocol, edgeDepthMm, addedWeightKg, bodyWeightKg,
             )
+            sessions.addSenseReps(localId, exercise.localId, captured)
+            clearSenseCapture()
             exercise.serverId?.let { id ->
                 runCatching {
                     api.updateExercise(

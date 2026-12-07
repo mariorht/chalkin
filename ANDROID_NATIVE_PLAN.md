@@ -123,14 +123,13 @@ Estado actual (paridad con la web):
 - Target SDK 36, minSdk 29 y migraciones Room reales (1→2).
 - Calendario con `/stats/activity-calendar`, racha real y navegación mensual.
 - Puntos de liga al editar, gráficas por semana y detalle con restricciones.
-- Tarjeta PNG compartible de sesión, campos avanzados de ejercicios y reps de
-  Chalkin Sense visibles.
+- Tarjeta PNG compartible de sesión, campos avanzados de ejercicios y captura
+  de reps de Chalkin Sense desde la sesión (guarda y sincroniza).
 - Feed y perfil abren la sesión editable propia; amigos abren su perfil.
 - Sync aplica ediciones offline por `client_uuid` sin romper la idempotencia.
 
 Pendiente inmediato:
 
-- Captura y envío de reps de Sense desde la app (hoy solo se muestran).
 - Selector de mapa para coordenadas de gimnasio (hoy geocodificación).
 - Pruebas en dispositivo real; el emulador está verificado.
 

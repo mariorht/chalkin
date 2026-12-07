@@ -52,6 +52,9 @@ interface SessionDao {
     @Insert
     suspend fun insertExercise(exercise: LocalExerciseEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSenseReps(reps: List<LocalSenseRepEntity>)
+
     @Update
     suspend fun updateExercise(exercise: LocalExerciseEntity)
 
@@ -94,6 +97,10 @@ interface SessionDao {
                SELECT 1 FROM local_exercises e
                WHERE e.sessionLocalId = s.localId AND e.syncState != 'SYNCED'
            )
+           OR EXISTS (
+               SELECT 1 FROM local_sense_reps r
+               WHERE r.sessionLocalId = s.localId AND r.syncState != 'SYNCED'
+           )
         ORDER BY s.startedAt ASC
         """
     )
@@ -116,7 +123,8 @@ interface SessionDao {
         SELECT
             (SELECT COUNT(*) FROM local_sessions WHERE syncState != 'SYNCED') +
             (SELECT COUNT(*) FROM local_ascents WHERE syncState != 'SYNCED') +
-            (SELECT COUNT(*) FROM local_exercises WHERE syncState != 'SYNCED')
+            (SELECT COUNT(*) FROM local_exercises WHERE syncState != 'SYNCED') +
+            (SELECT COUNT(*) FROM local_sense_reps WHERE syncState != 'SYNCED')
         """
     )
     fun observePendingCount(): Flow<Int>
@@ -159,6 +167,15 @@ interface SessionDao {
         """
     )
     suspend fun markExercisesSynced(localId: Long)
+
+    @Query(
+        """
+        UPDATE local_sense_reps
+        SET syncState = 'SYNCED'
+        WHERE sessionLocalId = :localId
+        """
+    )
+    suspend fun markSenseRepsSynced(localId: Long)
 
     @Query(
         """
@@ -220,8 +237,9 @@ interface SessionDao {
         LocalSessionEntity::class,
         LocalAscentEntity::class,
         LocalExerciseEntity::class,
+        LocalSenseRepEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
@@ -230,6 +248,45 @@ abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
 
     companion object {
         const val NAME = "chalkin.db"
+
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS local_sense_reps (
+                        localId INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                        clientUuid TEXT NOT NULL,
+                        exerciseLocalId INTEGER NOT NULL,
+                        sessionLocalId INTEGER NOT NULL,
+                        setIndex INTEGER NOT NULL,
+                        repIndex INTEGER NOT NULL,
+                        peakForceKg REAL,
+                        meanForceKg REAL,
+                        rfdKgS REAL,
+                        tutS REAL,
+                        durationS REAL,
+                        source TEXT NOT NULL,
+                        measuredAt INTEGER NOT NULL,
+                        syncState TEXT NOT NULL,
+                        FOREIGN KEY(exerciseLocalId) REFERENCES local_exercises(localId)
+                            ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_local_sense_reps_clientUuid " +
+                        "ON local_sense_reps (clientUuid)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_local_sense_reps_exerciseLocalId " +
+                        "ON local_sense_reps (exerciseLocalId)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_local_sense_reps_sessionLocalId " +
+                        "ON local_sense_reps (sessionLocalId)"
+                )
+            }
+        }
 
         val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {

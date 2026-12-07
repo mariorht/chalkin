@@ -2,6 +2,7 @@ package es.chalkin.app.data
 
 import es.chalkin.app.data.local.LocalAscentEntity
 import es.chalkin.app.data.local.LocalExerciseEntity
+import es.chalkin.app.data.local.LocalSenseRepEntity
 import es.chalkin.app.data.local.LocalSessionEntity
 import es.chalkin.app.data.local.SessionDao
 import es.chalkin.app.data.local.SessionWithAscents
@@ -10,6 +11,7 @@ import es.chalkin.app.data.remote.ChalkinApi
 import es.chalkin.app.data.remote.SyncAscentDto
 import es.chalkin.app.data.remote.SyncExerciseDto
 import es.chalkin.app.data.remote.SyncRequestDto
+import es.chalkin.app.data.remote.SyncSenseRepDto
 import es.chalkin.app.data.remote.SyncSessionDto
 import java.time.Instant
 import java.time.LocalDateTime
@@ -61,6 +63,7 @@ class SyncRepository @Inject constructor(
                     dao.markSessionSynced(local.session.localId, result.sessionId)
                     dao.markAscentsSynced(local.session.localId)
                     dao.markExercisesSynced(local.session.localId)
+                    dao.markSenseRepsSynced(local.session.localId)
                 }
             }
         }
@@ -155,7 +158,7 @@ class SyncRepository @Inject constructor(
         detail.exercises
             .filter { it.id !in exerciseServerIds }
             .forEach { exercise ->
-                dao.insertExercise(
+                val exerciseLocalId = dao.insertExercise(
                     LocalExerciseEntity(
                         clientUuid = exercise.clientUuid ?: "server-exercise-${exercise.id}",
                         serverId = exercise.id,
@@ -174,6 +177,26 @@ class SyncRepository @Inject constructor(
                         syncState = SyncState.SYNCED,
                     )
                 )
+                if (exercise.senseReps.isNotEmpty()) {
+                    dao.insertSenseReps(
+                        exercise.senseReps.map { rep ->
+                            LocalSenseRepEntity(
+                                clientUuid = "server-rep-${exercise.id}-${rep.setIndex}-${rep.repIndex}-${rep.measuredAt}",
+                                exerciseLocalId = exerciseLocalId,
+                                sessionLocalId = localId,
+                                setIndex = rep.setIndex,
+                                repIndex = rep.repIndex,
+                                peakForceKg = rep.peakForceKg,
+                                meanForceKg = rep.meanForceKg,
+                                rfdKgS = rep.rfdKgS,
+                                tutS = rep.tutS,
+                                durationS = rep.durationS,
+                                measuredAt = parseServerTime(rep.measuredAt) ?: System.currentTimeMillis(),
+                                syncState = SyncState.SYNCED,
+                            )
+                        }
+                    )
+                }
             }
     }
 
@@ -191,10 +214,14 @@ class SyncRepository @Inject constructor(
         } else {
             ascents.filter { it.syncState != SyncState.SYNCED }
         }
+        val repsByExercise = senseReps.groupBy { it.exerciseLocalId }
         val exercises = if (newSession) {
             exercises
         } else {
-            exercises.filter { it.syncState != SyncState.SYNCED }
+            exercises.filter {
+                it.syncState != SyncState.SYNCED ||
+                    repsByExercise[it.localId]?.any { rep -> rep.syncState != SyncState.SYNCED } == true
+            }
         }
         return SyncSessionDto(
             clientUuid = session.clientUuid,
@@ -232,6 +259,19 @@ class SyncRepository @Inject constructor(
                     grip = it.grip,
                     addedWeightKg = it.addedWeightKg,
                     bodyWeightKg = it.bodyWeightKg,
+                    senseReps = repsByExercise[it.localId].orEmpty().map { rep ->
+                        SyncSenseRepDto(
+                            clientUuid = rep.clientUuid,
+                            setIndex = rep.setIndex,
+                            repIndex = rep.repIndex,
+                            peakForceKg = rep.peakForceKg,
+                            meanForceKg = rep.meanForceKg,
+                            rfdKgS = rep.rfdKgS,
+                            tutS = rep.tutS,
+                            durationS = rep.durationS,
+                            measuredAt = Instant.ofEpochMilli(rep.measuredAt).toString(),
+                        )
+                    },
                 )
             },
         )

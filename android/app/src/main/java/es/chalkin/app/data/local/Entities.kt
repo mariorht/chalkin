@@ -137,12 +137,47 @@ data class LocalExerciseEntity(
     val createdAt: Long = System.currentTimeMillis(),
 )
 
+@Entity(
+    tableName = "local_sense_reps",
+    foreignKeys = [
+        ForeignKey(
+            entity = LocalExerciseEntity::class,
+            parentColumns = ["localId"],
+            childColumns = ["exerciseLocalId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["clientUuid"], unique = true),
+        Index("exerciseLocalId"),
+        Index("sessionLocalId"),
+    ],
+)
+data class LocalSenseRepEntity(
+    @PrimaryKey(autoGenerate = true) val localId: Long = 0,
+    val clientUuid: String,
+    val exerciseLocalId: Long,
+    val sessionLocalId: Long,
+    val setIndex: Int = 1,
+    val repIndex: Int = 1,
+    val peakForceKg: Double? = null,
+    val meanForceKg: Double? = null,
+    val rfdKgS: Double? = null,
+    val tutS: Double? = null,
+    val durationS: Double? = null,
+    val source: String = "sense",
+    val measuredAt: Long = System.currentTimeMillis(),
+    val syncState: String = SyncState.PENDING,
+)
+
 data class SessionWithAscents(
     @Embedded val session: LocalSessionEntity,
     @Relation(parentColumn = "localId", entityColumn = "sessionLocalId")
     val ascents: List<LocalAscentEntity>,
     @Relation(parentColumn = "localId", entityColumn = "sessionLocalId")
     val exercises: List<LocalExerciseEntity> = emptyList(),
+    @Relation(parentColumn = "localId", entityColumn = "sessionLocalId")
+    val senseReps: List<LocalSenseRepEntity> = emptyList(),
 )
 
 data class LocalStats(

@@ -3,6 +3,7 @@ package es.chalkin.app.data
 import es.chalkin.app.data.local.AscentStatus
 import es.chalkin.app.data.local.LocalAscentEntity
 import es.chalkin.app.data.local.LocalExerciseEntity
+import es.chalkin.app.data.local.LocalSenseRepEntity
 import es.chalkin.app.data.local.LocalSessionEntity
 import es.chalkin.app.data.local.LocalStats
 import es.chalkin.app.data.local.SessionDao
@@ -146,6 +147,34 @@ class SessionRepository @Inject constructor(
         dao.markSessionPending(sessionLocalId)
         syncScheduler.enqueue()
         return id
+    }
+
+    suspend fun addSenseReps(
+        sessionLocalId: Long,
+        exerciseLocalId: Long,
+        reps: List<SenseRepInput>,
+    ) {
+        if (reps.isEmpty()) return
+        dao.insertSenseReps(
+            reps.map { rep ->
+                LocalSenseRepEntity(
+                    clientUuid = UUID.randomUUID().toString(),
+                    exerciseLocalId = exerciseLocalId,
+                    sessionLocalId = sessionLocalId,
+                    setIndex = rep.setIndex,
+                    repIndex = rep.repIndex,
+                    peakForceKg = rep.peakForceKg,
+                    meanForceKg = rep.meanForceKg,
+                    rfdKgS = rep.rfdKgS,
+                    tutS = rep.tutS,
+                    durationS = rep.durationS,
+                    measuredAt = rep.measuredAt,
+                    syncState = SyncState.PENDING,
+                )
+            }
+        )
+        dao.markSessionPending(sessionLocalId)
+        syncScheduler.enqueue()
     }
 
     suspend fun deleteExercise(localId: Long) {

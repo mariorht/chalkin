@@ -86,6 +86,20 @@ data class SyncAscentDto(
 )
 
 @Serializable
+data class SyncSenseRepDto(
+    @SerialName("client_uuid") val clientUuid: String,
+    @SerialName("set_index") val setIndex: Int = 1,
+    @SerialName("rep_index") val repIndex: Int = 1,
+    @SerialName("peak_force_kg") val peakForceKg: Double? = null,
+    @SerialName("mean_force_kg") val meanForceKg: Double? = null,
+    @SerialName("rfd_kg_s") val rfdKgS: Double? = null,
+    @SerialName("tut_s") val tutS: Double? = null,
+    @SerialName("duration_s") val durationS: Double? = null,
+    val source: String = "sense",
+    @SerialName("measured_at") val measuredAt: String? = null,
+)
+
+@Serializable
 data class SyncExerciseDto(
     @SerialName("client_uuid") val clientUuid: String,
     @SerialName("exercise_type") val exerciseType: String,
@@ -99,6 +113,7 @@ data class SyncExerciseDto(
     val grip: String? = null,
     @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
     @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
+    @SerialName("sense_reps") val senseReps: List<SyncSenseRepDto> = emptyList(),
 )
 
 @Serializable
@@ -458,10 +473,14 @@ data class ExerciseDetailDto(
 
 @Serializable
 data class SenseRepDetailDto(
+    @SerialName("set_index") val setIndex: Int = 1,
+    @SerialName("rep_index") val repIndex: Int = 1,
     @SerialName("peak_force_kg") val peakForceKg: Double? = null,
     @SerialName("mean_force_kg") val meanForceKg: Double? = null,
     @SerialName("rfd_kg_s") val rfdKgS: Double? = null,
     @SerialName("tut_s") val tutS: Double? = null,
+    @SerialName("duration_s") val durationS: Double? = null,
+    @SerialName("measured_at") val measuredAt: String = "",
 )
 
 @Serializable

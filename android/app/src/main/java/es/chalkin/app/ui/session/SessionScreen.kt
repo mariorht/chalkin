@@ -87,6 +87,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun SessionScreen(
@@ -104,8 +105,15 @@ fun SessionScreen(
     var renameValue by remember { mutableStateOf("") }
     var renameSubtitle by remember { mutableStateOf("") }
     var showExerciseDialog by remember { mutableStateOf(false) }
+    val sense by viewModel.senseState.collectAsStateWithLifecycle()
     var editingAscent by remember { mutableStateOf<LocalAscentEntity?>(null) }
     var editingExercise by remember { mutableStateOf<es.chalkin.app.data.local.LocalExerciseEntity?>(null) }
+    LaunchedEffect(showExerciseDialog) {
+        if (showExerciseDialog) viewModel.clearSenseCapture()
+    }
+    LaunchedEffect(editingExercise?.localId) {
+        if (editingExercise != null) viewModel.clearSenseCapture()
+    }
     var showReopen by remember { mutableStateOf(false) }
     var leagueTagged by remember { mutableStateOf(false) }
     var leagueBlock by remember { mutableStateOf("") }
@@ -504,6 +512,17 @@ fun SessionScreen(
                                         color = ChalkinMuted,
                                     )
                                 }
+                                val senseReps = session.senseReps
+                                    .filter { it.exerciseLocalId == exercise.localId }
+                                if (senseReps.isNotEmpty()) {
+                                    val peak = senseReps.mapNotNull { it.peakForceKg }.maxOrNull()
+                                    Text(
+                                        "${senseReps.size} reps de Sense" +
+                                            (peak?.let { " · pico ${"%.1f".format(it)} kg" } ?: ""),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ChalkinTeal,
+                                    )
+                                }
                             }
                             IconButton(onClick = { editingExercise = exercise }) {
                                 Icon(
@@ -591,7 +610,16 @@ fun SessionScreen(
     if (showExerciseDialog) {
         ExerciseDialog(
             exercise = null,
-            onDismiss = { showExerciseDialog = false },
+            sense = sense,
+            onStartSense = viewModel::startSenseCapture,
+            onStopSense = viewModel::stopSenseCapture,
+            onNewSet = viewModel::newSenseSet,
+            onClearSense = viewModel::clearSenseCapture,
+            onDismiss = {
+                viewModel.stopSenseCapture()
+                viewModel.clearSenseCapture()
+                showExerciseDialog = false
+            },
             onSave = { type, sets, reps, weight, notes, protocol, edge, added, body ->
                 viewModel.addExercise(
                     type, sets, reps, weight, notes, protocol, edge, added, body,
@@ -604,7 +632,16 @@ fun SessionScreen(
     editingExercise?.let { exercise ->
         ExerciseDialog(
             exercise = exercise,
-            onDismiss = { editingExercise = null },
+            sense = sense,
+            onStartSense = viewModel::startSenseCapture,
+            onStopSense = viewModel::stopSenseCapture,
+            onNewSet = viewModel::newSenseSet,
+            onClearSense = viewModel::clearSenseCapture,
+            onDismiss = {
+                viewModel.stopSenseCapture()
+                viewModel.clearSenseCapture()
+                editingExercise = null
+            },
             onSave = { type, sets, reps, weight, notes, protocol, edge, added, body ->
                 viewModel.updateExercise(
                     exercise, type, sets, reps, weight, notes,
@@ -931,6 +968,11 @@ private fun durationMinutes(start: Long, end: Long): Long =
 @Composable
 private fun ExerciseDialog(
     exercise: es.chalkin.app.data.local.LocalExerciseEntity?,
+    sense: SenseCaptureState,
+    onStartSense: () -> Unit,
+    onStopSense: () -> Unit,
+    onNewSet: () -> Unit,
+    onClearSense: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (String, Int?, String?, Double?, String?, String?, Int?, Double?, Double?) -> Unit,
 ) {
@@ -991,25 +1033,33 @@ private fun ExerciseDialog(
                     OutlinedTextField(
                         value = edge,
                         onValueChange = { edge = it.filter(Char::isDigit) },
-                        label = { Text("Canto mm") },
+                        label = { Text("Canto") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = added,
                         onValueChange = { added = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                        label = { Text("Lastre kg") },
+                        label = { Text("Lastre") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         value = body,
                         onValueChange = { body = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                        label = { Text("Peso kg") },
+                        label = { Text("Peso corp.") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Spacer(Modifier.height(8.dp))
+                SenseCaptureSection(
+                    sense = sense,
+                    onStart = onStartSense,
+                    onStop = onStopSense,
+                    onNewSet = onNewSet,
+                    onClear = onClearSense,
+                )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = notes,
@@ -1091,4 +1141,79 @@ private fun AscentEditDialog(
             TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     )
+}
+
+
+@Composable
+private fun SenseCaptureSection(
+    sense: SenseCaptureState,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onNewSet: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ChalkinTeal.copy(alpha = 0.06f), RoundedCornerShape(8.dp))
+            .padding(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "CHALKIN SENSE",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = ChalkinTeal,
+            )
+            Text(
+                when {
+                    sense.recording -> "Grabando · ${"%.1f".format(sense.currentKg)} kg"
+                    sense.connected -> "Conectado"
+                    else -> "Sin conexión"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (sense.recording) ChalkinOrange else ChalkinMuted,
+            )
+        }
+        if (!sense.connected) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Conecta el sensor en Ajustes → Chalkin Sense para registrar reps.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+            return@Column
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (sense.recording) {
+                TextButton(onClick = onStop) { Text("Parar", color = ChalkinOrange) }
+            } else {
+                TextButton(onClick = onStart) { Text("Grabar rep", color = ChalkinTeal) }
+            }
+            if (sense.reps.isNotEmpty()) {
+                TextButton(onClick = onNewSet) {
+                    Text("Nueva serie (${sense.setIndex + 1})", color = ChalkinMuted)
+                }
+                TextButton(onClick = onClear) { Text("Limpiar", color = ChalkinMuted) }
+            }
+        }
+        sense.reps.takeLast(5).forEach { rep ->
+            Text(
+                "Serie ${rep.setIndex} · rep ${rep.repIndex} · " +
+                    (rep.peakForceKg?.let { "${"%.1f".format(it)} kg" } ?: "—") +
+                    (rep.rfdKgS?.let { " · RFD ${it.roundToInt()}" } ?: "") +
+                    (rep.tutS?.let { " · TUT ${"%.1f".format(it)} s" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+        }
+        sense.error?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = ChalkinOrange)
+        }
+    }
 }
