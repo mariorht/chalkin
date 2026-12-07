@@ -84,21 +84,18 @@ class StatsViewModel @Inject constructor(
                 localSessions = localSessions.sessions,
                 localBlocks = localSessions.blocks,
             )
-            try {
-                val stats = api.stats()
-                val yearly = api.yearlyStats()
-                _ui.value = _ui.value.copy(
-                    loading = false,
-                    stats = stats,
-                    yearly = yearly,
-                    error = null,
-                )
-            } catch (error: Exception) {
-                _ui.value = _ui.value.copy(
-                    loading = false,
-                    error = "Sin conexión: mostrando datos locales.",
-                )
-            }
+            val stats = runCatching { api.stats() }.getOrNull()
+            val yearly = runCatching { api.yearlyStats() }.getOrNull()
+            _ui.value = _ui.value.copy(
+                loading = false,
+                stats = stats ?: _ui.value.stats,
+                yearly = yearly ?: _ui.value.yearly,
+                error = if (stats == null && yearly == null) {
+                    "Sin conexión: mostrando datos locales."
+                } else {
+                    null
+                },
+            )
         }
     }
 }
