@@ -117,6 +117,9 @@ interface ChalkinApi {
     @PATCH("api/auth/me")
     suspend fun updateProfile(@Body body: kotlinx.serialization.json.JsonObject): UserDto
 
+    @DELETE("api/auth/me")
+    suspend fun deleteAccount(@Body body: DeleteAccountRequest)
+
     @Multipart
     @POST("api/auth/me/picture")
     suspend fun uploadProfilePicture(

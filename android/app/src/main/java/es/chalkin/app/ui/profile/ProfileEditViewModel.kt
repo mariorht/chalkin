@@ -11,6 +11,7 @@ import es.chalkin.app.data.AuthStore
 import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.local.GymEntity
 import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.DeleteAccountRequest
 
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,9 @@ data class ProfileEditUiState(
     val error: String? = null,
     val saved: Boolean = false,
     val passwordChanged: Boolean = false,
+    val deleting: Boolean = false,
+    val deleted: Boolean = false,
+    val deleteError: String? = null,
 )
 
 @HiltViewModel
@@ -193,6 +197,27 @@ class ProfileEditViewModel @Inject constructor(
                     )
                 }
         }
+    }
+
+    fun deleteAccount(password: String, confirmation: String) {
+        if (_ui.value.deleting) return
+        _ui.value = _ui.value.copy(deleting = true, deleteError = null)
+        viewModelScope.launch {
+            runCatching {
+                api.deleteAccount(DeleteAccountRequest(password, confirmation))
+            }.onSuccess {
+                _ui.value = _ui.value.copy(deleting = false, deleted = true)
+            }.onFailure { error ->
+                _ui.value = _ui.value.copy(
+                    deleting = false,
+                    deleteError = error.apiMessage("No se pudo eliminar la cuenta."),
+                )
+            }
+        }
+    }
+
+    fun clearDeleteError() {
+        _ui.value = _ui.value.copy(deleteError = null)
     }
 
     fun clearError() {

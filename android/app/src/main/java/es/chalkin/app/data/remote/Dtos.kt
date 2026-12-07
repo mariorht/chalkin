@@ -583,3 +583,9 @@ data class StravaUploadDto(
     @SerialName("strava_url") val stravaUrl: String? = null,
     val detail: String? = null,
 )
+
+@Serializable
+data class DeleteAccountRequest(
+    val password: String,
+    val confirmation: String,
+)

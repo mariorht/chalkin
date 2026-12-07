@@ -24,6 +24,9 @@ from app.models.user import User
 from app.models.invitation import Invitation
 from app.models.password_reset import PasswordResetToken
 from app.models.refresh_token import RefreshToken
+from app.models.friendship import Friendship
+from app.models.push_subscription import PushSubscription
+from app.models.strava_connection import StravaConnection
 from app.schemas.user import (
     UserCreate,
     UserResponse,
@@ -31,6 +34,7 @@ from app.schemas.user import (
     Token,
     UserUpdate,
     RefreshRequest,
+    DeleteAccountRequest,
 )
 from app.schemas.admin import PasswordResetRequest, PasswordResetResponse
 
@@ -531,3 +535,57 @@ def delete_profile_picture(
         db.refresh(current_user)
     
     return current_user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    data: DeleteAccountRequest,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Hard-delete the account after re-authentication and typed confirmation."""
+    if not verify_password(data.password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña no es correcta",
+        )
+    if data.confirmation.strip().upper() != "ELIMINAR":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Escribe "ELIMINAR" para confirmar',
+        )
+
+    user_id = current_user.id
+
+    db.query(RefreshToken).filter(RefreshToken.user_id == user_id).delete()
+    db.query(Friendship).filter(
+        (Friendship.user_id == user_id) | (Friendship.friend_id == user_id)
+    ).delete(synchronize_session=False)
+    db.query(PushSubscription).filter(PushSubscription.user_id == user_id).delete()
+    db.query(StravaConnection).filter(StravaConnection.user_id == user_id).delete()
+    db.query(PasswordResetToken).filter(
+        (PasswordResetToken.user_id == user_id)
+        | (PasswordResetToken.created_by_user_id == user_id)
+    ).delete(synchronize_session=False)
+    db.query(Invitation).filter(
+        (Invitation.created_by_user_id == user_id)
+        | (Invitation.used_by_user_id == user_id)
+    ).delete(synchronize_session=False)
+
+    if current_user.profile_picture:
+        old_path = os.path.join(
+            PROFILE_PICS_DIR,
+            os.path.basename(current_user.profile_picture),
+        )
+        if os.path.exists(old_path):
+            os.remove(old_path)
+
+    for session in list(current_user.sessions):
+        db.delete(session)
+    db.delete(current_user)
+    db.commit()
+
+    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response

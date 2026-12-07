@@ -70,6 +70,7 @@ fun ProfileEditScreen(
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showPasswordDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     var gymMenu by remember { mutableStateOf(false) }
     val pickImage = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
@@ -79,6 +80,9 @@ fun ProfileEditScreen(
 
     LaunchedEffect(state.saved) {
         if (state.saved && !state.passwordChanged) onSaved()
+    }
+    LaunchedEffect(state.deleted) {
+        if (state.deleted) onLoggedOut()
     }
 
     Column(
@@ -278,7 +282,51 @@ fun ProfileEditScreen(
                 Text("Guardar cambios", fontWeight = FontWeight.Bold)
             }
         }
+        Spacer(Modifier.height(28.dp))
+        Hairline()
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Eliminar cuenta",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = androidx.compose.ui.graphics.Color(0xFFDC2626),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Borra tu cuenta y todos tus datos. Esta acción no se puede deshacer.",
+            style = MaterialTheme.typography.bodySmall,
+            color = ChalkinMuted,
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { showDeleteDialog = true },
+            shape = RoundedCornerShape(10.dp),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                androidx.compose.ui.graphics.Color(0xFFDC2626),
+            ),
+        ) {
+            Text(
+                "Eliminar mi cuenta",
+                color = androidx.compose.ui.graphics.Color(0xFFDC2626),
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         Spacer(Modifier.height(30.dp))
+    }
+
+    if (showDeleteDialog) {
+        DeleteAccountDialog(
+            deleting = state.deleting,
+            error = state.deleteError,
+            onDismiss = {
+                showDeleteDialog = false
+                viewModel.clearDeleteError()
+            },
+            onConfirm = { password, confirmation ->
+                viewModel.deleteAccount(password, confirmation)
+            },
+        )
     }
 
     if (state.passwordChanged && state.saved) {
@@ -296,4 +344,76 @@ fun ProfileEditScreen(
 private fun fullUrl(path: String): String {
     if (path.startsWith("http")) return path
     return BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
+}
+
+
+@Composable
+private fun DeleteAccountDialog(
+    deleting: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!deleting) onDismiss() },
+        title = { Text("Eliminar cuenta") },
+        text = {
+            Column {
+                Text(
+                    "Se borrarán tu perfil, sesiones, bloques y datos sociales. " +
+                        "Escribe ELIMINAR para confirmar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinMuted,
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Contraseña actual") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = confirmation,
+                    onValueChange = { confirmation = it },
+                    label = { Text("Escribe ELIMINAR") },
+                    singleLine = true,
+                )
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(password, confirmation) },
+                enabled = !deleting &&
+                    password.isNotBlank() &&
+                    confirmation.trim().uppercase() == "ELIMINAR",
+            ) {
+                if (deleting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Text(
+                        "Eliminar",
+                        color = androidx.compose.ui.graphics.Color(0xFFDC2626),
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !deleting) { Text("Cancelar") }
+        },
+    )
 }
