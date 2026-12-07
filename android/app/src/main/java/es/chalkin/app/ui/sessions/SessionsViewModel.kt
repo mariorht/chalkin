@@ -84,6 +84,8 @@ class SessionsViewModel @Inject constructor(
             userId = 0,
             username = username,
             gymName = gym?.name ?: if (session.activityType == "home") "En casa" else null,
+            title = session.title,
+            subtitle = session.subtitle,
             date = session.date,
             startedAt = startedAt,
             endedAt = endedAt,
