@@ -1,73 +1,91 @@
 # Chalkin Android
 
-App nativa de Chalkin, en desarrollo en la rama `feat/android-native`.
-Esta rama no despliega nada al servidor: el workflow de deploy solo actúa sobre `main`.
+App nativa de Chalkin para Android. Es un cliente de la API de Chalkin y
+comparte datos, cuentas y sesiones con la web.
 
-## Estado actual
+- Paquete: `es.chalkin.app`
+- `minSdk 29`, `compileSdk/targetSdk 36`
+- Kotlin + Jetpack Compose (Material 3)
+- Distribución mediante **GitHub Releases**; la app avisa cuando hay una
+  versión nueva.
 
-Primera vertical funcional:
+## Funcionalidad
 
-- Login contra la API de Chalkin.
-- Catálogo de gimnasios y grados cacheado en Room para usar sin red.
-- Inicio y reanudación de sesiones.
-- Registro de bloques offline.
-- Cola de sincronización con WorkManager y reintento al recuperar red.
-- `POST /api/sync` idempotente con `client_uuid`.
-- Historial y stats básicas locales.
-- Dashboard, stats (total, año y amigos), feed, perfil, gyms, ligas y
-  detalle de sesión con la estética web.
-- Wrapped nativo con las mismas tarjetas que la web: portada, números,
-  gimnasio, grados, estilo, meses, constancia, progresión, tribu, liga y cierre.
-- Ranking de amigos por gimnasio con leyenda, barras por grado y totales.
-- Mis sesiones agrupadas por mes, con acceso al detalle de cada sesión,
-  descarga bajo demanda de las creadas en la web y borrado.
-- Amigos: búsqueda, solicitudes, aceptar/rechazar, eliminar y acceso al perfil
-  público desde el feed.
-- Feed con amigos, fotos, detalle remoto de sesión y acceso al perfil.
-- Gimnasios: crear, editar y gestionar grados (alta, edición y borrado).
-- Ligas: lista y detalle con ranking total y por semana.
-- Entrenamiento complementario: ejercicios con series, reps, peso y notas,
-  incluidos en la sincronización offline.
-- Sesiones con título, subtítulo y notas, y subida a Strava si está conectado.
+### Entrenamiento
+
+- Inicio, reanudación y cierre de sesiones, con título, subtítulo y notas.
+- Bloques con grado, estado, intentos, notas y etiquetado de liga.
+- Entrenamiento complementario: series, reps, peso, protocolo, canto, mano,
+  agarre, lastre y peso corporal.
+- Reps de Chalkin Sense capturadas con el sensor BLE y sincronizadas.
+- Tarjeta PNG de sesión para compartir.
+- Historial agrupado por mes y edición/reborrado de sesiones terminadas.
+
+### Progreso y social
+
+- Dashboard con resumen, calendario, actividad de 8 semanas y Wrapped.
+- Estadísticas totales, anuales y ranking de amigos.
+- Feed de amigos, fotos, perfiles públicos y solicitudes de amistad.
+- Calendario de actividad con racha de semanas.
+- Wrapped nativo con las mismas tarjetas que la web y tarjeta para compartir.
+
+### Gimnasios, ligas y administración
+
+- Catálogo de gimnasios y grados, cacheado para usar sin red.
+- Creación y edición de gimnasios, con mapa OpenStreetMap y geocodificación.
+- Presets de grados: Básico, Extendido, V-Scale, Font y Circuito.
+- Archivar/restaurar grados y conservar los archivados para bloques antiguos.
+- Ligas: listado, detalle, ranking total/semanal y gráfica acumulada por
+  participante.
+- Administración: usuarios y enlaces de reseteo, invitaciones, verificación de
+  gimnasios y CRUD de ligas.
+
+### Cuenta y Strava
+
+- Login con access token de 30 minutos y refresh token de 90 días.
+- Los tokens se guardan cifrados con `EncryptedSharedPreferences`.
+- Perfil editable: nombre, email, gimnasio, foto y contraseña.
 - Borrado de cuenta con contraseña y confirmación escrita.
-- Administración para usuarios admin: búsqueda de usuarios y enlaces de
-  reseteo, invitaciones, verificación de gimnasios y CRUD de ligas.
-- Edición de sesiones terminadas: reabrir, borrar/editar bloques y ejercicios,
-  mostrar notas y etiquetar bloques de liga.
-- Invitaciones para cualquier usuario, con copiar/compartir.
-- Strava: estado, conexión, desconexión y subida de sesiones.
-- Dashboard con gráfica de las últimas 8 semanas; feed paginado.
-- Wrapped con año seleccionable desde el resumen del dashboard.
-- Gimnasios: eliminar (admin) y archivar/restaurar grados.
-- Enlace a soporte y ayuda.
-- Tarjeta PNG 1080×1920 de Wrapped para compartir.
-- Perfil editable: nombre, email, gimnasio, foto y cambio de contraseña.
-- Refresh tokens: access de 30 minutos y refresh de 90 días cifrado; la web
-  usa cookie HttpOnly + SameSite=Strict y acceso solo en memoria.
-- Registro inline de bloques (color y estado) en la sesión activa, edición de
-  título y borrado de sesión.
-- Laboratorio Chalkin Sense con servicio en primer plano mientras el sensor
-  está conectado.
-- Notificación local cuando la sincronización deja sesiones pendientes.
+- Strava: conectar/desconectar y subir sesiones desde el servidor.
+- Registro y recuperación de contraseña se hacen en la web.
 
-Pendiente de las siguientes fases: perfil de cuenta y borrado, Strava,
-admin/invitaciones y migraciones reales de Room.
+### Chalkin Sense
+
+- Laboratorio de conexión BLE y servicio en primer plano.
+- Captura de fuerza, pico, RFD, TUT y duración de cada rep.
+- Las reps se guardan en Room y se sincronizan con la sesión.
+- El cliente BLE y las métricas se reutilizan de `chalkin_sense` (GPL-3.0).
+
+## Arquitectura
+
+- **UI**: Compose, navegación por pestañas y pantallas de detalle.
+- **DI**: Hilt.
+- **Datos locales**: Room (gimnasios, grados, sesiones, bloques, ejercicios y
+  reps de Sense).
+- **Red**: Retrofit/OkHttp con `kotlinx.serialization`.
+- **Sincronización**: WorkManager, `POST /api/sync` transaccional por sesión e
+  idempotente mediante `client_uuid`.
+- **Sesión**: access token en memoria/almacén cifrado y refresh token cifrado.
+- **BLE**: `SenseBleClient`, `SenseConnectionManager` y
+  `SenseForegroundService`.
+- **Actualizaciones**: manifiesto `version.json` de la última release de GitHub.
 
 ## Requisitos
 
 - JDK 21.
 - Android SDK Platform 36 y Build Tools 36.
-- Emulador o móvil Android 10+.
+- Emulador o dispositivo Android 10+.
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME=$HOME/Android/Sdk
+export ANDROID_SDK_ROOT=$ANDROID_HOME
 cd android
 ```
 
-## Backend local
+## Desarrollo local
 
-Arranca Chalkin en el puerto 8001:
+### Backend
 
 ```bash
 cd src
@@ -76,43 +94,102 @@ alembic upgrade head
 uvicorn app.main:app --host 0.0.0.0 --port 8001
 ```
 
-La app de debug apunta por defecto a `http://10.0.2.2:8001/`, que es el host
-desde el emulador Android. La build de debug se llama **Chalkin Dev** para no
-confundirla con la PWA de `chalkin.es` instalada en el mismo móvil.
+La build de debug apunta por defecto a `http://10.0.2.2:8001/`, el host del
+ordenador desde el emulador. La app de debug se llama **Chalkin Dev** para no
+confundirla con la PWA de `chalkin.es`.
 
-Para un móvil físico puedes:
-
-- usar `adb reverse tcp:8001 tcp:8001` y compilar con
-  `-PchalkinApiUrl=http://127.0.0.1:8001/`, o
-- compilar con la IP LAN del ordenador:
-  `-PchalkinApiUrl=http://192.168.x.x:8001/`.
+### Emulador
 
 ```bash
-./gradlew :app:assembleDebug -PchalkinApiUrl=http://192.168.1.50:8001/
+./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-El manifest permite HTTP en claro solo para esta fase de desarrollo local.
+### Móvil físico
 
-## Build
+Con `adb reverse`:
 
 ```bash
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-export ANDROID_HOME=$HOME/Android/Sdk
-./gradlew :app:assembleDebug
+adb reverse tcp:8001 tcp:8001
+./gradlew :app:assembleDebug -PchalkinApiUrl=http://127.0.0.1:8001/
 ```
 
-El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
+O usando la IP LAN del ordenador:
 
-## Notas
+```bash
+./gradlew :app:assembleDebug -PchalkinApiUrl=http://192.168.x.x:8001/
+```
 
-- `compileSdk` y `targetSdk` están en 36.
-- Room tiene migración 1→2 (subtítulo y ejercicios); el resto del esquema sigue
-  usando migración destructiva en desarrollo.
-- El servicio BLE en primer plano mantiene la conexión mientras la app está en
-  segundo plano; el sensor sigue siendo el mismo cliente BLE de `chalkin_sense`.
+La build de release usa `https://www.chalkin.es/` por defecto. Se puede
+sobreescribir con `-PchalkinApiUrl=...`.
 
+## Compilar y verificar
 
-## Publicar versiones
+```bash
+./gradlew :app:assembleDebug
+./gradlew :app:lintDebug
+```
 
-Consulta `RELEASE.md` para firmar el APK y publicarlo en GitHub Releases con el manifiesto de actualizaciones.
+No hay suite de tests unitarios Android propia; la verificación actual es
+compilación, lint y pruebas manuales. El backend tiene su propia suite.
+
+## Release y actualizaciones
+
+La release se firma con la misma clave que `chalkin_sense`. El keystore y
+`android/keystore.properties` no se suben al repositorio. El proceso completo
+está en [`RELEASE.md`](RELEASE.md).
+
+Contrato de cada release:
+
+- Tag `android-v<versión>-<versionCode>`.
+- Assets `chalkin.apk` y `version.json`.
+- Release marcada como **Latest**.
+- `versionCode` siempre mayor que el anterior.
+- Misma clave de firma.
+
+La comprobación automática se hace cada 15 minutos en builds release y también
+se puede forzar desde **Editar perfil → Versión → Buscar actualización**. Si hay
+una versión nueva muestra las novedades y un enlace de descarga. La instalación
+la confirma Android; no se instala nada en silencio.
+
+La build de debug y la release usan el mismo `applicationId` pero distinta
+firma. Para pasar de una a otra hay que desinstalar la primera.
+
+## Offline y sincronización
+
+- Funciona sin red para el catálogo, sesiones, bloques, ejercicios y reps de
+  Sense.
+- Los datos nuevos se guardan con `client_uuid` y se envían al recuperar la
+  conexión.
+- El pull de sesiones se hace bajo demanda al abrir el historial o el feed.
+- Social, feed, estadísticas y ligas necesitan conexión.
+- Las fotos de perfil y de actividad no se guardan para uso offline.
+
+Room usa las migraciones 1→2 y 2→3. Para versiones de esquema no contempladas
+sigue activo `fallbackToDestructiveMigration`.
+
+## Permisos
+
+- Internet y estado de red.
+- Bluetooth LE: escaneo y conexión; en Android 10/11 también ubicación para el
+  escaneo BLE.
+- Notificaciones y servicio en primer plano para mantener el sensor conectado.
+- No se usa FCM: las notificaciones son locales.
+
+## Estructura
+
+```text
+android/app/src/main/java/es/chalkin/app/
+├── data/          # repositorios, API, Room, sesión y sincronización
+├── di/            # módulos de Hilt
+├── notifications/ # notificaciones locales
+├── sense/         # BLE, métricas y servicio en primer plano
+├── sync/          # WorkManager
+└── ui/            # pantallas, componentes y tema
+```
+
+## Licencia
+
+Chalkin está bajo **AGPL-3.0** (ver [`../LICENSE`](../LICENSE)). El cliente BLE
+y las métricas de Chalkin Sense se reutilizan de `chalkin_sense` bajo GPL-3.0;
+sus avisos de licencia se conservan en el código.
