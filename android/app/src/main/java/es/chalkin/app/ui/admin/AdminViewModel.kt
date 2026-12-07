@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.BuildConfig
+import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.apiMessage
 import es.chalkin.app.data.remote.AdminUserDto
 import es.chalkin.app.data.remote.ChalkinApi
@@ -53,6 +54,7 @@ data class AdminUiState(
 @HiltViewModel
 class AdminViewModel @Inject constructor(
     private val api: ChalkinApi,
+    private val catalog: CatalogRepository,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(AdminUiState())
     val ui = _ui.asStateFlow()
@@ -123,6 +125,7 @@ class AdminViewModel @Inject constructor(
                         gyms = _ui.value.gyms.map { if (it.id == updated.id) updated else it },
                         updatingGymId = null,
                     )
+                    catalog.refresh()
                 }
                 .onFailure {
                     _ui.value = _ui.value.copy(

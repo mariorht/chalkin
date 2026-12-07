@@ -77,6 +77,7 @@ fun AdminScreen(
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    var pendingCompetition by remember { mutableStateOf<CompetitionDto?>(null) }
 
     Column(
         modifier = Modifier
@@ -201,7 +202,7 @@ fun AdminScreen(
             CompetitionAdminRow(
                 competition = competition,
                 onEdit = { viewModel.editCompetition(competition) },
-                onDelete = { viewModel.deleteCompetition(competition) },
+                onDelete = { pendingCompetition = competition },
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -219,6 +220,25 @@ fun AdminScreen(
             CompetitionForm(state, viewModel)
         }
         Spacer(Modifier.height(30.dp))
+    }
+
+    pendingCompetition?.let { competition ->
+        AlertDialog(
+            onDismissRequest = { pendingCompetition = null },
+            title = { Text("Borrar liga") },
+            text = { Text("¿Seguro que quieres borrar \"${competition.name}\"? Se perderán sus puntos.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteCompetition(competition)
+                        pendingCompetition = null
+                    },
+                ) { Text("Borrar", color = ChalkinOrange) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCompetition = null }) { Text("Cancelar") }
+            },
+        )
     }
 
     state.error?.let {
