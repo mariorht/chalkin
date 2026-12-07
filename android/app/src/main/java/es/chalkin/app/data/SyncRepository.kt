@@ -204,6 +204,8 @@ class SyncRepository @Inject constructor(
         if (value.isNullOrBlank()) return null
         return runCatching {
             LocalDateTime.parse(value).toInstant(ZoneOffset.UTC).toEpochMilli()
+        }.recoverCatching {
+            Instant.parse(value).toEpochMilli()
         }.getOrNull()
     }
 
