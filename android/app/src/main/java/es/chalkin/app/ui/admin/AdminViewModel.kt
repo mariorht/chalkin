@@ -28,6 +28,8 @@ data class AdminUiState(
     val users: List<AdminUserDto> = emptyList(),
     val resetLink: String? = null,
     val resetEmail: String? = null,
+    val resetSubject: String? = null,
+    val resetBody: String? = null,
     val invitationLink: String? = null,
     val gyms: List<GymDto> = emptyList(),
     val updatingGymId: Int? = null,
@@ -81,9 +83,12 @@ class AdminViewModel @Inject constructor(
             runCatching { api.generatePasswordReset(user.id) }
                 .onSuccess {
                     val base = BuildConfig.API_BASE_URL.trimEnd('/')
+                    val url = base + it.resetPath
                     _ui.value = _ui.value.copy(
-                        resetLink = base + it.resetPath,
+                        resetLink = url,
                         resetEmail = user.email,
+                        resetSubject = it.emailSubject,
+                        resetBody = it.emailBody.replace("{link}", url),
                         error = null,
                     )
                 }

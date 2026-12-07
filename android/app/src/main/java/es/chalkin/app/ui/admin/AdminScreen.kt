@@ -158,6 +158,14 @@ fun AdminScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(link, color = ChalkinMuted, fontSize = 12.sp)
+                    state.resetSubject?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Asunto: $it", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    state.resetBody?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(it, color = ChalkinMuted, fontSize = 12.sp)
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
@@ -253,6 +261,8 @@ private fun InvitationSection(
         ) {
             Column(Modifier.padding(14.dp)) {
                 Text(link, color = ChalkinMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("Válido durante 24 horas", color = ChalkinMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(

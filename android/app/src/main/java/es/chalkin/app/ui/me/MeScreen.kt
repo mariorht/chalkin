@@ -205,18 +205,20 @@ fun MeScreen(
 
         Spacer(Modifier.height(18.dp))
         SectionKicker("Herramientas")
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onOpenSense,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
-        ) {
-            Icon(Icons.Default.Bluetooth, contentDescription = null, tint = ChalkinOrange)
-            Spacer(Modifier.width(6.dp))
-            Text("Laboratorio Chalkin Sense")
+        if (state.isAdmin) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onOpenSense,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+            ) {
+                Icon(Icons.Default.Bluetooth, contentDescription = null, tint = ChalkinOrange)
+                Spacer(Modifier.width(6.dp))
+                Text("Laboratorio Chalkin Sense")
+            }
+            Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = viewModel::generateInvitation,
             enabled = !state.invitationBusy,
