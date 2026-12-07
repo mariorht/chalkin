@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,7 @@ import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinNavy
 import es.chalkin.app.ui.theme.ChalkinOrange
+import es.chalkin.app.ui.theme.ChalkinTeal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -51,12 +53,18 @@ fun CompetitionsScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
             }
-            Column {
-                Text("Ligas", style = MaterialTheme.typography.headlineLarge)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    "Ligas",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.width(14.dp))
                 Text(
                     "Eventos y competiciones en tus gimnasios",
                     style = MaterialTheme.typography.bodySmall,
                     color = ChalkinMuted,
+                    modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
         }
@@ -105,12 +113,13 @@ private fun CompetitionCard(competition: CompetitionDto) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
-            competition.gymName?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
-            }
-            Spacer(Modifier.height(6.dp))
             Text(
-                "${shortDate(competition.startDate)} — ${shortDate(competition.endDate)}",
+                buildString {
+                    competition.gymName?.let { append(it).append(" · ") }
+                    append(shortDate(competition.startDate))
+                    append(" – ")
+                    append(shortDate(competition.endDate))
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = ChalkinMuted,
             )
@@ -131,8 +140,8 @@ private fun CompetitionCard(competition: CompetitionDto) {
                 )
                 Pill(
                     text = "${competition.totalWeeks} SEMANAS",
-                    background = ChalkinNavy.copy(alpha = 0.08f),
-                    color = ChalkinNavy,
+                    background = ChalkinTeal.copy(alpha = 0.14f),
+                    color = ChalkinTeal,
                 )
             }
         }
@@ -152,5 +161,7 @@ private fun Pill(text: String, background: androidx.compose.ui.graphics.Color, c
 }
 
 private fun shortDate(iso: String): String = runCatching {
-    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es")))
+    LocalDate.parse(iso)
+        .format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es")))
+        .replace(".", "")
 }.getOrDefault(iso)

@@ -222,7 +222,7 @@
     <string name="nav_gyms">Gyms</string>
     <string name="login_title">Entra en Chalkin</string>
     <string name="login_subtitle">Tu entreno, tus bloques y tu progreso.</string>
-    <string name="login_email">Correo</string>
+    <string name="login_email">Email</string>
     <string name="login_password">Contraseña</string>
     <string name="login_action">Entrar</string>
     <string name="login_error">No se pudo iniciar sesión</string>

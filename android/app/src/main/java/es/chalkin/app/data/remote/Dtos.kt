@@ -119,6 +119,7 @@ data class StatsSummaryDto(
 @Serializable
 data class GradeDistributionDto(
     @SerialName("grade_label") val label: String,
+    @SerialName("gym_name") val gymName: String? = null,
     @SerialName("color_hex") val colorHex: String? = null,
     @SerialName("relative_difficulty") val relativeDifficulty: Double = 0.0,
     val count: Int = 0,
@@ -141,14 +142,36 @@ data class StatsDto(
     @SerialName("flashes_this_week") val flashesThisWeek: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
     @SerialName("grade_distribution") val gradeDistribution: List<GradeDistributionDto> = emptyList(),
+    @SerialName("gym_breakdown") val gymBreakdown: List<GymBreakdownDto> = emptyList(),
+)
+
+@Serializable
+data class GymBreakdownDto(
+    @SerialName("gym_id") val gymId: Int = 0,
+    @SerialName("gym_name") val gymName: String = "",
+    @SerialName("total_sessions") val totalSessions: Int = 0,
+    @SerialName("total_ascents") val totalAscents: Int = 0,
+    @SerialName("favorite_grade") val favoriteGrade: String? = null,
 )
 
 @Serializable
 data class YearlyStatsDto(
     @SerialName("total_sessions") val totalSessions: Int = 0,
+    @SerialName("total_ascents") val totalAscents: Int = 0,
     @SerialName("total_sends") val totalSends: Int = 0,
     @SerialName("total_flashes") val totalFlashes: Int = 0,
     @SerialName("max_grade") val maxGrade: String? = null,
+    @SerialName("monthly_stats") val monthlyStats: List<MonthlyStatDto> = emptyList(),
+)
+
+@Serializable
+data class MonthlyStatDto(
+    val month: String = "",
+    val sessions: Int = 0,
+    val ascents: Int = 0,
+    @SerialName("unique_ascents") val uniqueAscents: Int = 0,
+    val sends: Int = 0,
+    val flashes: Int = 0,
 )
 
 @Serializable
@@ -245,17 +268,58 @@ data class WrappedDto(
     val user: WrappedUserDto? = null,
     val totals: WrappedTotalsDto = WrappedTotalsDto(),
     val status: WrappedStatusDto = WrappedStatusDto(),
-    val top_gym: WrappedGymDto? = null,
+    @SerialName("top_gym") val topGym: WrappedGymDto? = null,
     val gyms: List<WrappedGymDto> = emptyList(),
-    val top_grade: WrappedGradeDto? = null,
+    @SerialName("top_grade") val topGrade: WrappedGradeDto? = null,
     @SerialName("grade_distribution") val gradeDistribution: List<WrappedGradeDto> = emptyList(),
-    val hardest_grade: WrappedGradeDto? = null,
-    val first_grade: WrappedGradeDto? = null,
+    @SerialName("hardest_grade") val hardestGrade: WrappedGradeDto? = null,
+    @SerialName("first_grade") val firstGrade: WrappedGradeDto? = null,
+    val progression: List<WrappedGradeDto> = emptyList(),
     val months: List<WrappedMonthDto> = emptyList(),
-    val best_month: WrappedMonthDto? = null,
-    val best_day: WrappedDayDto? = null,
+    @SerialName("best_month") val bestMonth: WrappedMonthDto? = null,
+    @SerialName("best_day") val bestDay: WrappedDayDto? = null,
     @SerialName("active_weeks") val activeWeeks: List<Int> = emptyList(),
     @SerialName("iso_weeks") val isoWeeks: Int = 52,
+    val tribe: WrappedTribeDto? = null,
+    val league: WrappedLeagueDto? = null,
+)
+
+@Serializable data class WrappedTribeDto(
+    val entries: List<WrappedTribeEntryDto> = emptyList(),
+    val rank: Int = 0,
+    val total: Int = 0,
+)
+
+@Serializable data class WrappedTribeEntryDto(
+    @SerialName("user_id") val userId: Int = 0,
+    val username: String = "",
+    @SerialName("profile_picture") val profilePicture: String? = null,
+    val sessions: Int = 0,
+    val blocks: Int = 0,
+    @SerialName("is_me") val isMe: Boolean = false,
+    val rank: Int = 0,
+)
+
+@Serializable data class WrappedLeagueDto(
+    @SerialName("competition_id") val competitionId: Int = 0,
+    val name: String = "",
+    @SerialName("gym_name") val gymName: String? = null,
+    val rank: Int = 0,
+    @SerialName("total_participants") val totalParticipants: Int = 0,
+    val points: Int = 0,
+    @SerialName("scored_boulders") val scoredBoulders: Int = 0,
+    @SerialName("best_week") val bestWeek: Int? = null,
+    @SerialName("best_week_points") val bestWeekPoints: Int = 0,
+    val podium: List<WrappedLeagueEntryDto> = emptyList(),
+)
+
+@Serializable data class WrappedLeagueEntryDto(
+    @SerialName("user_id") val userId: Int = 0,
+    val username: String = "",
+    @SerialName("profile_picture") val profilePicture: String? = null,
+    val points: Int = 0,
+    @SerialName("scored_boulders") val scoredBoulders: Int = 0,
+    @SerialName("is_me") val isMe: Boolean = false,
 )
 
 @Serializable data class WrappedUserDto(val username: String = "", @SerialName("profile_picture") val profilePicture: String? = null)

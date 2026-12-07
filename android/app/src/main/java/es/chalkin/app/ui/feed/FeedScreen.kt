@@ -89,7 +89,7 @@ fun FeedScreen(viewModel: FeedViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun FeedRow(item: FeedItemDto) {
+fun FeedRow(item: FeedItemDto) {
     Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             GradientAvatar(item.username, size = 56.dp)
@@ -123,28 +123,29 @@ private fun FeedRow(item: FeedItemDto) {
                         color = ChalkinMuted,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.AccessTime,
-                        contentDescription = null,
-                        tint = ChalkinMuted,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        text = if (item.endedAt == null) "En curso" else durationLabel(item),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ChalkinMuted,
-                    )
-                }
-                if (item.endedAt == null) {
-                    Spacer(Modifier.height(4.dp))
+                if (item.endedAt != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.AccessTime,
+                            contentDescription = null,
+                            tint = ChalkinMuted,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = durationLabel(item),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinMuted,
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.height(5.dp))
                     Surface(color = ChalkinSuccess.copy(alpha = 0.14f), shape = CircleShape) {
                         Text(
                             "● En curso",
                             color = ChalkinSuccess,
                             style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -206,6 +207,7 @@ private fun dateLabel(iso: String): String {
 private fun shortDate(iso: String): String {
     val date = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return iso
     return date.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es")))
+        .removeSuffix(".")
 }
 
 private fun durationLabel(item: FeedItemDto): String {

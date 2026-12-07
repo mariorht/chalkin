@@ -34,7 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,12 +57,69 @@ data class BottomDestination(
     val icon: ImageVector,
 )
 
+private val GymsIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Gyms",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = SolidColor(Color.Black),
+            pathFillType = PathFillType.EvenOdd,
+        ) {
+            moveTo(12f, 7f)
+            verticalLineTo(3f)
+            horizontalLineTo(2f)
+            verticalLineTo(21f)
+            horizontalLineTo(22f)
+            verticalLineTo(7f)
+            horizontalLineTo(12f)
+            close()
+            window(6f, 19f)
+            window(6f, 15f)
+            window(6f, 11f)
+            window(6f, 7f)
+            window(10f, 19f)
+            window(10f, 15f)
+            window(10f, 11f)
+            window(10f, 7f)
+            moveTo(20f, 19f)
+            horizontalLineTo(12f)
+            verticalLineTo(17f)
+            horizontalLineTo(14f)
+            verticalLineTo(15f)
+            horizontalLineTo(12f)
+            verticalLineTo(13f)
+            horizontalLineTo(14f)
+            verticalLineTo(11f)
+            horizontalLineTo(12f)
+            verticalLineTo(9f)
+            horizontalLineTo(20f)
+            verticalLineTo(19f)
+            close()
+            window(18f, 13f)
+            window(18f, 17f)
+        }
+    }.build()
+}
+
+private fun androidx.compose.ui.graphics.vector.PathBuilder.window(x: Float, bottom: Float) {
+    moveTo(x, bottom)
+    horizontalLineTo(x - 2f)
+    verticalLineTo(bottom - 2f)
+    horizontalLineTo(x)
+    verticalLineTo(bottom)
+    close()
+}
+
 val bottomDestinations = listOf(
     BottomDestination("home", Icons.Filled.Home),
     BottomDestination("me", Icons.Filled.Person),
     BottomDestination("feed", Icons.Filled.Description),
     BottomDestination("stats", Icons.Filled.BarChart),
-    BottomDestination("gyms", Icons.Filled.Place),
+    BottomDestination("gyms", GymsIcon),
 )
 
 @Composable
@@ -183,6 +243,7 @@ fun SectionHeader(
     title: String,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    tint: Color = ChalkinOrange,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,14 +251,14 @@ fun SectionHeader(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = ChalkinOrange,
+                    tint = tint,
                     modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(7.dp))
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = ChalkinInk,
                 fontWeight = FontWeight.Bold,
             )

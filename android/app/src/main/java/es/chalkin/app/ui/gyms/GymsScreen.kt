@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
@@ -41,19 +40,67 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.R
 import es.chalkin.app.data.local.GradeEntity
 import es.chalkin.app.data.local.GymEntity
 import es.chalkin.app.ui.components.GradeDot
+import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
+
+private val SessionIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "ClimbSession",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(20.57f, 14.86f)
+            lineTo(22f, 13.43f)
+            lineTo(20.57f, 12f)
+            lineTo(17f, 15.57f)
+            lineTo(8.43f, 7f)
+            lineTo(12f, 3.43f)
+            lineTo(10.57f, 2f)
+            lineTo(9.14f, 3.43f)
+            lineTo(7.71f, 2f)
+            lineTo(5.57f, 4.14f)
+            lineTo(4.14f, 2.71f)
+            lineTo(2.71f, 4.14f)
+            lineToRelative(1.43f, 1.43f)
+            lineTo(2f, 7.71f)
+            lineToRelative(1.43f, 1.43f)
+            lineTo(2f, 10.57f)
+            lineTo(3.43f, 12f)
+            lineTo(7f, 8.43f)
+            lineTo(15.57f, 17f)
+            lineTo(12f, 20.57f)
+            lineTo(13.43f, 22f)
+            lineToRelative(1.43f, -1.43f)
+            lineTo(16.29f, 22f)
+            lineToRelative(2.14f, -2.14f)
+            lineTo(19.86f, 21.29f)
+            lineToRelative(1.43f, -1.43f)
+            lineToRelative(-1.43f, -1.43f)
+            lineTo(22f, 16.29f)
+            close()
+        }
+    }.build()
+}
 
 @Composable
 fun GymsScreen(
@@ -150,10 +197,12 @@ private fun GymSection(
         }
         Text(
             gym.name,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
+        Hairline()
+        Spacer(Modifier.height(12.dp))
         gym.location?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -163,9 +212,14 @@ private fun GymSection(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = ChalkinMuted)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ChalkinMuted,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
         }
 
         if (grades.isNotEmpty()) {
@@ -179,12 +233,14 @@ private fun GymSection(
                         Spacer(Modifier.width(4.dp))
                         Text(
                             grade.label,
-                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
             }
+            Spacer(Modifier.height(14.dp))
+            Hairline()
             Spacer(Modifier.height(10.dp))
         }
 
@@ -210,7 +266,7 @@ private fun GymSection(
                 shape = RoundedCornerShape(8.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = ChalkinInk)
+                Icon(SessionIcon, contentDescription = null, tint = ChalkinInk, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(5.dp))
                 Text("Iniciar sesión", color = ChalkinInk)
             }

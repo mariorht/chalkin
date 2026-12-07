@@ -38,6 +38,7 @@ import es.chalkin.app.data.remote.FeedItemDto
 import es.chalkin.app.ui.components.GradientAvatar
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionKicker
+import es.chalkin.app.ui.feed.FeedRow
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
@@ -49,7 +50,7 @@ import java.util.Locale
 @Composable
 fun MeScreen(
     onOpenSense: () -> Unit,
-    onOpenFeed: () -> Unit,
+    onOpenSessions: () -> Unit,
     viewModel: MeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -114,7 +115,7 @@ fun MeScreen(
         ) {
             Text(
                 "Actividad reciente",
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -122,7 +123,7 @@ fun MeScreen(
                 style = MaterialTheme.typography.labelLarge,
                 color = ChalkinOrange,
                 modifier = Modifier
-                    .clickable(onClick = onOpenFeed)
+                    .clickable(onClick = onOpenSessions)
                     .padding(8.dp),
             )
         }
@@ -137,7 +138,7 @@ fun MeScreen(
             )
         } else {
             recent.take(3).forEach { item ->
-                RecentRow(item)
+                FeedRow(item)
             }
         }
 
@@ -190,55 +191,3 @@ private fun ProfileStat(value: String, label: String) {
     }
 }
 
-@Composable
-private fun RecentRow(item: FeedItemDto) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            GradientAvatar(item.username, size = 44.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.username,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    item.gymName ?: "Entrenamiento en casa",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ChalkinMuted,
-                )
-            }
-            Text(
-                dayLabel(item.date),
-                style = MaterialTheme.typography.labelMedium,
-                color = ChalkinMuted,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            MiniStat(item.totalAscents.toString(), "BLOQUES")
-            MiniStat(item.flashes.toString(), "FLASHES")
-            MiniStat(item.sends.toString(), "SENDS")
-            MiniStat(item.maxGradeLabel ?: "—", "MÁX. GRADO")
-        }
-        Spacer(Modifier.height(10.dp))
-        Hairline()
-    }
-}
-
-@Composable
-private fun MiniStat(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
-    }
-}
-
-private fun dayLabel(iso: String): String {
-    val date = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return iso
-    return when (date) {
-        LocalDate.now() -> "Hoy"
-        LocalDate.now().minusDays(1) -> "Ayer"
-        else -> date.format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es")))
-    }
-}

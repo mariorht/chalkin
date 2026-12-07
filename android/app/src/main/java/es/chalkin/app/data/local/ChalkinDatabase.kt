@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CatalogDao {
-    @Query("SELECT * FROM gyms ORDER BY name COLLATE NOCASE")
+    @Query("SELECT * FROM gyms ORDER BY id")
     fun observeGyms(): Flow<List<GymEntity>>
 
     @Query("SELECT * FROM grades WHERE gymId = :gymId AND isActive = 1 ORDER BY `order`, relativeDifficulty")

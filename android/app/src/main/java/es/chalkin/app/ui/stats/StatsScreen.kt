@@ -4,9 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,10 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.TrendingUp
@@ -32,14 +36,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.data.remote.FriendsGymDto
-import es.chalkin.app.data.remote.FriendsLeaderboardDto
-import es.chalkin.app.ui.components.GradientAvatar
 import es.chalkin.app.ui.components.GradeDot
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionHeader
@@ -106,7 +110,7 @@ private fun StatsTabs(selected: StatsTab, onSelect: (StatsTab) -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Box(
                     modifier = Modifier
-                        .width(70.dp)
+                        .fillMaxWidth()
                         .height(3.dp)
                         .background(if (selected == tab) ChalkinOrange else Color.Transparent),
                 )
@@ -154,41 +158,153 @@ private fun TotalStats(state: StatsUiState) {
     }
     Spacer(Modifier.height(22.dp))
 
-    SectionHeader("Distribución por grado", Icons.Default.BarChart)
-    Spacer(Modifier.height(14.dp))
-    val distribution = stats?.gradeDistribution.orEmpty()
-        .filter { it.count > 0 }
-        .sortedBy { it.relativeDifficulty }
-    if (distribution.isEmpty()) {
+    SectionHeader("Distribución por grado.", Icons.Default.BarChart, tint = ChalkinMuted)
+    Spacer(Modifier.height(12.dp))
+    Text(
+        "Bloques únicos",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+    )
+    Spacer(Modifier.height(8.dp))
+    Hairline()
+    Spacer(Modifier.height(12.dp))
+
+    val distribution = stats?.gradeDistribution.orEmpty().filter { it.count > 0 }
+    val byGym = distribution
+        .groupBy { it.gymName ?: "Sin gimnasio" }
+        .toList()
+        .sortedByDescending { pair -> pair.second.sumOf { it.count } }
+    if (byGym.isEmpty()) {
         Text(
             "Aún no hay grados registrados.",
             style = MaterialTheme.typography.bodySmall,
             color = ChalkinMuted,
         )
     } else {
-        distribution.take(10).forEach { grade ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GradeDot(grade.colorHex, 12.dp)
+        byGym.forEach { (gymName, grades) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Home,
+                    contentDescription = null,
+                    tint = ChalkinTeal,
+                    modifier = Modifier.size(20.dp),
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    grade.label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    grade.count.toString(),
+                    gymName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
             }
+            Spacer(Modifier.height(8.dp))
             Hairline()
+            Spacer(Modifier.height(10.dp))
+            val max = grades.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+            grades.sortedBy { it.relativeDifficulty }.forEach { grade ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.width(84.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GradeDot(grade.colorHex, 10.dp)
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            grade.label,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(18.dp)
+                            .background(Color(0xFFF0F0F0)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(grade.count.toFloat() / max)
+                                .fillMaxHeight()
+                                .background(ChalkinOrange),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        grade.count.toString(),
+                        modifier = Modifier.width(28.dp),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+            Spacer(Modifier.height(22.dp))
         }
     }
+
+    SectionHeader("Por gimnasio", Icons.Default.Home, tint = ChalkinTeal)
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth()) {
+        Text(
+            "GIMNASIO",
+            modifier = Modifier.weight(1f),
+            fontSize = 10.5.sp,
+            letterSpacing = 1.sp,
+            color = ChalkinMuted,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            "SESIONES",
+            modifier = Modifier.width(88.dp),
+            fontSize = 10.5.sp,
+            letterSpacing = 1.sp,
+            color = ChalkinMuted,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            "BLOQUES",
+            modifier = Modifier.width(88.dp),
+            fontSize = 10.5.sp,
+            letterSpacing = 1.sp,
+            color = ChalkinMuted,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Hairline()
+    stats?.gymBreakdown.orEmpty().forEach { gym ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                gym.gymName,
+                modifier = Modifier.weight(1f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                gym.totalSessions.toString(),
+                modifier = Modifier.width(88.dp),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                gym.totalAscents.toString(),
+                modifier = Modifier.width(88.dp),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Hairline()
+    }
+
     state.error?.let {
         Spacer(Modifier.height(10.dp))
         Text(it, style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
@@ -199,14 +315,76 @@ private fun TotalStats(state: StatsUiState) {
 private fun YearStats(state: StatsUiState) {
     val yearly = state.yearly
     Spacer(Modifier.height(20.dp))
-    SectionHeader("Último año", Icons.Default.TrendingUp)
+    SectionHeader("Último año (bloques únicos)", Icons.Default.DateRange, tint = ChalkinMuted)
     Spacer(Modifier.height(16.dp))
     StatGrid(
         left = "Sesiones" to (yearly?.totalSessions ?: state.localSessions).toString(),
-        right = "Bloques" to (yearly?.totalSends ?: state.localBlocks).toString(),
-        left2 = "Flashes" to (yearly?.totalFlashes ?: 0).toString(),
-        right2 = "Mejor grado" to (yearly?.maxGrade ?: "—"),
+        right = "Bloques únicos" to (yearly?.totalAscents ?: state.localBlocks).toString(),
+        left2 = "Encadenados" to (yearly?.totalSends ?: 0).toString(),
+        right2 = "Flashes" to (yearly?.totalFlashes ?: 0).toString(),
     )
+    Spacer(Modifier.height(22.dp))
+
+    SectionHeader("Mejor grado del año", Icons.Default.EmojiEvents, tint = Color(0xFFB8860B))
+    Spacer(Modifier.height(14.dp))
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            yearly?.maxGrade ?: "—",
+            style = MaterialTheme.typography.headlineLarge,
+            color = ChalkinOrange,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            "GRADO MÁXIMO",
+            style = MaterialTheme.typography.labelSmall,
+            color = ChalkinMuted,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+    Spacer(Modifier.height(22.dp))
+
+    SectionHeader("Evolución mensual (bloques únicos)", Icons.Default.TrendingUp, tint = ChalkinMuted)
+    Spacer(Modifier.height(14.dp))
+    val months = yearly?.monthlyStats.orEmpty()
+    if (months.isEmpty()) {
+        Text("Aún no hay datos mensuales.", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+    } else {
+        val max = months.maxOfOrNull { it.uniqueAscents.coerceAtLeast(it.sends) }
+            ?.coerceAtLeast(1) ?: 1
+        Row(
+            modifier = Modifier.fillMaxWidth().height(170.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            months.forEach { month ->
+                val value = if (month.uniqueAscents > 0) month.uniqueAscents else month.sends
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    Text(
+                        value.toString(),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ChalkinInk,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Box(
+                        Modifier
+                            .width(18.dp)
+                            .height((value.toFloat() / max * 120).dp.coerceAtLeast(2.dp))
+                            .background(
+                                ChalkinOrange,
+                                RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
+                            ),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(month.month, fontSize = 9.sp, color = ChalkinMuted)
+                }
+            }
+        }
+    }
     if (state.error != null) {
         Spacer(Modifier.height(12.dp))
         Text(state.error ?: "", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
@@ -273,20 +451,31 @@ private fun BestGrade(
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FriendsTab(
     state: StatsUiState,
     onPeriod: (String) -> Unit,
 ) {
     Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PeriodChip("Total", state.friendsPeriod == "total") { onPeriod("total") }
-        PeriodChip("Último año", state.friendsPeriod == "year") { onPeriod("year") }
+    Row(Modifier.fillMaxWidth()) {
+        PeriodButton(
+            text = "Total",
+            icon = Icons.Default.BarChart,
+            selected = state.friendsPeriod == "total",
+            modifier = Modifier.weight(1f),
+        ) { onPeriod("total") }
+        PeriodButton(
+            text = "Último año",
+            icon = Icons.Default.DateRange,
+            selected = state.friendsPeriod == "year",
+            modifier = Modifier.weight(1f),
+        ) { onPeriod("year") }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(22.dp))
 
     if (state.friendsLoading) {
-        Text("Cargando ranking…", color = ChalkinMuted)
+        Text("Cargando…", color = ChalkinMuted)
         return
     }
     val leaderboard = state.friends
@@ -299,108 +488,272 @@ private fun FriendsTab(
     }
     if (gyms.isEmpty()) {
         Text(
-            "Añade amigos para comparar vuestros bloques.",
+            "Añade amigos para comparar.",
             color = ChalkinMuted,
             style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
+            textAlign = TextAlign.Center,
         )
         return
     }
-    val hasFriends = gyms.any { it.userTotals.size > 1 }
-    if (!hasFriends) {
-        Text(
-            "Añade amigos para comparar vuestros bloques.",
-            color = ChalkinMuted,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(12.dp))
-    }
-    gyms.forEach { gym ->
+    gyms.forEachIndexed { index, gym ->
+        if (index > 0) {
+            Spacer(Modifier.height(26.dp))
+            Box(Modifier.fillMaxWidth().height(3.dp).background(ChalkinBorder))
+            Spacer(Modifier.height(20.dp))
+        }
         FriendsGymCard(gym)
-        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun PeriodChip(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun PeriodButton(
+    text: String,
+    icon: ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(top = 4.dp),
     ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) ChalkinInk else ChalkinMuted,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
-        Spacer(Modifier.height(5.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (selected) ChalkinInk else ChalkinMuted,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text,
+                fontSize = 14.sp,
+                color = if (selected) ChalkinInk else ChalkinMuted,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(7.dp))
         Box(
-            modifier = Modifier
-                .width(58.dp)
+            Modifier
+                .fillMaxWidth()
                 .height(2.dp)
                 .background(if (selected) ChalkinOrange else Color.Transparent),
         )
     }
 }
 
+private val FriendUserColors = listOf(
+    Color(0xFFFF6B35),
+    Color(0xFF2EC4B6),
+    Color(0xFF7C3AED),
+    Color(0xFFF59E0B),
+    Color(0xFFEC4899),
+    Color(0xFF10B981),
+    Color(0xFF6366F1),
+    Color(0xFFEF4444),
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FriendsGymCard(gym: FriendsGymDto) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(14.dp),
-        shadowElevation = 2.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Home, contentDescription = null, tint = ChalkinOrange, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    gym.gymName,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            val totals = gym.userTotals.sortedByDescending { it.totalSends }.take(4)
-            val max = totals.maxOfOrNull { it.totalSends }?.coerceAtLeast(1) ?: 1
-            totals.forEachIndexed { index, user ->
+    val currentUser = gym.userTotals.firstOrNull { it.isCurrentUser }
+    val topFriends = gym.userTotals
+        .filter { !it.isCurrentUser }
+        .sortedByDescending { it.totalSends }
+        .take(3)
+    val users = (listOfNotNull(currentUser) + topFriends)
+    val colorByUser = users.mapIndexed { index, user ->
+        user.userId to FriendUserColors[index % FriendUserColors.size]
+    }.toMap()
+
+    val maxSends = gym.grades
+        .flatMap { it.users }
+        .filter { it.userId in colorByUser }
+        .maxOfOrNull { it.sends }
+        ?.coerceAtLeast(1) ?: 1
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.Home,
+                contentDescription = null,
+                tint = ChalkinTeal,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                gym.gymName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(9.dp))
+        Hairline()
+        Spacer(Modifier.height(14.dp))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            users.forEach { user ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    GradientAvatar(user.username, size = 30.dp)
-                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .background(
+                                colorByUser[user.userId] ?: ChalkinMuted,
+                                RoundedCornerShape(3.dp),
+                            ),
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         user.username + if (user.isCurrentUser) " (tú)" else "",
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 12.5.sp,
                         color = if (user.isCurrentUser) ChalkinOrange else ChalkinInk,
-                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.SemiBold,
                     )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        gym.grades.forEach { grade ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.width(84.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .background(gradeColor(grade.color), CircleShape),
+                    )
+                    Spacer(Modifier.width(7.dp))
                     Text(
-                        "${user.totalSends}",
-                        style = MaterialTheme.typography.titleMedium,
+                        grade.label,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    users.forEach { user ->
+                        val sends = grade.users
+                            .firstOrNull { it.userId == user.userId }
+                            ?.sends ?: 0
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(18.dp)
+                                    .background(Color(0xFFF0F0F0)),
+                            ) {
+                                if (sends > 0) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth(sends.toFloat() / maxSends)
+                                            .fillMaxHeight()
+                                            .background(colorByUser[user.userId] ?: ChalkinMuted),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                sends.toString(),
+                                modifier = Modifier.width(28.dp),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.End,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Hairline()
+        Spacer(Modifier.height(14.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.EmojiEvents,
+                contentDescription = null,
+                tint = ChalkinInk,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                "Total bloques únicos",
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        users.forEach { user ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    user.rank.toString(),
+                    modifier = Modifier.width(24.dp),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = when (user.rank) {
+                        1 -> Color(0xFFF59E0B)
+                        2 -> Color(0xFF9CA3AF)
+                        3 -> Color(0xFFB45309)
+                        else -> ChalkinInk
+                    },
+                )
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .background(
+                            colorByUser[user.userId] ?: ChalkinMuted,
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        user.username.firstOrNull()?.uppercase() ?: "?",
+                        color = Color.White,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .background(ChalkinBorder, CircleShape),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(user.totalSends.toFloat() / max)
-                            .height(5.dp)
-                            .background(
-                                listOf(ChalkinOrange, ChalkinTeal, ChalkinSuccess, Color(0xFF7C3AED))[index % 4],
-                                CircleShape,
-                            ),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    user.username,
+                    modifier = Modifier.weight(1f),
+                    fontSize = 13.5.sp,
+                    color = if (user.isCurrentUser) ChalkinOrange else ChalkinInk,
+                    fontWeight = if (user.isCurrentUser) FontWeight.SemiBold else FontWeight.Medium,
+                )
+                Text(
+                    user.totalSends.toString(),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
 }
+
+private fun gradeColor(hex: String?): Color = runCatching {
+    Color(android.graphics.Color.parseColor(hex))
+}.getOrDefault(ChalkinMuted)

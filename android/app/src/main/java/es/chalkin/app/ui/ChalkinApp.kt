@@ -26,6 +26,7 @@ import es.chalkin.app.ui.home.HomeScreen
 import es.chalkin.app.ui.me.MeScreen
 import es.chalkin.app.ui.sense.SenseScreen
 import es.chalkin.app.ui.session.SessionScreen
+import es.chalkin.app.ui.sessions.SessionsScreen
 import es.chalkin.app.ui.stats.StatsScreen
 import es.chalkin.app.ui.wrapped.WrappedScreen
 import es.chalkin.app.ui.theme.ChalkinBackground
@@ -100,10 +101,17 @@ private fun MainNavigation(
             composable("me") {
                 MeScreen(
                     onOpenSense = { navController.navigate("sense") },
-                    onOpenFeed = { goTop("feed") },
+                    onOpenSessions = { navController.navigate("sessions") },
                 )
             }
             composable("feed") { FeedScreen() }
+            composable("sessions") {
+                SessionsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSession = { id -> navController.navigate("session/$id") },
+                    onNewSession = { goTop("gyms") },
+                )
+            }
             composable("stats") { StatsScreen() }
             composable("gyms") {
                 GymsScreen(

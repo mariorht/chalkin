@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
@@ -140,8 +141,14 @@ fun SessionScreen(
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.width(4.dp))
+                            val elapsedSeconds = ((now - session.session.startedAt) / 1000).coerceAtLeast(0)
                             Text(
-                                text = "${((now - session.session.startedAt) / 60_000).coerceAtLeast(0)} min",
+                                text = String.format(
+                                    java.util.Locale.US,
+                                    "%02d:%02d",
+                                    elapsedSeconds / 60,
+                                    elapsedSeconds % 60,
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = ChalkinTeal,
                                 fontWeight = FontWeight.Bold,
@@ -158,15 +165,24 @@ fun SessionScreen(
                 item {
                     Text(
                         text = state.gymName,
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = longDate(session.session.startedAt),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ChalkinMuted,
-                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Place,
+                            contentDescription = null,
+                            tint = ChalkinMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "${state.gymName} · ${longDate(session.session.startedAt)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ChalkinMuted,
+                        )
+                    }
                     if (!active) {
                         Text(
                             text = "Duración: ${durationMinutes(session.session.startedAt, session.session.endedAt!!)} minutos",
@@ -199,7 +215,7 @@ fun SessionScreen(
                     item {
                         Text(
                             "Registrar bloque",
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(14.dp))
@@ -307,21 +323,27 @@ fun SessionScreen(
         }
 
         if (active) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+            Surface(
+                color = MaterialTheme.colorScheme.background,
+                shadowElevation = 12.dp,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Button(
-                    onClick = viewModel::finish,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Default.Stop, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Terminar sesión", fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = viewModel::finish,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                    ) {
+                        Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Terminar sesión", fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
@@ -354,7 +376,7 @@ private fun GradeGrid(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(84.dp)
+                        .height(90.dp)
                         .background(parseColor(grade.colorHex), RoundedCornerShape(12.dp))
                         .border(
                             width = if (selected == grade.id) 3.dp else 1.dp,

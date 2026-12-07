@@ -1,0 +1,70 @@
+package es.chalkin.app.ui.sessions
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import es.chalkin.app.data.AuthStore
+import es.chalkin.app.data.CatalogRepository
+import es.chalkin.app.data.SessionRepository
+import es.chalkin.app.data.local.AscentStatus
+import es.chalkin.app.data.local.SessionWithAscents
+import es.chalkin.app.data.remote.FeedItemDto
+import java.time.Instant
+import java.time.ZoneId
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+data class SessionRowUi(
+    val localId: Long,
+    val dto: FeedItemDto,
+)
+
+@HiltViewModel
+class SessionsViewModel @Inject constructor(
+    private val sessions: SessionRepository,
+    private val catalog: CatalogRepository,
+    authStore: AuthStore,
+) : ViewModel() {
+    val username: String = authStore.username() ?: ""
+
+    val rows: StateFlow<List<SessionRowUi>> = sessions.sessions
+        .map { items -> items.map { SessionRowUi(it.session.localId, toDto(it)) } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    private suspend fun toDto(item: SessionWithAscents): FeedItemDto {
+        val session = item.session
+        val gym = session.gymId?.let { catalog.gym(it) }
+        val grades = item.ascents.mapNotNull { catalog.grade(it.gradeId) }
+        val maxGrade = grades.maxByOrNull { it.relativeDifficulty }
+        val zone = ZoneId.systemDefault()
+        val startedAt = Instant.ofEpochMilli(session.startedAt).atZone(zone).toLocalDateTime().toString()
+        val endedAt = session.endedAt?.let {
+            Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime().toString()
+        }
+        return FeedItemDto(
+            sessionId = session.serverId ?: -session.localId.toInt(),
+            userId = 0,
+            username = username,
+            gymName = gym?.name ?: if (session.activityType == "home") "En casa" else null,
+            date = session.date,
+            startedAt = startedAt,
+            endedAt = endedAt,
+            totalAscents = item.ascents.size,
+            flashes = item.ascents.count { it.status == AscentStatus.FLASH },
+            sends = item.ascents.count {
+                it.status == AscentStatus.FLASH ||
+                    it.status == AscentStatus.SEND ||
+                    it.status == AscentStatus.REPEAT
+            },
+            maxGradeLabel = maxGrade?.label,
+            isOwn = true,
+        )
+    }
+}

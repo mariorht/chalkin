@@ -1,7 +1,10 @@
 package es.chalkin.app.ui.auth
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +53,7 @@ fun LoginScreen(
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     Box(
         modifier = Modifier
@@ -143,7 +148,7 @@ fun LoginScreen(
                 Spacer(Modifier.height(22.dp))
                 Button(
                     onClick = { viewModel.login(onLoggedIn) },
-                    enabled = !state.loading && state.email.isNotBlank() && state.password.isNotBlank(),
+                    enabled = !state.loading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -160,20 +165,37 @@ fun LoginScreen(
                         Text("Iniciar Sesión", fontWeight = FontWeight.Bold)
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "El registro se hace desde la web de Chalkin.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ChalkinMuted,
-                    textAlign = TextAlign.Center,
-                )
-                if (BuildConfig.DEBUG) {
-                    Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f).height(1.dp).background(ChalkinBorder))
                     Text(
-                        text = "Servidor: ${BuildConfig.API_BASE_URL}",
-                        style = MaterialTheme.typography.labelSmall,
+                        "o",
+                        style = MaterialTheme.typography.bodySmall,
                         color = ChalkinMuted,
-                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    Box(Modifier.weight(1f).height(1.dp).background(ChalkinBorder))
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.Center) {
+                    Text(
+                        "¿No tienes cuenta? ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ChalkinMuted,
+                    )
+                    Text(
+                        "Regístrate",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ChalkinOrange,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            val base = BuildConfig.API_BASE_URL.trimEnd('/')
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$base/register"))
+                            context.startActivity(intent)
+                        },
                     )
                 }
             }

@@ -420,12 +420,7 @@ private fun CompetitionCard(
                             color = Color.White.copy(alpha = 0.62f),
                         )
                     }
-                    Text(
-                        text = competition.gymName ?: "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.62f),
-                        modifier = Modifier.padding(bottom = 10.dp),
-                    )
+
                 }
             }
         }
@@ -445,47 +440,46 @@ private fun CalendarSection(
     val days = month.lengthOfMonth()
     val rows = ((offset + days) + 6) / 7
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Default.CalendarMonth,
-                contentDescription = null,
-                tint = ChalkinTeal,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "Calendario de actividad",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Default.CalendarMonth,
+            contentDescription = null,
+            tint = ChalkinTeal,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "Calendario de actividad",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         Surface(color = ChalkinOrange, shape = CircleShape) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.Default.LocalFireDepartment,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(16.dp),
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "$streak semanas",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "$streak semanas consecutivas",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White,
                 )
             }
         }
     }
 
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(18.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -701,5 +695,7 @@ private fun formatDate(iso: String): String = runCatching {
 }.getOrDefault(iso)
 
 private fun shortDate(iso: String): String = runCatching {
-    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es")))
+    LocalDate.parse(iso)
+        .format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es")))
+        .removeSuffix(".")
 }.getOrDefault(iso)

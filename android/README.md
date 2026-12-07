@@ -14,9 +14,13 @@ Primera vertical funcional:
 - Cola de sincronización con WorkManager y reintento al recuperar red.
 - `POST /api/sync` idempotente con `client_uuid`.
 - Historial y stats básicas locales.
-- Dashboard, stats, feed, perfil, gyms y detalle de sesión con la estética web.
+- Dashboard, stats (total, año y amigos), feed, perfil, gyms, ligas y
+  detalle de sesión con la estética web.
+- Wrapped nativo con las mismas tarjetas que la web: portada, números,
+  gimnasio, grados, estilo, meses, constancia, progresión, tribu, liga y cierre.
+- Ranking de amigos por gimnasio con leyenda, barras por grado y totales.
+- Mis sesiones agrupadas por mes, con acceso al detalle de cada sesión.
 - Registro inline de bloques (color y estado) en la sesión activa.
-- Wrapped nativo y ranking de amigos.
 - Laboratorio Chalkin Sense: permisos, escaneo, conexión y fuerza en vivo
   reutilizando el cliente BLE de `chalkin_sense`.
 
