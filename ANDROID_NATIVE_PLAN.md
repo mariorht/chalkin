@@ -119,7 +119,8 @@ Estado actual (paridad con la web):
 
 - Servicio BLE en primer plano, notificaciones locales y sesión Sense.
 - Admin (usuarios, invitaciones, gimnasios y ligas), invitaciones y CRUD de
-  gimnasios con grados, presets, verificación y coordenadas.
+  gimnasios con presets Básico/Extendido/V-Scale/Font/Circuito, verificación y
+  coordenadas.
 - Target SDK 36, minSdk 29 y migraciones Room reales (1→2).
 - Calendario con `/stats/activity-calendar`, racha real y navegación mensual.
 - Puntos de liga al editar, gráficas por semana y detalle con restricciones.

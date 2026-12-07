@@ -195,6 +195,36 @@ fun GymEditScreen(
             }
         }
 
+        if (state.isNew && state.gradingSystem == "colors") {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "basic" to "Básico (5)",
+                    "extended" to "Extendido (8)",
+                ).forEach { (value, label) ->
+                    OutlinedButton(
+                        onClick = { viewModel.setPreset(value) },
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (state.preset == value) ChalkinOrange else ChalkinBorder,
+                        ),
+                    ) {
+                        Text(
+                            label,
+                            color = if (state.preset == value) ChalkinOrange else ChalkinInk,
+                        )
+                    }
+                }
+            }
+            Text(
+                "Se crearán estos grados al guardar; podrás editarlos después.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+
         Spacer(Modifier.height(18.dp))
         Button(
             onClick = { viewModel.save(onSaved) },

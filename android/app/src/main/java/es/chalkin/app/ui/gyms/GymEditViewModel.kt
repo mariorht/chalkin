@@ -26,6 +26,7 @@ data class GymEditUiState(
     val latitude: String = "",
     val longitude: String = "",
     val gradingSystem: String = "colors",
+    val preset: String = "extended",
     val grades: List<GradeDto> = emptyList(),
     val error: String? = null,
     val saved: Boolean = false,
@@ -83,7 +84,13 @@ class GymEditViewModel @Inject constructor(
             longitude = longitude.toString(),
         )
     }
-    fun setGradingSystem(value: String) { _ui.value = _ui.value.copy(gradingSystem = value) }
+    fun setGradingSystem(value: String) {
+        _ui.value = _ui.value.copy(gradingSystem = value)
+    }
+
+    fun setPreset(value: String) {
+        _ui.value = _ui.value.copy(preset = value)
+    }
 
     fun save(onSaved: () -> Unit) {
         val state = _ui.value
@@ -120,7 +127,7 @@ class GymEditViewModel @Inject constructor(
             result.onSuccess { gym ->
                 if (state.isNew) {
                     runCatching {
-                        defaultGrades(state.gradingSystem).forEachIndexed { index, grade ->
+                        defaultGrades(state.gradingSystem, state.preset).forEachIndexed { index, grade ->
                             api.createGrade(
                                 GradeCreateDto(
                                     gymId = gym.id,
@@ -278,7 +285,10 @@ class GymEditViewModel @Inject constructor(
         _ui.value = _ui.value.copy(error = null)
     }
 
-    private fun defaultGrades(system: String): List<Triple<String, String, Double>> =
+    private fun defaultGrades(
+        system: String,
+        preset: String,
+    ): List<Triple<String, String, Double>> =
         when (system) {
             "v-scale" -> listOf(
                 Triple("V0-V1", "#22C55E", 1.0),
@@ -288,16 +298,49 @@ class GymEditViewModel @Inject constructor(
                 Triple("V8-V9", "#EF4444", 9.0),
                 Triple("V10+", "#1F2937", 11.0),
             )
-            "colors" -> listOf(
-                Triple("Blanco", "#FFFFFF", 1.0),
-                Triple("Verde", "#22C55E", 2.0),
-                Triple("Azul", "#3B82F6", 3.0),
-                Triple("Amarillo", "#EAB308", 5.0),
-                Triple("Naranja", "#F97316", 6.0),
-                Triple("Rojo", "#EF4444", 7.0),
-                Triple("Negro", "#1F2937", 9.0),
-                Triple("Rosa", "#EC4899", 11.0),
+            "font-scale" -> listOf(
+                Triple("4", "#22C55E", 1.0),
+                Triple("5", "#3B82F6", 3.0),
+                Triple("6A", "#EAB308", 5.0),
+                Triple("6B", "#F97316", 6.0),
+                Triple("7A", "#EF4444", 7.0),
+                Triple("7B", "#EC4899", 8.0),
+                Triple("8A", "#1F2937", 9.0),
+                Triple("8B", "#6B7280", 10.0),
+                Triple("9A", "#111827", 11.0),
             )
+            "circuit" -> (1..12).map { index ->
+                Triple(
+                    index.toString(),
+                    when {
+                        index <= 3 -> "#22C55E"
+                        index <= 6 -> "#3B82F6"
+                        index <= 9 -> "#EAB308"
+                        else -> "#EF4444"
+                    },
+                    index.toDouble(),
+                )
+            }
+            "colors" -> if (preset == "basic") {
+                listOf(
+                    Triple("Verde", "#22C55E", 2.0),
+                    Triple("Azul", "#3B82F6", 4.0),
+                    Triple("Amarillo", "#EAB308", 5.0),
+                    Triple("Rojo", "#EF4444", 7.0),
+                    Triple("Negro", "#1F2937", 9.0),
+                )
+            } else {
+                listOf(
+                    Triple("Blanco", "#FFFFFF", 1.0),
+                    Triple("Verde", "#22C55E", 2.0),
+                    Triple("Azul", "#3B82F6", 3.0),
+                    Triple("Amarillo", "#EAB308", 5.0),
+                    Triple("Naranja", "#F97316", 6.0),
+                    Triple("Rojo", "#EF4444", 7.0),
+                    Triple("Negro", "#1F2937", 9.0),
+                    Triple("Rosa", "#EC4899", 11.0),
+                )
+            }
             else -> listOf(
                 Triple("Verde", "#22C55E", 2.0),
                 Triple("Azul", "#3B82F6", 4.0),
