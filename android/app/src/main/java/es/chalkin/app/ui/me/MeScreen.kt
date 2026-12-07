@@ -154,6 +154,20 @@ fun MeScreen(
         Spacer(Modifier.height(18.dp))
         Hairline()
 
+        if (state.isAdmin) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onOpenAdmin,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinOrange),
+            ) {
+                Icon(Icons.Default.Settings, contentDescription = null, tint = ChalkinOrange)
+                Spacer(Modifier.width(6.dp))
+                Text("Administración", color = ChalkinOrange, fontWeight = FontWeight.Bold)
+            }
+        }
+
         Spacer(Modifier.height(20.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -187,43 +201,6 @@ fun MeScreen(
             recent.forEach { item ->
                 FeedRow(item)
             }
-        }
-
-        if (state.isAdmin) {
-            Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenAdmin)
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = null,
-                    tint = ChalkinOrange,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Administración",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Usuarios, invitaciones, gimnasios y ligas",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ChalkinMuted,
-                    )
-                }
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = ChalkinMuted,
-                )
-            }
-            Hairline()
         }
 
         Spacer(Modifier.height(18.dp))
