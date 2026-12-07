@@ -43,7 +43,7 @@ El script:
 1. Compila `assembleRelease` contra `https://www.chalkin.es/`.
 2. Comprueba que el APK esté firmado.
 3. Genera `dist/android/chalkin.apk` y `dist/android/version.json`.
-4. Crea la release `android-v<versión>+<versionCode>`.
+4. Crea la release `android-v<versión>-<versionCode>`.
 5. Sube los assets con nombres estables:
    - `chalkin.apk`
    - `version.json`

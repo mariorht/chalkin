@@ -86,14 +86,14 @@ data = {
     "versionCode": int(code),
     "versionName": version,
     "apkUrl": "https://github.com/mariorht/chalkin/releases/latest/download/chalkin.apk",
-    "releaseUrl": f"https://github.com/mariorht/chalkin/releases/tag/android-v{version}+{code}",
+    "releaseUrl": f"https://github.com/mariorht/chalkin/releases/tag/android-v{version}-{code}",
     "notes": notes,
 }
 with open(path, "w", encoding="utf-8") as handle:
     json.dump(data, handle, ensure_ascii=False, indent=2)
 PY
 
-TAG="android-v${VERSION}+${CODE}"
+TAG="android-v${VERSION}-${CODE}"
 echo "Publicando release $TAG…"
 gh release create "$TAG" \
   "$DIST/chalkin.apk" \
