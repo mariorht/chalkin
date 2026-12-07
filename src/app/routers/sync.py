@@ -105,7 +105,23 @@ def _add_ascent(
             Ascent.client_uuid == item.client_uuid,
         ).first()
         if existing:
-            return False
+            changed = (
+                existing.status != item.status
+                or existing.attempts != item.attempts
+                or existing.notes != item.notes
+                or existing.photo_url != item.photo_url
+                or existing.competition_id != item.competition_id
+                or existing.competition_block != item.competition_block
+            )
+            if not changed:
+                return False
+            existing.status = item.status
+            existing.attempts = item.attempts
+            existing.notes = item.notes
+            existing.photo_url = item.photo_url
+            existing.competition_id = item.competition_id
+            existing.competition_block = item.competition_block
+            return True
 
     if session.gym_id is None:
         raise HTTPException(
@@ -183,6 +199,33 @@ def _add_exercise(
         db.add(exercise)
         db.flush()
         added = True
+    else:
+        changed = (
+            exercise.exercise_type != item.exercise_type
+            or exercise.sets != item.sets
+            or exercise.reps != item.reps
+            or exercise.weight != item.weight
+            or exercise.notes != item.notes
+            or exercise.protocol != item.protocol
+            or exercise.edge_depth_mm != item.edge_depth_mm
+            or exercise.hand != item.hand
+            or exercise.grip != item.grip
+            or exercise.added_weight_kg != item.added_weight_kg
+            or exercise.body_weight_kg != item.body_weight_kg
+        )
+        if changed:
+            exercise.exercise_type = item.exercise_type
+            exercise.sets = item.sets
+            exercise.reps = item.reps
+            exercise.weight = item.weight
+            exercise.notes = item.notes
+            exercise.protocol = item.protocol
+            exercise.edge_depth_mm = item.edge_depth_mm
+            exercise.hand = item.hand
+            exercise.grip = item.grip
+            exercise.added_weight_kg = item.added_weight_kg
+            exercise.body_weight_kg = item.body_weight_kg
+            added = True
 
     for rep in item.sense_reps:
         existing_rep = db.query(SenseRep).filter(
