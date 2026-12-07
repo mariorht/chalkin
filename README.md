@@ -152,6 +152,20 @@ avisar de nuevas versiones.
 
 La web muestra un banner de descarga cuando se abre desde un navegador Android.
 
+## Chalkin Sense
+
+Chalkin Sense es el dinamómetro BLE de tracción del ecosistema: célula de carga
+de 200 kg, ADC de 24 bits, ESP32-C3 y muestreo de 175/330 SPS. Mide fuerza
+máxima, RFD y TUT, y se integra en las sesiones de Chalkin para registrar reps
+de entrenamiento complementario.
+
+Es un proyecto open source / open hardware: firmware y software bajo GPL-3.0,
+PCB y mecánica bajo CERN-OHL-S-2.0. El proyecto, la documentación y sus propias
+releases están en [mariorht/chalkin_sense](https://github.com/mariorht/chalkin_sense)
+y [chalkin_sense/releases](https://github.com/mariorht/chalkin_sense/releases).
+
+[Vídeo promocional de Chalkin Sense](https://github.com/mariorht/chalkin_sense/releases/download/hw-caja-mini-v3/chalkin_sense_promo.mp4).
+
 ## Deploy
 
 El deploy es automático:
