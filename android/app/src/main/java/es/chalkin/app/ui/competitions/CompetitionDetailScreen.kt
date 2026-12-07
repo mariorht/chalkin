@@ -162,6 +162,13 @@ fun CompetitionDetailScreen(
                 }
             }
         }
+        if (state.restricted) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Solo los participantes pueden ver la clasificación de esta liga.",
+                color = ChalkinMuted,
+            )
+        } else {
         val weeklyTotals = data.weekly.map { week -> week.sumOf { it.points } }
         if (weeklyTotals.any { it > 0 }) {
             Spacer(Modifier.height(14.dp))
@@ -248,6 +255,7 @@ fun CompetitionDetailScreen(
                 }
                 Hairline()
             }
+        }
         }
         Spacer(Modifier.height(24.dp))
     }

@@ -16,6 +16,7 @@ data class CompetitionDetailUiState(
     val loading: Boolean = true,
     val data: CompetitionLeaderboardDto? = null,
     val competition: CompetitionDto? = null,
+    val restricted: Boolean = false,
     val week: Int = 0,
     val error: String? = null,
 )
@@ -31,22 +32,31 @@ class CompetitionDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            runCatching {
-                api.competition(competitionId) to api.competitionLeaderboard(competitionId)
+            val competition = runCatching { api.competition(competitionId) }.getOrNull()
+            if (competition == null) {
+                _ui.value = CompetitionDetailUiState(
+                    loading = false,
+                    error = "No se pudo cargar la liga.",
+                )
+                return@launch
             }
-                .onSuccess { (competition, data) ->
-                    _ui.value = CompetitionDetailUiState(
-                        loading = false,
-                        data = data,
-                        competition = competition,
-                    )
-                }
-                .onFailure {
-                    _ui.value = CompetitionDetailUiState(
-                        loading = false,
-                        error = "No se pudo cargar la liga.",
-                    )
-                }
+            val leaderboard = runCatching {
+                api.competitionLeaderboard(competitionId)
+            }.getOrNull()
+            _ui.value = CompetitionDetailUiState(
+                loading = false,
+                competition = competition,
+                data = leaderboard ?: CompetitionLeaderboardDto(
+                    competitionId = competition.id,
+                    competitionName = competition.name,
+                    gymName = competition.gymName,
+                    status = competition.status,
+                    weeks = emptyList(),
+                    weekly = emptyList(),
+                    total = emptyList(),
+                ),
+                restricted = leaderboard == null,
+            )
         }
     }
 

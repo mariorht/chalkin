@@ -115,10 +115,22 @@ Implementado en esta rama:
   historial, sync automático y pantalla de laboratorio Sense.
 - CI de deploy excluye `android/` y artefactos.
 
+Estado actual (paridad con la web):
+
+- Servicio BLE en primer plano, notificaciones locales y sesión Sense.
+- Admin (usuarios, invitaciones, gimnasios y ligas), invitaciones y CRUD de
+  gimnasios con grados, presets, verificación y coordenadas.
+- Target SDK 36, minSdk 29 y migraciones Room reales (1→2).
+- Calendario con `/stats/activity-calendar`, racha real y navegación mensual.
+- Puntos de liga al editar, gráficas por semana y detalle con restricciones.
+- Tarjeta PNG compartible de sesión, campos avanzados de ejercicios y reps de
+  Chalkin Sense visibles.
+- Feed y perfil abren la sesión editable propia; amigos abren su perfil.
+- Sync aplica ediciones offline por `client_uuid` sin romper la idempotencia.
+
 Pendiente inmediato:
 
-- Servicio BLE en primer plano.
-- Pulido de paridad y pruebas en dispositivo real.
-- Admin, invitaciones y edición de gimnasios.
-- Target SDK 36 y migraciones Room reales antes de publicar.
+- Captura y envío de reps de Sense desde la app (hoy solo se muestran).
+- Selector de mapa para coordenadas de gimnasio (hoy geocodificación).
+- Pruebas en dispositivo real; el emulador está verificado.
 
