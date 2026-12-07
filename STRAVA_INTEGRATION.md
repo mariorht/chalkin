@@ -100,7 +100,10 @@ La tabla `strava_connections` almacena:
 - `POST /api/strava/upload-session/{id}` sube una sesión del usuario.
 - Si el gimnasio tiene coordenadas se genera un GPX con el logo de Chalkin
   (~50 m) alrededor del gimnasio; si no, se crea una actividad manual.
-- La subida se hace como `RockClimbing`, privada (`visibility=only_me`).
+- La subida se hace como `RockClimbing` y **respeta la visibilidad por
+  defecto del atleta en Strava** (normalmente “Todos”), igual que la web.
+  La API de Strava solo permite restringirla a seguidores o solo yo; no
+  permite forzar “Todos” si el atleta tiene otro valor por defecto.
 - Strava procesa los GPX de forma asíncrona: el backend consulta
   `GET /uploads/{id}` hasta obtener el `activity_id` real. Nunca se guarda el
   id de la subida como id de actividad.
@@ -134,7 +137,8 @@ La tabla `strava_connections` almacena:
 4. **Prueba real**
    - Conectar una cuenta Strava de prueba.
    - Subir una sesión con gimnasio con coordenadas y otra sin coordenadas.
-   - Comprobar que el enlace final abre la actividad correcta y que es privada.
+   - Comprobar que el enlace final abre la actividad correcta y que su
+     visibilidad coincide con la configurada por el atleta en Strava.
    - Verificar que la sesión no se duplica al pulsar de nuevo.
 
 ## Límites de Strava

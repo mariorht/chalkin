@@ -550,7 +550,8 @@ async def upload_session_to_strava(
                         'description': activity_description.strip(),
                         'sport_type': 'RockClimbing',
                         'activity_type': 'RockClimbing',
-                        'visibility': 'only_me',
+                        # No visibility: Strava uses the athlete's default
+                        # (Everyone by default). The API can only restrict it.
                         'external_id': f'chalkin-session-{session.id}',
                     }
                     
@@ -594,7 +595,8 @@ async def upload_session_to_strava(
                 "description": activity_description.strip(),
                 "trainer": 0,
                 "commute": 0,
-                "visibility": "only_me"
+                # No visibility: the activity follows the athlete's Strava
+                # privacy default, exactly like an upload from the web.
             }
             
             async with httpx.AsyncClient(timeout=30.0) as client:
