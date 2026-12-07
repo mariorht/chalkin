@@ -1,6 +1,7 @@
 package es.chalkin.app.ui.profile
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +52,8 @@ import es.chalkin.app.ui.theme.ChalkinSuccess
 @Composable
 fun UserProfileScreen(
     onBack: () -> Unit,
+    onOpenSession: (Int) -> Unit,
+    onOpenSessions: (Int) -> Unit,
     viewModel: UserProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -107,6 +110,13 @@ fun UserProfileScreen(
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.ExtraBold,
             )
+            profile.createdAt?.let { createdAt ->
+                Text(
+                    "Miembro desde " + formatMemberSince(createdAt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinMuted,
+                )
+            }
             profile.homeGymName?.let { gym ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -141,11 +151,23 @@ fun UserProfileScreen(
         Hairline()
         Spacer(Modifier.height(20.dp))
 
-        Text(
-            "Actividad reciente",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Actividad reciente",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Ver todas",
+                style = MaterialTheme.typography.labelLarge,
+                color = ChalkinOrange,
+                modifier = Modifier.clickable { onOpenSessions(profile.id) },
+            )
+        }
         Spacer(Modifier.height(4.dp))
         if (profile.recentSessions.isEmpty()) {
             Text(
@@ -156,7 +178,7 @@ fun UserProfileScreen(
             )
         } else {
             profile.recentSessions.forEach { item ->
-                FeedRow(item)
+                FeedRow(item, onClick = { onOpenSession(item.sessionId) })
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -258,3 +280,10 @@ private fun ProfileValue(value: String, label: String) {
         )
     }
 }
+
+
+private fun formatMemberSince(iso: String): String = runCatching {
+    java.time.LocalDateTime.parse(iso).format(
+        java.time.format.DateTimeFormatter.ofPattern("MMMM 'de' yyyy", java.util.Locale.forLanguageTag("es"))
+    )
+}.getOrDefault(iso.take(10))

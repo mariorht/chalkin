@@ -34,6 +34,7 @@ import es.chalkin.app.ui.home.HomeScreen
 import es.chalkin.app.ui.me.MeScreen
 import es.chalkin.app.ui.profile.ProfileEditScreen
 import es.chalkin.app.ui.profile.UserProfileScreen
+import es.chalkin.app.ui.profile.UserSessionsScreen
 import es.chalkin.app.ui.sense.SenseScreen
 import es.chalkin.app.ui.session.RemoteSessionScreen
 import es.chalkin.app.ui.session.SessionScreen
@@ -158,7 +159,20 @@ private fun MainNavigation(
                 route = "user/{userId}",
                 arguments = listOf(navArgument("userId") { type = NavType.IntType }),
             ) {
-                UserProfileScreen(onBack = { navController.popBackStack() })
+                UserProfileScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSession = { id -> navController.navigate("remote-session/$id") },
+                    onOpenSessions = { id -> navController.navigate("user-sessions/$id") },
+                )
+            }
+            composable(
+                route = "user-sessions/{userId}",
+                arguments = listOf(navArgument("userId") { type = NavType.IntType }),
+            ) {
+                UserSessionsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSession = { id -> navController.navigate("remote-session/$id") },
+                )
             }
             composable("friends") {
                 FriendsScreen(onBack = { navController.popBackStack() })

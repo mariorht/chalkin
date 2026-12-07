@@ -554,6 +554,7 @@ def get_user_profile(
         home_gym_id=user.home_gym_id,
         home_gym_name=user.home_gym.name if user.home_gym else None,
         friendship_status=friendship_status,
+        created_at=user.created_at,
         total_sessions=total_sessions,
         total_sends=total_sends,
         max_grade_label=max_grade_label,

@@ -96,6 +96,13 @@ interface ChalkinApi {
     @GET("api/social/users/{id}")
     suspend fun userProfile(@Path("id") id: Int): UserProfileDto
 
+    @GET("api/social/users/{id}/sessions")
+    suspend fun userSessions(
+        @Path("id") id: Int,
+        @Query("skip") skip: Int = 0,
+        @Query("limit") limit: Int = 50,
+    ): FeedResponseDto
+
     @GET("api/admin/me")
     suspend fun adminMe(): AdminUserDto
 

@@ -148,6 +148,28 @@ fun CompetitionDetailScreen(
         } else {
             entries.forEachIndexed { index, entry ->
                 LeaderboardRow(index + 1, entry)
+                if (state.week == 0 && entry.breakdown.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp, bottom = 8.dp)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        entry.breakdown.forEach { grade ->
+                            Surface(
+                                color = gradeColor(grade.colorHex).copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(6.dp),
+                            ) {
+                                Text(
+                                    "${grade.label ?: "Grado"} ×${grade.count}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 Hairline()
             }
         }
@@ -231,3 +253,7 @@ private fun Pill(text: String, background: Color, color: Color) {
         )
     }
 }
+
+private fun gradeColor(hex: String?): Color = runCatching {
+    Color(android.graphics.Color.parseColor(hex))
+}.getOrDefault(ChalkinTeal)

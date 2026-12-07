@@ -349,13 +349,13 @@ fun HomeScreen(
         StartSessionDialog(
             gyms = state.gyms,
             onDismiss = { showStart = false },
-            onStartHome = { title, notes ->
+            onStartHome = { title, subtitle, notes ->
                 showStart = false
-                viewModel.startSession(null, title, notes)
+                viewModel.startSession(null, title, subtitle, notes)
             },
-            onStartGym = { gymId, title, notes ->
+            onStartGym = { gymId, title, subtitle, notes ->
                 showStart = false
-                viewModel.startSession(gymId, title, notes)
+                viewModel.startSession(gymId, title, subtitle, notes)
             },
             onRefresh = viewModel::refresh,
         )
@@ -864,11 +864,12 @@ private fun SessionRow(
 private fun StartSessionDialog(
     gyms: List<es.chalkin.app.data.local.GymEntity>,
     onDismiss: () -> Unit,
-    onStartHome: (String, String) -> Unit,
-    onStartGym: (Int, String, String) -> Unit,
+    onStartHome: (String, String, String) -> Unit,
+    onStartGym: (Int, String, String, String) -> Unit,
     onRefresh: () -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
+    var subtitle by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -890,6 +891,14 @@ private fun StartSessionDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
+                    value = subtitle,
+                    onValueChange = { subtitle = it },
+                    label = { Text("Subtítulo (opcional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Notas (opcional)") },
@@ -898,7 +907,7 @@ private fun StartSessionDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 TextButton(
-                    onClick = { onStartHome(title, notes) },
+                    onClick = { onStartHome(title, subtitle, notes) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Entrenar en casa")
@@ -920,7 +929,7 @@ private fun StartSessionDialog(
                     LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                         items(gyms, key = { it.id }) { gym ->
                             TextButton(
-                                onClick = { onStartGym(gym.id, title, notes) },
+                                onClick = { onStartGym(gym.id, title, subtitle, notes) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {

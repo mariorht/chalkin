@@ -230,6 +230,7 @@ data class UserProfileDto(
     @SerialName("home_gym_id") val homeGymId: Int? = null,
     @SerialName("home_gym_name") val homeGymName: String? = null,
     @SerialName("friendship_status") val friendshipStatus: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
     @SerialName("total_sessions") val totalSessions: Int = 0,
     @SerialName("total_sends") val totalSends: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,

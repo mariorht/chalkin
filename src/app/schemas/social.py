@@ -92,6 +92,7 @@ class UserProfileResponse(BaseModel):
     home_gym_id: Optional[int] = None
     home_gym_name: Optional[str] = None
     friendship_status: Optional[str] = None  # None, pending, accepted, pending_received
+    created_at: Optional[datetime] = None
     total_sessions: int = 0
     total_sends: int = 0
     max_grade_label: Optional[str] = None

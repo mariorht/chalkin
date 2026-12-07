@@ -163,12 +163,18 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun startSession(gymId: Int?, title: String? = null, notes: String? = null) {
+    fun startSession(
+        gymId: Int?,
+        title: String? = null,
+        subtitle: String? = null,
+        notes: String? = null,
+    ) {
         viewModelScope.launch {
             val id = sessions.startSession(
                 gymId = gymId,
                 activityType = if (gymId == null) "home" else "gym",
                 title = title?.takeIf { it.isNotBlank() },
+                subtitle = subtitle?.takeIf { it.isNotBlank() },
                 notes = notes?.takeIf { it.isNotBlank() },
             )
             _startedSession.value = id
