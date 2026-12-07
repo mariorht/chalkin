@@ -1,15 +1,18 @@
 package es.chalkin.app.ui.competitions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -159,6 +162,43 @@ fun CompetitionDetailScreen(
                 }
             }
         }
+        val weeklyTotals = data.weekly.map { week -> week.sumOf { it.points } }
+        if (weeklyTotals.any { it > 0 }) {
+            Spacer(Modifier.height(14.dp))
+            Text("Puntos por semana", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            val maxWeek = weeklyTotals.maxOrNull()?.coerceAtLeast(1) ?: 1
+            Row(
+                modifier = Modifier.fillMaxWidth().height(90.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                weeklyTotals.forEachIndexed { index, total ->
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom,
+                    ) {
+                        Box(
+                            Modifier
+                                .width(12.dp)
+                                .height((total.toFloat() / maxWeek * 64).dp.coerceAtLeast(2.dp))
+                                .background(
+                                    if (state.week == index + 1) ChalkinOrange else ChalkinTeal,
+                                    RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
+                                ),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "S${index + 1}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ChalkinMuted,
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(14.dp))
         Hairline()
         Spacer(Modifier.height(10.dp))
