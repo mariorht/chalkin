@@ -1,5 +1,27 @@
 package es.chalkin.app.ui.home
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.heightIn
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.Canvas
+import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,11 +63,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,14 +78,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.R
-import es.chalkin.app.data.local.SessionWithAscents
-import es.chalkin.app.data.local.SyncState
 import es.chalkin.app.data.remote.CompetitionDto
 import es.chalkin.app.ui.components.FlatStat
 import es.chalkin.app.ui.components.Hairline
@@ -95,6 +111,7 @@ fun HomeScreen(
     onOpenFriends: () -> Unit,
     onOpenCompetitions: () -> Unit,
     onOpenWrapped: (Int?) -> Unit,
+    onOpenSense: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -136,41 +153,52 @@ fun HomeScreen(
     ) {
         item {
             SectionKicker("Resumen")
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                DashboardStat(
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                StatCard(
                     icon = Icons.Default.LocalFireDepartment,
-                    label = "SENDS ESTA\nSEMANA",
+                    label = "SENDS ESTA SEMANA",
                     value = state.sendsThisWeek.toString(),
-                    valueColor = ChalkinOrange,
+                    highlight = true,
                     modifier = Modifier.weight(1f),
                 )
-                DashboardStat(
+                StatCard(
                     icon = Icons.Default.Bolt,
                     label = "FLASHES",
                     value = state.flashesThisWeek.toString(),
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                DashboardStat(
+            Spacer(Modifier.height(22.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                StatCard(
                     icon = Icons.Default.CalendarMonth,
-                    label = "SESIONES\nTOTALES",
+                    label = "SESIONES TOTALES",
                     value = state.totalSessions.toString(),
                     modifier = Modifier.weight(1f),
                 )
-                DashboardStat(
+                StatCard(
                     icon = Icons.Default.EmojiEvents,
                     label = "GRADO MÁXIMO",
                     value = state.maxGrade,
                     modifier = Modifier.weight(1f),
-                    big = true,
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
             Hairline()
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
+        }
+
+        if (state.friendRequests.isNotEmpty()) {
+            item {
+                FriendRequestsCard(
+                    requests = state.friendRequests,
+                    onOpenAll = onOpenFriends,
+                    onAccept = viewModel::acceptRequest,
+                    onReject = viewModel::rejectRequest,
+                )
+                Spacer(Modifier.height(16.dp))
+            }
         }
 
         item {
@@ -190,7 +218,7 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Continuar actividad", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.home_continue), fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Button(
@@ -201,7 +229,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
+                        Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.home_start), fontWeight = FontWeight.Bold)
                     }
@@ -212,67 +240,46 @@ fun HomeScreen(
                         .weight(1f)
                         .height(56.dp),
                     shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB)),
                 ) {
                     Icon(Icons.Default.People, contentDescription = "Amigos")
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Hairline()
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
         }
 
-        if (state.friendRequests.isNotEmpty()) {
+        val wrapped = state.wrapped
+        if (wrapped != null && wrapped.available) {
             item {
-                FriendRequestsCard(
-                    requests = state.friendRequests,
-                    onOpenAll = onOpenFriends,
-                    onAccept = viewModel::acceptRequest,
-                    onReject = viewModel::rejectRequest,
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-
-        item {
-            val wrapped = state.wrapped
-            if (wrapped == null || wrapped.available) {
+                Hairline()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onOpenWrapped(wrapped?.year) }
+                        .clickable { onOpenWrapped(wrapped.year) }
                         .padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "CHALKIN WRAPPED" + (wrapped?.let { " ${it.year}" } ?: ""),
+                            "CHALKIN WRAPPED ${wrapped.year}",
                             style = MaterialTheme.typography.labelSmall,
                             color = ChalkinOrange,
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            wrapped?.let { "Tu ${it.year}, en vertical." }
-                                ?: "Vuelve a ver tu año en vertical",
+                            "Vuelve a ver tu año en vertical",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
-                        if (wrapped != null) {
-                            Text(
-                                "${wrapped.sessions} sesiones · ${wrapped.blocks} bloques · " +
-                                    "máx. ${wrapped.maxGrade ?: "—"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ChalkinMuted,
-                            )
-                        }
                     }
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = ChalkinMuted,
+                    Text(
+                        "→",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ChalkinMuted,
                     )
                 }
                 Hairline()
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(18.dp))
             }
         }
 
@@ -304,7 +311,7 @@ fun HomeScreen(
                     competitions = state.competitions,
                     onOpenAll = onOpenCompetitions,
                 )
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(32.dp))
             }
         }
 
@@ -316,36 +323,22 @@ fun HomeScreen(
                 streak = state.calendarStreak,
                 onMonthChange = viewModel::loadCalendar,
             )
-            Spacer(Modifier.height(22.dp))
-        }
-
-        if (state.weeklyActivity.isNotEmpty()) {
-            item {
-                WeeklyActivityChart(state.weeklyActivity)
-                Spacer(Modifier.height(22.dp))
-            }
+            Spacer(Modifier.height(32.dp))
         }
 
         item {
-            SectionKicker("Tus sesiones")
-            Spacer(Modifier.height(8.dp))
+            WeeklyActivityChart(
+                weeks = state.weeklyActivity,
+                hasSessions = state.weeklyActivity.any { it.sessions > 0 } ||
+                    (state.summary?.totalSessions ?: state.sessions.size) > 0,
+            )
+            Spacer(Modifier.height(32.dp))
         }
 
-        if (state.sessions.isEmpty()) {
+        if (state.isAdmin) {
             item {
-                Text(
-                    text = stringResource(R.string.home_no_sessions),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ChalkinMuted,
-                )
-            }
-        } else {
-            items(state.sessions.take(5), key = { it.session.localId }) { item ->
-                SessionRow(
-                    item = item,
-                    gymName = state.gymName(item.session.gymId),
-                    onClick = { onOpenSession(item.session.localId) },
-                )
+                AdminLabCard(onOpen = onOpenSense)
+                Spacer(Modifier.height(22.dp))
             }
         }
     }
@@ -368,26 +361,26 @@ fun HomeScreen(
 }
 
 @Composable
-private fun DashboardStat(
+private fun StatCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = ChalkinInk,
-    big: Boolean = false,
+    highlight: Boolean = false,
 ) {
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = ChalkinMuted,
-                modifier = Modifier.size(18.dp),
+                tint = if (highlight) ChalkinOrange else ChalkinMuted,
+                modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = ChalkinMuted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -395,9 +388,9 @@ private fun DashboardStat(
         }
         Text(
             text = value,
-            style = if (big) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
-            color = valueColor,
+            fontSize = 36.sp,
             fontWeight = FontWeight.ExtraBold,
+            color = if (highlight) ChalkinOrange else ChalkinInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
@@ -406,68 +399,271 @@ private fun DashboardStat(
 }
 
 @Composable
-private fun WeeklyActivityChart(weeks: List<WeekActivity>) {
-    val max = maxOf(
-        1,
-        weeks.maxOfOrNull { maxOf(it.sessions, it.blocks) } ?: 1,
-    )
+private fun WeeklyActivityChart(
+    weeks: List<WeekActivity>,
+    hasSessions: Boolean,
+) {
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            "Actividad últimas 8 semanas",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().height(130.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            weeks.forEach { week ->
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Box(
-                            Modifier
-                                .width(9.dp)
-                                .fillMaxHeight((week.blocks.toFloat() / max).coerceIn(.02f, 1f))
-                                .background(ChalkinOrange, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
-                        )
-                        Box(
-                            Modifier
-                                .width(9.dp)
-                                .fillMaxHeight((week.sessions.toFloat() / max).coerceIn(.02f, 1f))
-                                .background(ChalkinTeal, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
-                        )
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Text(week.label, style = MaterialTheme.typography.labelSmall, color = ChalkinMuted, maxLines = 1)
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
+        Hairline()
+        Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).background(ChalkinOrange, CircleShape))
-            Spacer(Modifier.width(4.dp))
-            Text("Bloques", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.size(8.dp).background(ChalkinTeal, CircleShape))
-            Spacer(Modifier.width(4.dp))
-            Text("Sesiones", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
-            Spacer(Modifier.weight(1f))
+            Icon(
+                Icons.Default.BarChart,
+                contentDescription = null,
+                tint = Color(0xFF4A5568),
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(8.dp))
             Text(
-                "${weeks.sumOf { it.blocks }} bloques · ${weeks.sumOf { it.sessions }} sesiones",
-                style = MaterialTheme.typography.labelSmall,
-                color = ChalkinMuted,
+                "Actividad últimas 8 semanas",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = ChalkinInk,
             )
         }
+        Spacer(Modifier.height(12.dp))
+
+        if (!hasSessions) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(180.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("No hay datos", color = ChalkinMuted)
+            }
+        } else {
+            var selected by remember(weeks) { mutableStateOf<Int?>(null) }
+            val maxBlocks = (weeks.maxOfOrNull { it.blocks } ?: 0).coerceAtLeast(1)
+            val maxSessions = (weeks.maxOfOrNull { it.sessions } ?: 0).coerceAtLeast(1)
+
+            selected?.let { index ->
+                val week = weeks.getOrNull(index)
+                if (week != null) {
+                    Surface(
+                        color = Color(0xFF1F2937),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(
+                                "Semana ${week.label}",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "${week.blocks} bloques · ${week.sessions} sesiones",
+                                color = Color.White.copy(alpha = 0.82f),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(185.dp)
+                    .pointerInput(weeks) {
+                        detectTapGestures { offset ->
+                            val left = 35.dp.toPx()
+                            val right = 35.dp.toPx()
+                            val step = (size.width - left - right) / 7f
+                            if (step > 0f) {
+                                val index = ((offset.x - left) / step)
+                                    .roundToInt()
+                                    .coerceIn(0, 7)
+                                selected = if (selected == index) null else index
+                            }
+                        }
+                    },
+            ) {
+                val left = 35.dp.toPx()
+                val right = 35.dp.toPx()
+                val top = 18.dp.toPx()
+                val bottom = 18.dp.toPx()
+                val chartWidth = size.width - left - right
+                val chartHeight = size.height - top - bottom
+                val bottomY = top + chartHeight
+                val step = chartWidth / 7f
+
+                val grid = Color(0xFFE5E7EB)
+                val dash = PathEffect.dashPathEffect(
+                    floatArrayOf(4.dp.toPx(), 4.dp.toPx()),
+                    0f,
+                )
+                listOf(0f, 0.5f, 1f).forEach { pct ->
+                    drawLine(
+                        color = grid.copy(alpha = 0.5f),
+                        start = Offset(left, top + chartHeight * pct),
+                        end = Offset(size.width - right, top + chartHeight * pct),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = dash,
+                    )
+                }
+
+                fun points(values: List<Int>, max: Int): List<Offset> =
+                    values.mapIndexed { index, value ->
+                        Offset(
+                            x = left + index * step,
+                            y = top + chartHeight -
+                                (value.toFloat() / max) * chartHeight * 0.85f,
+                        )
+                    }
+
+                fun smoothPath(points: List<Offset>): Path {
+                    val path = Path()
+                    if (points.isEmpty()) return path
+                    path.moveTo(points.first().x, points.first().y)
+                    for (i in 1 until points.size) {
+                        val previous = points[i - 1]
+                        val current = points[i]
+                        val controlX = (previous.x + current.x) / 2f
+                        path.cubicTo(
+                            controlX,
+                            previous.y,
+                            controlX,
+                            current.y,
+                            current.x,
+                            current.y,
+                        )
+                    }
+                    return path
+                }
+
+                fun areaPath(points: List<Offset>): Path {
+                    val path = smoothPath(points)
+                    if (points.isNotEmpty()) {
+                        path.lineTo(points.last().x, bottomY)
+                        path.lineTo(points.first().x, bottomY)
+                        path.close()
+                    }
+                    return path
+                }
+
+                val blockPoints = points(weeks.map { it.blocks }, maxBlocks)
+                val sessionPoints = points(weeks.map { it.sessions }, maxSessions)
+
+                drawPath(areaPath(blockPoints), ChalkinOrange.copy(alpha = 0.15f))
+                drawPath(areaPath(sessionPoints), ChalkinTeal.copy(alpha = 0.10f))
+                drawPath(
+                    smoothPath(blockPoints),
+                    ChalkinOrange,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                )
+                drawPath(
+                    smoothPath(sessionPoints),
+                    ChalkinTeal,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                )
+
+                blockPoints.forEach { point ->
+                    drawCircle(ChalkinOrange, radius = 4.dp.toPx(), center = point)
+                    drawCircle(
+                        Color.White,
+                        radius = 4.dp.toPx(),
+                        center = point,
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                }
+                sessionPoints.forEach { point ->
+                    drawCircle(ChalkinTeal, radius = 4.dp.toPx(), center = point)
+                    drawCircle(
+                        Color.White,
+                        radius = 4.dp.toPx(),
+                        center = point,
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                }
+
+                drawIntoCanvas { canvas ->
+                    val paint = android.graphics.Paint().apply {
+                        isAntiAlias = true
+                        textSize = 10.sp.toPx()
+                        typeface = Typeface.DEFAULT_BOLD
+                    }
+                    fun label(value: Int, x: Float, y: Float, color: Color, align: android.graphics.Paint.Align) {
+                        paint.color = color.toArgb()
+                        paint.textAlign = align
+                        canvas.nativeCanvas.drawText(value.toString(), x, y, paint)
+                    }
+                    val blockLabels = listOf(0, Math.round(maxBlocks / 2f), maxBlocks)
+                    val sessionLabels = listOf(0, Math.round(maxSessions / 2f), maxSessions)
+                    label(blockLabels[2], left - 5.dp.toPx(), top + 4.dp.toPx(), ChalkinOrange, android.graphics.Paint.Align.RIGHT)
+                    label(blockLabels[1], left - 5.dp.toPx(), top + chartHeight * 0.5f + 4.dp.toPx(), ChalkinOrange, android.graphics.Paint.Align.RIGHT)
+                    label(blockLabels[0], left - 5.dp.toPx(), top + chartHeight + 4.dp.toPx(), ChalkinOrange, android.graphics.Paint.Align.RIGHT)
+                    label(sessionLabels[2], size.width - right + 5.dp.toPx(), top + 4.dp.toPx(), ChalkinTeal, android.graphics.Paint.Align.LEFT)
+                    label(sessionLabels[1], size.width - right + 5.dp.toPx(), top + chartHeight * 0.5f + 4.dp.toPx(), ChalkinTeal, android.graphics.Paint.Align.LEFT)
+                    label(sessionLabels[0], size.width - right + 5.dp.toPx(), top + chartHeight + 4.dp.toPx(), ChalkinTeal, android.graphics.Paint.Align.LEFT)
+                }
+            }
+
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                weeks.forEach { week ->
+                    Text(
+                        text = week.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChalkinMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Hairline()
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChartLegendDot(ChalkinOrange, "Bloques únicos")
+                Spacer(Modifier.width(24.dp))
+                ChartLegendDot(ChalkinTeal, "Sesiones")
+            }
+            Spacer(Modifier.height(14.dp))
+            Hairline()
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                ChartSummary(
+                    value = weeks.sumOf { it.blocks }.toString(),
+                    label = "Bloques únicos",
+                    modifier = Modifier.weight(1f),
+                )
+                ChartSummary(
+                    value = weeks.sumOf { it.sessions }.toString(),
+                    label = "Sesiones",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChartLegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).background(color, CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+    }
+}
+
+@Composable
+private fun ChartSummary(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = ChalkinInk,
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = ChalkinMuted,
+        )
     }
 }
 
@@ -496,7 +692,7 @@ private fun FriendRequestsCard(
                 modifier = Modifier.clickable(onClick = onOpenAll),
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         requests.take(3).forEach { request ->
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -508,33 +704,59 @@ private fun FriendRequestsCard(
                     size = 40.dp,
                 )
                 Spacer(Modifier.width(10.dp))
-                Text(
-                    request.userUsername ?: "Usuario",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(
-                    onClick = { onReject(request) },
-                    modifier = Modifier.size(34.dp),
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Rechazar",
-                        tint = ChalkinMuted,
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        request.userUsername ?: "Usuario",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "quiere ser tu amigo",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ChalkinMuted,
                     )
                 }
-                IconButton(
+                Button(
                     onClick = { onAccept(request) },
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.height(34.dp),
+                    shape = RoundedCornerShape(6.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 10.dp,
+                        vertical = 0.dp,
+                    ),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF28A745)),
                 ) {
-                    Icon(
-                        Icons.Default.Check,
-                        contentDescription = "Aceptar",
-                        tint = ChalkinSuccess,
-                    )
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("Aceptar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(6.dp))
+                Surface(
+                    color = ChalkinMuted.copy(alpha = 0.14f),
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clickable { onReject(request) },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Rechazar",
+                            tint = ChalkinMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
+        }
+        if (requests.size > 3) {
+            Text(
+                "Ver ${requests.size - 3} más…",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAll).padding(top = 4.dp),
+            )
         }
         Hairline()
     }
@@ -634,157 +856,158 @@ private fun CalendarSection(
     onMonthChange: (Int, Int) -> Unit,
 ) {
     val month = YearMonth.of(year, monthNumber)
+    val currentMonth = YearMonth.now()
     val countsByDate = remember(counts) {
         counts.mapNotNull { (key, value) ->
             runCatching { LocalDate.parse(key) to value }.getOrNull()
         }.toMap()
     }
-    val dates = countsByDate.keys.toList()
+    val maxCount = countsByDate.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    fun level(count: Int): Int {
+        if (count <= 0) return 0
+        if (maxCount <= 1) return 4
+        val ratio = count.toFloat() / maxCount
+        return when {
+            ratio >= 0.75f -> 4
+            ratio >= 0.5f -> 3
+            ratio >= 0.25f -> 2
+            else -> 1
+        }
+    }
+
     val firstDay = month.atDay(1)
     val offset = firstDay.dayOfWeek.value - 1
     val days = month.lengthOfMonth()
-    val rows = ((offset + days) + 6) / 7
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.Default.CalendarMonth,
-            contentDescription = null,
-            tint = ChalkinTeal,
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            "Calendario de actividad",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
+    val previousMonth = month.minusMonths(1)
+    val nextMonth = month.plusMonths(1)
+    val cells = buildList {
+        for (i in offset - 1 downTo 0) {
+            add(previousMonth.atDay(previousMonth.lengthOfMonth() - i))
+        }
+        for (day in 1..days) add(month.atDay(day))
+        val remaining = (7 - ((offset + days) % 7)) % 7
+        for (day in 1..remaining) add(nextMonth.atDay(day))
     }
 
-    Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Surface(color = ChalkinOrange, shape = CircleShape) {
-            Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    Column(Modifier.fillMaxWidth()) {
+        Hairline()
+        Spacer(Modifier.height(24.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Default.CalendarMonth,
+                contentDescription = null,
+                tint = ChalkinTeal,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Calendario de actividad",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = ChalkinInk,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Box(
+            Modifier
+                .background(
+                    Brush.linearGradient(listOf(ChalkinOrange, Color(0xFFF55A2A))),
+                    CircleShape,
+                )
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.LocalFireDepartment,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "$streak semanas consecutivas",
-                    style = MaterialTheme.typography.titleSmall,
+                    streak.toString(),
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    if (streak == 1) "semana consecutiva" else "semanas consecutivas",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                 )
             }
         }
-    }
-
-    Spacer(Modifier.height(18.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = {
-            val previous = month.minusMonths(1)
-            onMonthChange(previous.year, previous.monthValue)
-        }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mes anterior")
-        }
+        Spacer(Modifier.height(16.dp))
         Text(
-            text = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.forLanguageTag("es")))
+            text = month
+                .format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.forLanguageTag("es")))
                 .replaceFirstChar { it.uppercase() },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ChalkinInk,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
-        IconButton(onClick = {
-            val next = month.plusMonths(1)
-            onMonthChange(next.year, next.monthValue)
-        }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Mes siguiente")
-        }
-    }
-
-    val monthSessions = countsByDate.entries
-        .filter { YearMonth.from(it.key) == month }
-        .sumOf { it.value }
-    Text(
-        if (monthSessions == 0) "Sin actividad este mes"
-        else "$monthSessions sesión${if (monthSessions == 1) "" else "es"} este mes",
-        style = MaterialTheme.typography.bodySmall,
-        color = ChalkinMuted,
-        modifier = Modifier.padding(bottom = 8.dp),
-    )
-
-    Row(Modifier.fillMaxWidth()) {
-        listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom").forEach {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelSmall,
-                color = ChalkinMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-    Spacer(Modifier.height(4.dp))
-
-    repeat(rows) { row ->
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
-            repeat(7) { column ->
-                val dayNumber = row * 7 + column - offset + 1
-                val date = runCatching { month.atDay(dayNumber) }.getOrNull()
-                val count = date?.let { countsByDate[it] } ?: 0
-                val active = count > 0
-                val today = date == LocalDate.now()
-                val background = when {
-                    count >= 4 -> ChalkinOrange
-                    count == 3 -> Color(0xFFFF8B72)
-                    count == 2 -> Color(0xFFFFB8A8)
-                    count == 1 -> Color(0xFFFFE4DE)
-                    date != null -> Color(0xFFF3F4F6)
-                    else -> Color.Transparent
-                }
-                val contentColor = when {
-                    count >= 4 -> Color.White
-                    active -> ChalkinInk
-                    else -> ChalkinMuted
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(42.dp)
-                        .padding(2.dp)
-                        .background(background, RoundedCornerShape(6.dp))
-                        .then(
-                            if (today) {
-                                Modifier.border(2.dp, ChalkinOrange, RoundedCornerShape(6.dp))
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (date != null) {
+            listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom").forEach {
+                Text(
+                    text = it,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ChalkinMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { date ->
+                    val inMonth = YearMonth.from(date) == month
+                    val count = countsByDate[date] ?: 0
+                    val cellLevel = level(count)
+                    val background = when (cellLevel) {
+                        4 -> ChalkinOrange
+                        3 -> Color(0xFFFF8B72)
+                        2 -> Color(0xFFFFB8A8)
+                        1 -> Color(0xFFFFE4DE)
+                        else -> Color(0xFFF3F4F6)
+                    }
+                    val contentColor = if (cellLevel == 4) Color.White else ChalkinInk
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .padding(2.dp)
+                            .alpha(if (inMonth) 1f else 0.4f)
+                            .background(background, RoundedCornerShape(0.dp))
+                            .then(
+                                if (inMonth && date == LocalDate.now()) {
+                                    Modifier.border(2.dp, ChalkinOrange, RoundedCornerShape(0.dp))
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
-                            text = dayNumber.toString(),
-                            style = MaterialTheme.typography.bodySmall,
+                            text = date.dayOfMonth.toString(),
+                            fontSize = 12.sp,
+                            fontWeight = if (cellLevel > 0) FontWeight.Bold else FontWeight.Medium,
                             color = contentColor,
-                            fontWeight = if (active || today) FontWeight.Bold else FontWeight.Normal,
                         )
-                        if (active) {
+                        if (cellLevel > 0) {
                             Box(
                                 Modifier
                                     .align(Alignment.BottomCenter)
                                     .padding(bottom = 4.dp)
                                     .size(4.dp)
                                     .background(
-                                        if (count >= 4) Color.White else ChalkinOrange,
+                                        if (cellLevel == 4) Color.White else ChalkinOrange,
                                         CircleShape,
                                     ),
                             )
@@ -793,91 +1016,74 @@ private fun CalendarSection(
                 }
             }
         }
-    }
-    Spacer(Modifier.height(10.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Menos", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
-        Spacer(Modifier.width(6.dp))
-        listOf(
-            Color(0xFFF3F4F6),
-            Color(0xFFFFE4DE),
-            Color(0xFFFFB8A8),
-            Color(0xFFFF8B72),
-            ChalkinOrange,
-        ).forEach { color ->
-            Box(
-                Modifier
-                    .padding(horizontal = 2.dp)
-                    .size(13.dp)
-                    .background(color, RoundedCornerShape(3.dp)),
-            )
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val previous = month.minusMonths(1)
+                    onMonthChange(previous.year, previous.monthValue)
+                },
+                modifier = Modifier.size(36.dp),
+                shape = RoundedCornerShape(0.dp),
+                border = androidx.compose.foundation.BorderStroke(2.dp, ChalkinOrange),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ChalkinOrange),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = "Mes anterior",
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            OutlinedButton(
+                onClick = {
+                    val next = month.plusMonths(1)
+                    onMonthChange(next.year, next.monthValue)
+                },
+                enabled = month < currentMonth,
+                modifier = Modifier
+                    .size(36.dp)
+                    .alpha(if (month < currentMonth) 1f else 0.3f),
+                shape = RoundedCornerShape(0.dp),
+                border = androidx.compose.foundation.BorderStroke(2.dp, ChalkinOrange),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ChalkinOrange),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Mes siguiente",
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
-        Spacer(Modifier.width(6.dp))
-        Text("Más", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
     }
 }
 
 @Composable
-private fun SessionRow(
-    item: SessionWithAscents,
-    gymName: String,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+private fun AdminLabCard(onOpen: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = formatDate(item.session.date),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ChalkinMuted,
-                )
-                Text(
-                    text = item.session.title?.takeIf { it.isNotBlank() } ?: gymName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                item.session.subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ChalkinMuted,
-                    )
-                }
-                Text(
-                    text = blocksLabel(item.ascents.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ChalkinMuted,
-                )
-            }
-            Text(
-                text = when (item.session.syncState) {
-                    SyncState.SYNCED -> "Sincronizada"
-                    SyncState.ERROR -> "Error"
-                    else -> "Pendiente"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = when (item.session.syncState) {
-                    SyncState.SYNCED -> ChalkinSuccess
-                    SyncState.ERROR -> MaterialTheme.colorScheme.error
-                    else -> ChalkinWarning
-                },
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Hairline()
+        Text(
+            "Chalkin Lab",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = ChalkinInk,
+        )
+        Text(
+            "Abrir",
+            style = MaterialTheme.typography.labelLarge,
+            color = ChalkinOrange,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable(onClick = onOpen),
+        )
     }
 }
 
@@ -974,33 +1180,6 @@ private fun StartSessionDialog(
         },
     )
 }
-
-private fun consecutiveWeeks(dates: List<LocalDate>): Int {
-    if (dates.isEmpty()) return 0
-    val weeks = dates.map {
-        val fields = WeekFields.ISO
-        it.get(fields.weekBasedYear()) to it.get(fields.weekOfWeekBasedYear())
-    }.distinct().sortedWith(compareBy({ it.first }, { it.second }))
-    var best = 1
-    var current = 1
-    for (i in 1 until weeks.size) {
-        val (py, pw) = weeks[i - 1]
-        val (y, w) = weeks[i]
-        val consecutive = (y == py && w == pw + 1) || (y == py + 1 && pw >= 52 && w == 1)
-        current = if (consecutive) current + 1 else 1
-        best = maxOf(best, current)
-    }
-    return best
-}
-
-private fun blocksLabel(count: Int): String =
-    "$count bloque${if (count == 1) "" else "s"}"
-
-private fun formatDate(iso: String): String = runCatching {
-    LocalDate.parse(iso).format(
-        DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es"))
-    )
-}.getOrDefault(iso)
 
 private fun shortDate(iso: String): String = runCatching {
     LocalDate.parse(iso)

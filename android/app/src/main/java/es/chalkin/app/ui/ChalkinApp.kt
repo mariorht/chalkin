@@ -132,6 +132,7 @@ private fun MainNavigation(
                             if (year != null) "wrapped?year=$year" else "wrapped"
                         )
                     },
+                    onOpenSense = { navController.navigate("sense") },
                 )
             }
             composable("me") {

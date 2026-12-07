@@ -227,8 +227,8 @@
     <string name="login_action">Entrar</string>
     <string name="login_error">No se pudo iniciar sesión</string>
     <string name="home_hello">Hola, %1$s</string>
-    <string name="home_start">Iniciar sesión</string>
-    <string name="home_continue">Continuar sesión</string>
+    <string name="home_start">Iniciar actividad</string>
+    <string name="home_continue">Continuar actividad</string>
     <string name="home_pending">Pendiente de sincronizar</string>
     <string name="home_synced">Sincronizada</string>
     <string name="home_no_sessions">Todavía no hay sesiones.</string>

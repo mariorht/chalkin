@@ -43,6 +43,7 @@ data class HomeUiState(
     val wrapped: WrappedSummaryDto? = null,
     val friendRequests: List<FriendshipRequestDto> = emptyList(),
     val weeklyActivity: List<WeekActivity> = emptyList(),
+    val isAdmin: Boolean = false,
 ) {
     fun gymName(gymId: Int?): String =
         gyms.firstOrNull { it.id == gymId }?.name ?: "Entrenamiento en casa"
@@ -84,6 +85,7 @@ class HomeViewModel @Inject constructor(
         val sessions: List<SessionSummaryDto> = emptyList(),
         val wrapped: WrappedSummaryDto? = null,
         val requests: List<FriendshipRequestDto> = emptyList(),
+        val isAdmin: Boolean = false,
         val loaded: Boolean = false,
     )
 
@@ -118,7 +120,11 @@ class HomeViewModel @Inject constructor(
         val dates = counts.keys.mapNotNull {
             runCatching { LocalDate.parse(it) }.getOrNull()
         }.sorted()
-        val weeklyActivity = buildWeeklyActivity(sessionList)
+        val weeklyActivity = buildWeeklyActivity(
+            localSessions = sessionList,
+            remoteSessions = remoteData.sessions,
+            remoteLoaded = remoteData.loaded,
+        )
         HomeUiState(
             username = auth.username(),
             sessions = sessionList,
@@ -135,6 +141,7 @@ class HomeViewModel @Inject constructor(
             wrapped = remoteData.wrapped,
             friendRequests = remoteData.requests,
             weeklyActivity = weeklyActivity,
+            isAdmin = remoteData.isAdmin,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -161,8 +168,9 @@ class HomeViewModel @Inject constructor(
             val allSessions = runCatching { api.sessions(limit = 100) }.getOrDefault(emptyList())
             val wrapped = runCatching { api.wrappedSummary() }.getOrNull()
             val requests = runCatching { api.friendRequests() }.getOrDefault(emptyList())
+            val isAdmin = runCatching { api.adminMe() }.isSuccess
             if (summary != null || competitions.isNotEmpty() || allSessions.isNotEmpty() ||
-                wrapped != null || requests.isNotEmpty()
+                wrapped != null || requests.isNotEmpty() || isAdmin
             ) {
                 remote.value = RemoteHome(
                     stats = summary,
@@ -170,6 +178,7 @@ class HomeViewModel @Inject constructor(
                     sessions = allSessions,
                     wrapped = wrapped,
                     requests = requests,
+                    isAdmin = isAdmin,
                     loaded = true,
                 )
             }
@@ -205,28 +214,71 @@ class HomeViewModel @Inject constructor(
         _startedSession.value = null
     }
 
-    private fun buildWeeklyActivity(sessions: List<SessionWithAscents>): List<WeekActivity> {
+    /**
+     * Weekly totals for the activity chart. Mirrors the web: the server's
+     * sessions are the source of truth and local sessions that have not been
+     * synced yet are added on top, so the chart also works offline.
+     */
+    private fun buildWeeklyActivity(
+        localSessions: List<SessionWithAscents>,
+        remoteSessions: List<SessionSummaryDto>,
+        remoteLoaded: Boolean,
+    ): List<WeekActivity> {
         val today = LocalDate.now()
-        val currentMonday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        val currentMonday = today.with(
+            java.time.temporal.TemporalAdjusters.previousOrSame(
+                java.time.DayOfWeek.MONDAY
+            )
+        )
+        val perDay = mutableMapOf<LocalDate, Pair<Int, Int>>()
+        fun add(date: LocalDate?, sessions: Int, blocks: Int) {
+            if (date == null) return
+            val current = perDay[date] ?: (0 to 0)
+            perDay[date] = (current.first + sessions) to (current.second + blocks)
+        }
+
+        if (remoteLoaded) {
+            remoteSessions.forEach { session ->
+                add(
+                    runCatching { LocalDate.parse(session.date) }.getOrNull(),
+                    sessions = 1,
+                    blocks = session.totalAscents,
+                )
+            }
+            localSessions.filter { it.session.serverId == null }.forEach { item ->
+                add(
+                    runCatching { LocalDate.parse(item.session.date) }.getOrNull(),
+                    sessions = 1,
+                    blocks = item.ascents.size,
+                )
+            }
+        } else {
+            localSessions.forEach { item ->
+                add(
+                    runCatching { LocalDate.parse(item.session.date) }.getOrNull(),
+                    sessions = 1,
+                    blocks = item.ascents.size,
+                )
+            }
+        }
+
         return (7 downTo 0).map { offset ->
             val start = currentMonday.minusWeeks(offset.toLong())
             val end = start.plusDays(6)
-            val inWeek = sessions.filter {
-                val date = runCatching { LocalDate.parse(it.session.date) }.getOrNull()
-                date != null && !date.isBefore(start) && !date.isAfter(end)
-            }
+            val totals = perDay.entries
+                .filter { !it.key.isBefore(start) && !it.key.isAfter(end) }
+                .fold(0 to 0) { acc, entry ->
+                    (acc.first + entry.value.first) to (acc.second + entry.value.second)
+                }
             WeekActivity(
                 label = start.format(
-                    java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("es"))
-                ).removeSuffix("."),
-                sessions = inWeek.size,
-                blocks = inWeek.sumOf { item ->
-                    item.ascents.count {
-                        it.status == es.chalkin.app.data.local.AscentStatus.FLASH ||
-                            it.status == es.chalkin.app.data.local.AscentStatus.SEND ||
-                            it.status == es.chalkin.app.data.local.AscentStatus.REPEAT
-                    }
-                },
+                    java.time.format.DateTimeFormatter.ofPattern(
+                        "d/M",
+                        java.util.Locale.forLanguageTag("es"),
+                    )
+                ),
+                sessions = totals.first,
+                blocks = totals.second,
             )
         }
     }
