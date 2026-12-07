@@ -72,6 +72,7 @@ fun GymEditScreen(
     var showGradeDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<GradeDto?>(null) }
     var showDeleteGym by remember { mutableStateOf(false) }
+    var showMap by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -134,6 +135,12 @@ fun GymEditScreen(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
+        }
+        TextButton(
+            onClick = { showMap = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Elegir en el mapa", color = ChalkinOrange)
         }
         TextButton(
             onClick = {
@@ -337,6 +344,18 @@ fun GymEditScreen(
             )
         }
         Spacer(Modifier.height(30.dp))
+    }
+
+    if (showMap) {
+        GymMapPickerDialog(
+            initialLatitude = state.latitude.replace(',', '.').toDoubleOrNull(),
+            initialLongitude = state.longitude.replace(',', '.').toDoubleOrNull(),
+            onDismiss = { showMap = false },
+            onPick = { lat, lng ->
+                viewModel.setCoordinates(lat, lng)
+                showMap = false
+            },
+        )
     }
 
     if (showDeleteGym) {

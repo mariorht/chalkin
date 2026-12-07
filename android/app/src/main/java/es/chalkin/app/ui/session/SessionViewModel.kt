@@ -200,6 +200,8 @@ class SessionViewModel @Inject constructor(
         notes: String?,
         protocol: String? = null,
         edgeDepthMm: Int? = null,
+        hand: String? = null,
+        grip: String? = null,
         addedWeightKg: Double? = null,
         bodyWeightKg: Double? = null,
     ) {
@@ -214,6 +216,8 @@ class SessionViewModel @Inject constructor(
                 notes = notes,
                 protocol = protocol,
                 edgeDepthMm = edgeDepthMm,
+                hand = hand,
+                grip = grip,
                 addedWeightKg = addedWeightKg,
                 bodyWeightKg = bodyWeightKg,
             )
@@ -231,6 +235,8 @@ class SessionViewModel @Inject constructor(
         notes: String?,
         protocol: String? = null,
         edgeDepthMm: Int? = null,
+        hand: String? = null,
+        grip: String? = null,
         addedWeightKg: Double? = null,
         bodyWeightKg: Double? = null,
     ) {
@@ -238,7 +244,7 @@ class SessionViewModel @Inject constructor(
         viewModelScope.launch {
             sessions.updateExercise(
                 exercise, type, sets, reps, weight, notes,
-                protocol, edgeDepthMm, addedWeightKg, bodyWeightKg,
+                protocol, edgeDepthMm, hand, grip, addedWeightKg, bodyWeightKg,
             )
             sessions.addSenseReps(localId, exercise.localId, captured)
             clearSenseCapture()
@@ -254,6 +260,8 @@ class SessionViewModel @Inject constructor(
                             notes = notes?.takeIf { it.isNotBlank() },
                             protocol = protocol?.takeIf { it.isNotBlank() },
                             edgeDepthMm = edgeDepthMm,
+                            hand = hand,
+                            grip = grip,
                             addedWeightKg = addedWeightKg,
                             bodyWeightKg = bodyWeightKg,
                         ),

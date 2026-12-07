@@ -29,6 +29,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -170,17 +173,65 @@ fun CompetitionDetailScreen(
             )
         } else {
         val weeklyTotals = data.weekly.map { week -> week.sumOf { it.points } }
-        if (weeklyTotals.any { it > 0 }) {
+        var participantId by remember(data.competitionId) { mutableStateOf<Int?>(null) }
+        val participants = data.total
+        val series = if (participantId == null) {
+            weeklyTotals
+        } else {
+            var accumulated = 0
+            data.weekly.map { week ->
+                accumulated += week.firstOrNull { it.userId == participantId }?.points ?: 0
+                accumulated
+            }
+        }
+        val selectedName = participants.firstOrNull { it.userId == participantId }?.username
+        if (participants.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            Text("Puntos por semana", fontWeight = FontWeight.Bold)
+            Text("Progreso por semana", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf<Pair<Int?, String>>(null to "Todos") +
+                    participants.map { it.userId to if (it.isMe) "Tú" else it.username }
+                .forEach { (id, label) ->
+                    Surface(
+                        color = if (participantId == id) {
+                            ChalkinOrange.copy(alpha = 0.16f)
+                        } else {
+                            ChalkinMuted.copy(alpha = 0.10f)
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.clickable { participantId = id },
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (participantId == id) ChalkinOrange else ChalkinMuted,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
-            val maxWeek = weeklyTotals.maxOrNull()?.coerceAtLeast(1) ?: 1
+        }
+        if (series.any { it > 0 } || participantId != null) {
+            if (selectedName != null) {
+                Text(
+                    "Acumulado de $selectedName",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinMuted,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+            val maxWeek = series.maxOrNull()?.coerceAtLeast(1) ?: 1
             Row(
                 modifier = Modifier.fillMaxWidth().height(90.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                weeklyTotals.forEachIndexed { index, total ->
+                series.forEachIndexed { index, total ->
                     Column(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,

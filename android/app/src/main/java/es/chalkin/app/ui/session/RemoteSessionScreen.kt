@@ -231,6 +231,10 @@ fun RemoteSessionScreen(
                         exercise.weight?.let { "$it kg" },
                         exercise.protocol?.takeIf { it.isNotBlank() },
                         exercise.edgeDepthMm?.let { "canto $it mm" },
+                        exercise.hand?.let {
+                            when (it) { "left" -> "izq."; "right" -> "der."; else -> "ambas" }
+                        },
+                        exercise.grip?.let { gripLabel(it) },
                         exercise.addedWeightKg?.let { "+$it kg" },
                         exercise.notes?.takeIf { it.isNotBlank() },
                     ).joinToString(" · ")

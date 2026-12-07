@@ -6,7 +6,10 @@ import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,8 +42,12 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -502,6 +511,11 @@ fun SessionScreen(
                                     exercise.weight?.let { "$it kg" },
                                     exercise.protocol?.takeIf { it.isNotBlank() },
                                     exercise.edgeDepthMm?.let { "canto $it mm" },
+                                    exercise.hand?.let {
+                                        when (it) { "left" -> "izq."; "right" -> "der."; else -> "ambas" }
+                                    },
+                                    exercise.grip?.let { gripLabel(it) },
+
                                     exercise.addedWeightKg?.let { "+$it kg" },
                                     exercise.notes?.takeIf { it.isNotBlank() },
                                 ).joinToString(" · ")
@@ -620,9 +634,9 @@ fun SessionScreen(
                 viewModel.clearSenseCapture()
                 showExerciseDialog = false
             },
-            onSave = { type, sets, reps, weight, notes, protocol, edge, added, body ->
+            onSave = { type, sets, reps, weight, notes, protocol, edge, hand, grip, added, body ->
                 viewModel.addExercise(
-                    type, sets, reps, weight, notes, protocol, edge, added, body,
+                    type, sets, reps, weight, notes, protocol, edge, hand, grip, added, body,
                 )
                 showExerciseDialog = false
             },
@@ -642,10 +656,10 @@ fun SessionScreen(
                 viewModel.clearSenseCapture()
                 editingExercise = null
             },
-            onSave = { type, sets, reps, weight, notes, protocol, edge, added, body ->
+            onSave = { type, sets, reps, weight, notes, protocol, edge, hand, grip, added, body ->
                 viewModel.updateExercise(
                     exercise, type, sets, reps, weight, notes,
-                    protocol, edge, added, body,
+                    protocol, edge, hand, grip, added, body,
                 )
                 editingExercise = null
             },
@@ -965,6 +979,7 @@ private fun durationMinutes(start: Long, end: Long): Long =
     ((end - start) / 60_000).coerceAtLeast(0)
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExerciseDialog(
     exercise: es.chalkin.app.data.local.LocalExerciseEntity?,
@@ -974,7 +989,7 @@ private fun ExerciseDialog(
     onNewSet: () -> Unit,
     onClearSense: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, Int?, String?, Double?, String?, String?, Int?, Double?, Double?) -> Unit,
+    onSave: (String, Int?, String?, Double?, String?, String?, Int?, String?, String?, Double?, Double?) -> Unit,
 ) {
     var type by remember { mutableStateOf(exercise?.exerciseType.orEmpty()) }
     var sets by remember { mutableStateOf(exercise?.sets?.toString().orEmpty()) }
@@ -983,14 +998,47 @@ private fun ExerciseDialog(
     var notes by remember { mutableStateOf(exercise?.notes.orEmpty()) }
     var protocol by remember { mutableStateOf(exercise?.protocol.orEmpty()) }
     var edge by remember { mutableStateOf(exercise?.edgeDepthMm?.toString().orEmpty()) }
+    var hand by remember { mutableStateOf(exercise?.hand.orEmpty()) }
+    var grip by remember { mutableStateOf(exercise?.grip.orEmpty()) }
     var added by remember { mutableStateOf(exercise?.addedWeightKg?.toString().orEmpty()) }
     var body by remember { mutableStateOf(exercise?.bodyWeightKg?.toString().orEmpty()) }
+    LaunchedEffect(sense.reps.size, type, sense.connected) {
+        if (type == "block" && sense.connected && sense.reps.isNotEmpty()) {
+            sense.reps.mapNotNull { it.peakForceKg }.maxOrNull()?.let {
+                weight = "%.1f".format(it)
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (exercise == null) "Añadir ejercicio" else "Editar ejercicio") },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        "pullups" to "Dominadas",
+                        "campus" to "Campus",
+                        "fingerboard" to "Fingerboard",
+                        "block" to "Levantamiento",
+                        "other" to "Otro",
+                    ).forEach { (value, label) ->
+                        AssistChip(
+                            onClick = { type = value },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = if (type == value) ChalkinOrange.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surface,
+                                labelColor = if (type == value) ChalkinOrange else ChalkinInk,
+                            ),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = type,
                     onValueChange = { type = it },
@@ -1021,6 +1069,59 @@ private fun ExerciseDialog(
                     label = { Text("Peso (kg)") },
                     singleLine = true,
                 )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "left" to "Izq.",
+                        "right" to "Der.",
+                        "both" to "Ambas",
+                    ).forEach { (value, label) ->
+                        AssistChip(
+                            onClick = { hand = if (hand == value) "" else value },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = if (hand == value) ChalkinTeal.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surface,
+                                labelColor = if (hand == value) ChalkinTeal else ChalkinInk,
+                            ),
+                        )
+                    }
+                    Box {
+                        var gripMenu by remember { mutableStateOf(false) }
+                        AssistChip(
+                            onClick = { gripMenu = true },
+                            label = {
+                                Text(
+                                    gripLabel(grip),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                        DropdownMenu(
+                            expanded = gripMenu,
+                            onDismissRequest = { gripMenu = false },
+                        ) {
+                            listOf(
+                                "" to "Agarre",
+                                "open" to "Abierta",
+                                "half_crimp" to "Semicrimp",
+                                "full_crimp" to "Crimp",
+                                "pinch" to "Pinza",
+                                "mono" to "Mono",
+                                "two_finger" to "2 dedos",
+                                "other" to "Otra",
+                            ).forEach { (value, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        grip = value
+                                        gripMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = protocol,
@@ -1080,6 +1181,8 @@ private fun ExerciseDialog(
                         notes.trim().takeIf { it.isNotBlank() },
                         protocol.trim().takeIf { it.isNotBlank() },
                         edge.toIntOrNull(),
+                        hand.takeIf { it.isNotBlank() },
+                        grip.takeIf { it.isNotBlank() },
                         added.replace(',', '.').toDoubleOrNull(),
                         body.replace(',', '.').toDoubleOrNull(),
                     )
@@ -1216,4 +1319,16 @@ private fun SenseCaptureSection(
             Text(it, style = MaterialTheme.typography.bodySmall, color = ChalkinOrange)
         }
     }
+}
+
+
+internal fun gripLabel(value: String): String = when (value) {
+    "open" -> "Abierta"
+    "half_crimp" -> "Semicrimp"
+    "full_crimp" -> "Crimp"
+    "pinch" -> "Pinza"
+    "mono" -> "Mono"
+    "two_finger" -> "2 dedos"
+    "other" -> "Otra"
+    else -> "Agarre"
 }
