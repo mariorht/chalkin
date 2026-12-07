@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +87,7 @@ import java.util.Locale
 
 @Composable
 fun HomeScreen(
+    refreshKey: Int = 0,
     onOpenSession: (Long) -> Unit,
     onOpenFeed: () -> Unit,
     onOpenFriends: () -> Unit,
@@ -94,9 +96,16 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose {}
+    }
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) {
+            viewModel.refresh()
+            listState.animateScrollToItem(0)
+        }
     }
     val started by viewModel.startedSession.collectAsStateWithLifecycle()
     var showStart by remember { mutableStateOf(false) }
@@ -109,6 +118,7 @@ fun HomeScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = 20.dp,

@@ -6,6 +6,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -64,20 +67,27 @@ private fun MainNavigation(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
     val fullScreen = route == "wrapped"
+    var homeRefreshKey by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         onRefreshHeader()
         onPauseOrDispose {}
     }
 
-    fun goTop(route: String) {
-        navController.navigate(route) {
+    fun goTop(target: String) {
+        if (target == "home" && route == "home") {
+            homeRefreshKey += 1
+            return
+        }
+        navController.navigate(target) {
+            // Do not restore the saved back stack: tapping a tab must always
+            // land on that tab's root (e.g. Home must not reopen a session).
             popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+                saveState = false
             }
             launchSingleTop = true
-            restoreState = true
         }
     }
+
 
     Scaffold(
         containerColor = ChalkinBackground,
@@ -108,6 +118,7 @@ private fun MainNavigation(
         ) {
             composable("home") {
                 HomeScreen(
+                    refreshKey = homeRefreshKey,
                     onOpenSession = { id -> navController.navigate("session/$id") },
                     onOpenFeed = { goTop("feed") },
                     onOpenFriends = { navController.navigate("friends") },
