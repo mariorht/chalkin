@@ -349,7 +349,8 @@ fun SessionScreen(
                                         leagueTagged = false
                                     }
                                 },
-                                enabled = selectedGrade != null,
+                                enabled = selectedGrade != null &&
+                                    (!leagueTagged || (leagueBlock.toIntOrNull() ?: 0) > 0),
                                 modifier = Modifier.fillMaxWidth().height(54.dp),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
