@@ -101,7 +101,22 @@ class GymEditViewModel @Inject constructor(
                     )
                 }
             }
-            result.onSuccess {
+            result.onSuccess { gym ->
+                if (state.isNew) {
+                    runCatching {
+                        defaultGrades(state.gradingSystem).forEachIndexed { index, grade ->
+                            api.createGrade(
+                                GradeCreateDto(
+                                    gymId = gym.id,
+                                    label = grade.first,
+                                    colorHex = grade.second,
+                                    relativeDifficulty = grade.third,
+                                    order = index,
+                                )
+                            )
+                        }
+                    }
+                }
                 catalog.refresh()
                 _ui.value = _ui.value.copy(saving = false, saved = true)
                 onSaved()
@@ -242,6 +257,35 @@ class GymEditViewModel @Inject constructor(
     fun clearError() {
         _ui.value = _ui.value.copy(error = null)
     }
+
+    private fun defaultGrades(system: String): List<Triple<String, String, Double>> =
+        when (system) {
+            "v-scale" -> listOf(
+                Triple("V0-V1", "#22C55E", 1.0),
+                Triple("V2-V3", "#3B82F6", 3.0),
+                Triple("V4-V5", "#EAB308", 5.0),
+                Triple("V6-V7", "#F97316", 7.0),
+                Triple("V8-V9", "#EF4444", 9.0),
+                Triple("V10+", "#1F2937", 11.0),
+            )
+            "colors" -> listOf(
+                Triple("Blanco", "#FFFFFF", 1.0),
+                Triple("Verde", "#22C55E", 2.0),
+                Triple("Azul", "#3B82F6", 3.0),
+                Triple("Amarillo", "#EAB308", 5.0),
+                Triple("Naranja", "#F97316", 6.0),
+                Triple("Rojo", "#EF4444", 7.0),
+                Triple("Negro", "#1F2937", 9.0),
+                Triple("Rosa", "#EC4899", 11.0),
+            )
+            else -> listOf(
+                Triple("Verde", "#22C55E", 2.0),
+                Triple("Azul", "#3B82F6", 4.0),
+                Triple("Amarillo", "#EAB308", 5.0),
+                Triple("Rojo", "#EF4444", 7.0),
+                Triple("Negro", "#1F2937", 9.0),
+            )
+        }
 
     private fun normalizeColor(value: String): String? {
         val trimmed = value.trim()
