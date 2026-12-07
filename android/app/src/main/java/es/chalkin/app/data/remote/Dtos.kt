@@ -589,3 +589,9 @@ data class DeleteAccountRequest(
     val password: String,
     val confirmation: String,
 )
+
+@Serializable
+data class SuggestionsResponseDto(
+    val users: List<UserSearchResultDto> = emptyList(),
+    @SerialName("has_more") val hasMore: Boolean = false,
+)

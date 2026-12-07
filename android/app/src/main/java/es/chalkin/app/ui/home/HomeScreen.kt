@@ -607,6 +607,17 @@ private fun CalendarSection(
         }
     }
 
+    val monthSessions = countsByDate.entries
+        .filter { YearMonth.from(it.key) == month }
+        .sumOf { it.value }
+    Text(
+        if (monthSessions == 0) "Sin actividad este mes"
+        else "$monthSessions sesión${if (monthSessions == 1) "" else "es"} este mes",
+        style = MaterialTheme.typography.bodySmall,
+        color = ChalkinMuted,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+
     Row(Modifier.fillMaxWidth()) {
         listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom").forEach {
             Text(
@@ -679,6 +690,31 @@ private fun CalendarSection(
                 }
             }
         }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Menos", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
+        Spacer(Modifier.width(6.dp))
+        listOf(
+            Color(0xFFF3F4F6),
+            Color(0xFFFFE4DE),
+            Color(0xFFFFB8A8),
+            Color(0xFFFF8B72),
+            ChalkinOrange,
+        ).forEach { color ->
+            Box(
+                Modifier
+                    .padding(horizontal = 2.dp)
+                    .size(13.dp)
+                    .background(color, RoundedCornerShape(3.dp)),
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("Más", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
     }
 }
 

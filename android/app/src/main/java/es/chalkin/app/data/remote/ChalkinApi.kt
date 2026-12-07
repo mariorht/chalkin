@@ -69,6 +69,9 @@ interface ChalkinApi {
     @GET("api/social/search")
     suspend fun searchUsers(@Query("q") query: String): List<UserSearchResultDto>
 
+    @GET("api/social/search/suggestions")
+    suspend fun friendSuggestions(): SuggestionsResponseDto
+
     @POST("api/social/friends")
     suspend fun sendFriendRequest(@Body body: FriendshipCreateDto): FriendshipRequestDto
 

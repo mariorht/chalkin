@@ -67,7 +67,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001
 ```
 
 La app de debug apunta por defecto a `http://10.0.2.2:8001/`, que es el host
-desde el emulador Android.
+desde el emulador Android. La build de debug se llama **Chalkin Dev** para no
+confundirla con la PWA de `chalkin.es` instalada en el mismo móvil.
 
 Para un móvil físico puedes:
 

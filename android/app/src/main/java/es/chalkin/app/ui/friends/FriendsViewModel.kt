@@ -23,6 +23,7 @@ data class FriendsUiState(
     val query: String = "",
     val searching: Boolean = false,
     val results: List<UserSearchResultDto> = emptyList(),
+    val suggestions: List<UserSearchResultDto> = emptyList(),
     val friends: List<FriendDto> = emptyList(),
     val requests: List<FriendshipRequestDto> = emptyList(),
     val error: String? = null,
@@ -134,12 +135,20 @@ class FriendsViewModel @Inject constructor(
 
     fun reload() {
         viewModelScope.launch {
-            runCatching { api.friends() to api.friendRequests() }
-                .onSuccess { (friends, requests) ->
+            runCatching {
+                Triple(
+                    api.friends(),
+                    api.friendRequests(),
+                    api.friendSuggestions().users
+                        .filter { it.friendshipStatus != "accepted" },
+                )
+            }
+                .onSuccess { (friends, requests, suggestions) ->
                     _ui.value = _ui.value.copy(
                         loading = false,
                         friends = friends,
                         requests = requests,
+                        suggestions = suggestions,
                         actionInProgress = null,
                         error = null,
                     )

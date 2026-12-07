@@ -138,6 +138,27 @@ fun FriendsScreen(
             return@Column
         }
 
+        if (state.query.isBlank() && state.suggestions.isNotEmpty()) {
+            LazyColumn(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
+            ) {
+                item {
+                    SectionKicker("Sugerencias")
+                    Spacer(Modifier.height(8.dp))
+                }
+                items(state.suggestions, key = { "sug-${it.id}" }) { user ->
+                    SearchResultRow(
+                        user = user,
+                        busy = state.actionInProgress == user.id,
+                        onAdd = { viewModel.sendRequest(user.id) },
+                    )
+                    Hairline()
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
         FriendTabs(
             selected = state.tab,
             onSelect = viewModel::selectTab,
