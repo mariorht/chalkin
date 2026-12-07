@@ -24,12 +24,29 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      - name: Reject stale deploy
+        id: stale
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CURRENT=$(git ls-remote https://github.com/${{ github.repository }}.git refs/heads/main | cut -f1)
+          if [ "$CURRENT" != "${{ github.event.workflow_run.head_sha }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Saltando deploy de ${{ github.event.workflow_run.head_sha }}: main es $CURRENT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup WARP for IPv6 support
+        if: steps.stale.outputs.skip != 'true'
         uses: fscarmen/warp-on-actions@v1.3
         with:
           mode: client # Usar modo cliente en lugar de wireguard para evitar problemas de dependencias
 
       - name: Setup SSH key
+        if: steps.stale.outputs.skip != 'true'
         run: |
           mkdir -p ~/.ssh
           echo "${{ secrets.SERVER_SSH_KEY }}" > ~/.ssh/deploy_key
@@ -37,6 +54,7 @@ jobs:
           ssh-keyscan ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
 
       - name: Deploy to server
+        if: steps.stale.outputs.skip != 'true'
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
