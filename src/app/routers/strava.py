@@ -8,9 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, joinedload
 import httpx
+import asyncio
 import io
 import logging
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape
 import re
 import math
 
@@ -72,7 +74,7 @@ async def strava_callback(
     """
     if error:
         # User denied authorization or error occurred
-        return RedirectResponse(url="/static/templates/profile.html?strava_error=denied")
+        return RedirectResponse(url="/profile?strava_error=denied")
     
     if not code or not state:
         raise HTTPException(status_code=400, detail="Missing code or state")
@@ -160,7 +162,7 @@ async def strava_callback(
     db.commit()
     
     # Redirect to profile with success message
-    return RedirectResponse(url="/static/templates/profile.html?strava_connected=true")
+    return RedirectResponse(url="/profile?strava_connected=true")
 
 
 @router.get("/status")
@@ -311,37 +313,62 @@ async def get_valid_token(user_id: int, db: Session) -> str:
 
 def generate_gpx_file(lat: float, lon: float, start_time: datetime, duration: int, activity_name: str, description: str) -> bytes:
     """
-    Generate a simple GPX file with a single point (gym location).
+    Generate a tiny GPX loop around the gym.
+
+    Strava rejects activities with no movement, so the fallback is a small
+    square of roughly 20 m instead of two identical points.
     """
-    # Calculate end time
-    end_time = start_time + timedelta(seconds=duration)
-    
-    # Format times in ISO 8601
-    start_time_str = start_time.strftime("%Y-%m-%dT%H:%M:%SZ")
-    end_time_str = end_time.strftime("%Y-%m-%dT%H:%M:%SZ")
-    
-    gpx_content = f'''<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Chalkin" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
-  <metadata>
-    <name>{activity_name}</name>
-    <desc>{description}</desc>
-    <time>{start_time_str}</time>
-  </metadata>
-  <trk>
-    <name>{activity_name}</name>
-    <type>RockClimbing</type>
-    <trkseg>
-      <trkpt lat="{lat}" lon="{lon}">
-        <time>{start_time_str}</time>
-      </trkpt>
-      <trkpt lat="{lat}" lon="{lon}">
-        <time>{end_time_str}</time>
-      </trkpt>
-    </trkseg>
-  </trk>
-</gpx>'''
-    
-    return gpx_content.encode('utf-8')
+    dlat = 0.00018
+    dlon = 0.00018 / max(0.2, math.cos(math.radians(lat)))
+    points = [
+        (lat, lon),
+        (lat + dlat, lon),
+        (lat + dlat, lon + dlon),
+        (lat, lon + dlon),
+        (lat, lon),
+    ]
+    return generate_gpx_from_points(
+        points,
+        start_time,
+        max(duration, 60),
+        activity_name,
+        description,
+    ).encode('utf-8')
+
+
+async def wait_for_strava_activity(access_token: str, upload_id: int) -> int:
+    """Poll Strava until an uploaded file becomes a real activity."""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for _ in range(20):
+            try:
+                response = await client.get(
+                    f"https://www.strava.com/api/v3/uploads/{upload_id}",
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                response.raise_for_status()
+                data = response.json()
+            except httpx.HTTPError as e:
+                logger.warning("Failed to check Strava upload status: %s", e)
+                raise HTTPException(
+                    status_code=400,
+                    detail="No se pudo comprobar la subida a Strava",
+                )
+
+            activity_id = data.get("activity_id")
+            if activity_id:
+                return int(activity_id)
+            if data.get("error"):
+                logger.warning("Strava upload error: %s", data["error"])
+                raise HTTPException(
+                    status_code=400,
+                    detail="Strava no pudo procesar la actividad",
+                )
+            await asyncio.sleep(1)
+
+    raise HTTPException(
+        status_code=504,
+        detail="Strava sigue procesando la actividad; inténtalo de nuevo en unos segundos",
+    )
 
 
 @router.post("/upload-session/{session_id}")
@@ -433,6 +460,7 @@ async def upload_session_to_strava(
             duration = 3600
         else:
             duration = 3600  # Default 1 hour if no end time
+        duration = max(duration, 60)
         
         # Prepare activity data
         activity_name = session.title or "Sesión de escalada en boulder"
@@ -458,7 +486,12 @@ async def upload_session_to_strava(
             # Generate GPX file with logo shape
             try:
                 # Try to load the simplified logo SVG
-                svg_path = "app/static/icons/logoChalkin_invertido_simple.svg"
+                svg_path = os.path.join(
+                    os.path.dirname(os.path.dirname(__file__)),
+                    "static",
+                    "icons",
+                    "logoChalkin_invertido_simple.svg",
+                )
                 if not os.path.exists(svg_path):
                     raise Exception(f"Logo SVG not found at {svg_path}")
                 
@@ -515,8 +548,10 @@ async def upload_session_to_strava(
                         'data_type': 'gpx',
                         'name': activity_name,
                         'description': activity_description.strip(),
+                        'sport_type': 'RockClimbing',
                         'activity_type': 'RockClimbing',
-                        'private': 1  # Private activity
+                        'visibility': 'only_me',
+                        'external_id': f'chalkin-session-{session.id}',
                     }
                     
                     response = await client.post(
@@ -537,11 +572,17 @@ async def upload_session_to_strava(
                         detail="Failed to upload activity to Strava"
                     )
             
-            # Get activity ID from upload (may need to poll for completion)
+            # Uploads are asynchronous: poll until Strava returns the real
+            # activity id. Never store the upload id as an activity id.
             activity_id = upload_result.get("activity_id")
             if not activity_id:
-                # Upload is processing, use the upload ID temporarily
-                activity_id = upload_result.get("id")
+                upload_id = upload_result.get("id")
+                if not upload_id:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Strava no devolvió un identificador de subida",
+                    )
+                activity_id = await wait_for_strava_activity(access_token, int(upload_id))
             
         else:
             # No coordinates, create activity without GPX
@@ -551,9 +592,9 @@ async def upload_session_to_strava(
                 "start_date_local": start_date_local,
                 "elapsed_time": duration,
                 "description": activity_description.strip(),
-                "trainer": False,
-                "commute": False,
-                "hide_from_home": True
+                "trainer": 0,
+                "commute": 0,
+                "visibility": "only_me"
             }
             
             async with httpx.AsyncClient(timeout=30.0) as client:
@@ -720,19 +761,22 @@ def generate_gpx_from_points(points, start_time: datetime, duration: int, activi
         # Return single point GPX as fallback
         return generate_gpx_file(0, 0, start_time, duration, activity_name, description)
     
-    # Calculate time per point
-    time_per_point = duration / len(points) if len(points) > 1 else duration
+    safe_name = escape(activity_name)
+    safe_description = escape(description)
+
+    # Calculate time per point so the last point lands at the end time.
+    time_per_point = duration / (len(points) - 1) if len(points) > 1 else duration
     
     # Build GPX XML
     gpx_header = f'''<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Chalkin" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
   <metadata>
-    <name>{activity_name}</name>
-    <desc>{description}</desc>
+    <name>{safe_name}</name>
+    <desc>{safe_description}</desc>
     <time>{start_time.strftime("%Y-%m-%dT%H:%M:%SZ")}</time>
   </metadata>
   <trk>
-    <name>{activity_name}</name>
+    <name>{safe_name}</name>
     <type>RockClimbing</type>
     <trkseg>
 '''

@@ -9,8 +9,7 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-val apiBaseUrl = (project.findProperty("chalkinApiUrl") as String?)
-    ?: "http://10.0.2.2:8001/"
+val apiBaseUrl = project.findProperty("chalkinApiUrl") as String?
 
 android {
     namespace = "es.chalkin.app"
@@ -25,12 +24,22 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
-
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
+        debug {
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${apiBaseUrl ?: "http://10.0.2.2:8001/"}\"",
+            )
+        }
         release {
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${apiBaseUrl ?: "https://www.chalkin.es/"}\"",
+            )
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

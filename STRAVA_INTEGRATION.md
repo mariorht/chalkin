@@ -95,20 +95,54 @@ La tabla `strava_connections` almacena:
 - `scope`: Permisos concedidos
 - `created_at` / `updated_at`: Timestamps
 
-## Próximos pasos
+## Subida de sesiones
 
-Para subir entrenamientos a Strava, necesitarás:
+- `POST /api/strava/upload-session/{id}` sube una sesión del usuario.
+- Si el gimnasio tiene coordenadas se genera un GPX con el logo de Chalkin
+  (~50 m) alrededor del gimnasio; si no, se crea una actividad manual.
+- La subida se hace como `RockClimbing`, privada (`visibility=only_me`).
+- Strava procesa los GPX de forma asíncrona: el backend consulta
+  `GET /uploads/{id}` hasta obtener el `activity_id` real. Nunca se guarda el
+  id de la subida como id de actividad.
+- Una sesión ya subida devuelve su enlace existente y no se duplica.
 
-1. **Crear endpoint de subida**: 
-   - POST `/api/strava/upload` para subir archivos GPX/FIT/TCX
-   
-2. **Gestionar tokens expirados**:
-   - Verificar `expires_at` antes de cada petición
-   - Llamar automáticamente a `/api/strava/refresh-token` si está expirado
-   
-3. **Verificar estado de subida**:
-   - Las subidas son asíncronas en Strava
-   - Necesitas consultar el estado periódicamente
+## Checklist para producción
+
+1. **Variables de entorno**
+   - `STRAVA_CLIENT_ID` y `STRAVA_CLIENT_SECRET` reales.
+   - `STRAVA_REDIRECT_URI=https://www.chalkin.es/api/strava/callback`
+     (o el dominio canónico con HTTPS).
+   - `SECRET_KEY` fuerte y **estable**: los tokens de Strava se cifran con ella.
+     Si cambia, todos los usuarios tendrán que reconectar Strava.
+
+2. **Aplicación de Strava**
+   - *Authorization Callback Domain* = `www.chalkin.es` (sin esquema), o el
+     dominio exacto del callback.
+   - La app debe estar en modo que permita autorizar a **todos los usuarios**
+     (no solo al propietario). Si está en Single Player, solo el dueño podrá
+     conectar.
+   - Los usuarios que conectaron antes de añadir `activity:write` deben volver
+     a conectar para conceder el permiso de escritura.
+
+3. **Red y despliegue**
+   - Nginx ya enruta `/api/...` y `/static/...` al backend; el callback HTTPS
+     debe llegar a `chalkin_api`.
+   - El APK de producción debe compilarse con la URL pública:
+     `./gradlew assembleRelease -PchalkinApiUrl=https://www.chalkin.es/`.
+   - El APK actual de pruebas apunta a la API de la LAN.
+
+4. **Prueba real**
+   - Conectar una cuenta Strava de prueba.
+   - Subir una sesión con gimnasio con coordenadas y otra sin coordenadas.
+   - Comprobar que el enlace final abre la actividad correcta y que es privada.
+   - Verificar que la sesión no se duplica al pulsar de nuevo.
+
+## Límites de Strava
+
+- Los tokens de acceso caducan a las 6 h; el backend los renueva solo.
+- Límite de subidas: 100 peticiones cada 15 minutos y 1.000 al día por atleta.
+- El procesado puede tardar unos segundos; la API espera hasta 20 s.
+  Si expira, devuelve un error y no marca la sesión como subida.
 
 ## Ejemplo: Subir una actividad
 
