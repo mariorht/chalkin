@@ -184,7 +184,7 @@ fun MeScreen(
                 modifier = Modifier.padding(vertical = 16.dp),
             )
         } else {
-            recent.take(3).forEach { item ->
+            recent.forEach { item ->
                 FeedRow(item)
             }
         }

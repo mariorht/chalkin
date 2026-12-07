@@ -191,6 +191,34 @@ fun FeedRow(
                             color = Color(0xFF4F6BFF),
                         )
                     }
+                    if (item.activityType == "home") {
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            color = ChalkinMuted.copy(alpha = 0.12f),
+                            shape = CircleShape,
+                        ) {
+                            Text(
+                                "En casa",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ChalkinMuted,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+                item.title?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                item.subtitle?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ChalkinMuted,
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(

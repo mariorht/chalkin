@@ -206,6 +206,8 @@ data class FeedItemDto(
     @SerialName("profile_picture") val profilePicture: String? = null,
     @SerialName("activity_type") val activityType: String? = null,
     @SerialName("gym_name") val gymName: String? = null,
+    val title: String? = null,
+    val subtitle: String? = null,
     val date: String,
     @SerialName("started_at") val startedAt: String? = null,
     @SerialName("ended_at") val endedAt: String? = null,
