@@ -111,3 +111,8 @@ El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
   usando migración destructiva en desarrollo.
 - El servicio BLE en primer plano mantiene la conexión mientras la app está en
   segundo plano; el sensor sigue siendo el mismo cliente BLE de `chalkin_sense`.
+
+
+## Publicar versiones
+
+Consulta `RELEASE.md` para firmar el APK y publicarlo en GitHub Releases con el manifiesto de actualizaciones.

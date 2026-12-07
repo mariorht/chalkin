@@ -64,6 +64,7 @@ import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
+import es.chalkin.app.ui.update.UpdateViewModel
 
 @Composable
 fun ProfileEditScreen(
@@ -72,8 +73,10 @@ fun ProfileEditScreen(
     onLoggedOut: () -> Unit,
     onOpenAdmin: () -> Unit,
     viewModel: ProfileEditViewModel = hiltViewModel(),
+    updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
+    val update by updateViewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showPasswordDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -375,6 +378,65 @@ fun ProfileEditScreen(
                 "Eliminar mi cuenta",
                 color = androidx.compose.ui.graphics.Color(0xFFDC2626),
                 fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Hairline()
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Versión",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Chalkin ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            style = MaterialTheme.typography.bodySmall,
+            color = ChalkinMuted,
+        )
+        Spacer(Modifier.height(8.dp))
+        when {
+            update.checking -> Text(
+                "Buscando actualizaciones…",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+            update.available != null -> {
+                val release = update.available
+                Text(
+                    "Nueva versión ${release?.versionName} disponible.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinOrange,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = updateViewModel::openDialog,
+                    shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinOrange),
+                ) {
+                    Text("Ver actualización", color = ChalkinOrange)
+                }
+            }
+            update.upToDate -> Text(
+                "Estás al día.",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+            update.error != null -> Text(
+                update.error.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        TextButton(
+            onClick = updateViewModel::checkNow,
+            enabled = !update.checking,
+        ) {
+            Text(
+                if (update.checking) "Buscando…" else "Buscar actualización",
+                color = ChalkinOrange,
             )
         }
         Spacer(Modifier.height(30.dp))
