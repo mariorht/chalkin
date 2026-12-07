@@ -831,10 +831,17 @@ private fun SessionRow(
                     color = ChalkinMuted,
                 )
                 Text(
-                    text = gymName,
+                    text = item.session.title?.takeIf { it.isNotBlank() } ?: gymName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
+                item.session.subtitle?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ChalkinMuted,
+                    )
+                }
                 Text(
                     text = blocksLabel(item.ascents.size),
                     style = MaterialTheme.typography.bodySmall,
