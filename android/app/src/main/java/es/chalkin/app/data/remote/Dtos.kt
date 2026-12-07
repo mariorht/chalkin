@@ -665,3 +665,24 @@ data class AscentPatchDto(
     val attempts: Int? = null,
     val notes: String? = null,
 )
+
+@Serializable
+data class StravaStatusDto(
+    val connected: Boolean = false,
+    @SerialName("athlete_id") val athleteId: Long? = null,
+    @SerialName("is_expired") val isExpired: Boolean = false,
+)
+
+@Serializable
+data class StravaConnectDto(
+    @SerialName("auth_url") val authUrl: String = "",
+)
+
+@Serializable
+data class ExercisePatchDto(
+    @SerialName("exercise_type") val exerciseType: String,
+    val sets: Int? = null,
+    val reps: String? = null,
+    val weight: Double? = null,
+    val notes: String? = null,
+)

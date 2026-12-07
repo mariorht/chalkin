@@ -34,6 +34,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,12 +53,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import es.chalkin.app.BuildConfig
 import es.chalkin.app.ui.components.GradientAvatar
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.theme.ChalkinBorder
+import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
 
@@ -83,6 +87,16 @@ fun ProfileEditScreen(
     }
     LaunchedEffect(state.deleted) {
         if (state.deleted) onLoggedOut()
+    }
+    LaunchedEffect(state.stravaAuthUrl) {
+        state.stravaAuthUrl?.let { url ->
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            viewModel.consumeStravaAuthUrl()
+        }
+    }
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshStravaStatus()
+        onPauseOrDispose {}
     }
 
     Column(
@@ -282,6 +296,41 @@ fun ProfileEditScreen(
                 Text("Guardar cambios", fontWeight = FontWeight.Bold)
             }
         }
+        Spacer(Modifier.height(22.dp))
+        Hairline()
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Strava",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (state.stravaConnected) "Cuenta conectada." else "Conecta Strava para subir tus sesiones.",
+            style = MaterialTheme.typography.bodySmall,
+            color = ChalkinMuted,
+        )
+        Spacer(Modifier.height(10.dp))
+        if (state.stravaConnected) {
+            OutlinedButton(
+                onClick = viewModel::disconnectStrava,
+                enabled = !state.stravaBusy,
+                shape = RoundedCornerShape(10.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+            ) {
+                Text("Desconectar Strava", color = ChalkinInk)
+            }
+        } else {
+            OutlinedButton(
+                onClick = viewModel::connectStrava,
+                enabled = !state.stravaBusy,
+                shape = RoundedCornerShape(10.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinOrange),
+            ) {
+                Text("Conectar Strava", color = ChalkinOrange, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
         Spacer(Modifier.height(28.dp))
         Hairline()
         Spacer(Modifier.height(18.dp))

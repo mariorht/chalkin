@@ -23,6 +23,8 @@ data class MeUiState(
     val localSessions: Int = 0,
     val localBlocks: Int = 0,
     val isAdmin: Boolean = false,
+    val invitationLink: String? = null,
+    val invitationBusy: Boolean = false,
     val error: String? = null,
 )
 
@@ -82,5 +84,29 @@ class MeViewModel @Inject constructor(
 
     fun syncNow() {
         syncScheduler.enqueueNow()
+    }
+
+    fun generateInvitation() {
+        _ui.value = _ui.value.copy(invitationBusy = true)
+        viewModelScope.launch {
+            runCatching { api.generateInvitation() }
+                .onSuccess {
+                    val base = es.chalkin.app.BuildConfig.API_BASE_URL.trimEnd('/')
+                    _ui.value = _ui.value.copy(
+                        invitationBusy = false,
+                        invitationLink = base + it.link,
+                    )
+                }
+                .onFailure {
+                    _ui.value = _ui.value.copy(
+                        invitationBusy = false,
+                        error = "No se pudo generar la invitación.",
+                    )
+                }
+        }
+    }
+
+    fun clearInvitation() {
+        _ui.value = _ui.value.copy(invitationLink = null)
     }
 }

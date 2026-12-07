@@ -131,6 +131,33 @@ class SessionViewModel @Inject constructor(
         }
     }
 
+    fun updateExercise(
+        exercise: es.chalkin.app.data.local.LocalExerciseEntity,
+        type: String,
+        sets: Int?,
+        reps: String?,
+        weight: Double?,
+        notes: String?,
+    ) {
+        viewModelScope.launch {
+            sessions.updateExercise(exercise, type, sets, reps, weight, notes)
+            exercise.serverId?.let { id ->
+                runCatching {
+                    api.updateExercise(
+                        id,
+                        es.chalkin.app.data.remote.ExercisePatchDto(
+                            exerciseType = type,
+                            sets = sets,
+                            reps = reps,
+                            weight = weight,
+                            notes = notes?.takeIf { it.isNotBlank() },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
     fun deleteExercise(localId: Long, serverId: Int?) {
         viewModelScope.launch {
             if (serverId != null) {

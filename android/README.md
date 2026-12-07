@@ -32,8 +32,14 @@ Primera vertical funcional:
 - Borrado de cuenta con contraseña y confirmación escrita.
 - Administración para usuarios admin: búsqueda de usuarios y enlaces de
   reseteo, invitaciones, verificación de gimnasios y CRUD de ligas.
-- Edición de sesiones terminadas: reabrir, borrar/editar bloques y mostrar notas.
-- Etiquetado de bloques de liga, paginación del feed y enlace a soporte.
+- Edición de sesiones terminadas: reabrir, borrar/editar bloques y ejercicios,
+  mostrar notas y etiquetar bloques de liga.
+- Invitaciones para cualquier usuario, con copiar/compartir.
+- Strava: estado, conexión, desconexión y subida de sesiones.
+- Dashboard con gráfica de las últimas 8 semanas; feed paginado.
+- Wrapped con año seleccionable desde el resumen del dashboard.
+- Gimnasios: eliminar (admin) y archivar/restaurar grados.
+- Enlace a soporte y ayuda.
 - Tarjeta PNG 1080×1920 de Wrapped para compartir.
 - Perfil editable: nombre, email, gimnasio, foto y cambio de contraseña.
 - Refresh tokens: access de 30 minutos y refresh de 90 días cifrado; la web

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,6 +70,7 @@ fun MeScreen(
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val profile = state.profile
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -235,6 +238,18 @@ fun MeScreen(
             Icon(Icons.Default.Bluetooth, contentDescription = null, tint = ChalkinOrange)
             Spacer(Modifier.width(6.dp))
             Text("Laboratorio Chalkin Sense")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = viewModel::generateInvitation,
+            enabled = !state.invitationBusy,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+        ) {
+            Icon(Icons.Default.PersonAdd, contentDescription = null, tint = ChalkinOrange)
+            Spacer(Modifier.width(6.dp))
+            Text("Invitar a un amigo", color = ChalkinInk)
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(

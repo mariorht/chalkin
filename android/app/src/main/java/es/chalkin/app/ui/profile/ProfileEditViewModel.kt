@@ -42,6 +42,9 @@ data class ProfileEditUiState(
     val deleting: Boolean = false,
     val deleted: Boolean = false,
     val deleteError: String? = null,
+    val stravaConnected: Boolean = false,
+    val stravaBusy: Boolean = false,
+    val stravaAuthUrl: String? = null,
 )
 
 @HiltViewModel
@@ -57,7 +60,11 @@ class ProfileEditViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val gyms = catalog.gyms.first()
-            _ui.value = _ui.value.copy(gyms = gyms)
+            val strava = runCatching { api.stravaStatus() }.getOrNull()
+            _ui.value = _ui.value.copy(
+                gyms = gyms,
+                stravaConnected = strava?.connected == true,
+            )
             runCatching { api.me() }
                 .onSuccess { user ->
                     _ui.value = _ui.value.copy(
@@ -194,6 +201,55 @@ class ProfileEditViewModel @Inject constructor(
                     _ui.value = _ui.value.copy(
                         saving = false,
                         error = error.apiMessage("No se pudo quitar la foto."),
+                    )
+                }
+        }
+    }
+
+    fun refreshStravaStatus() {
+        viewModelScope.launch {
+            runCatching { api.stravaStatus() }
+                .onSuccess { _ui.value = _ui.value.copy(stravaConnected = it.connected) }
+        }
+    }
+
+    fun connectStrava() {
+        _ui.value = _ui.value.copy(stravaBusy = true, error = null)
+        viewModelScope.launch {
+            runCatching { api.stravaConnect() }
+                .onSuccess {
+                    _ui.value = _ui.value.copy(
+                        stravaBusy = false,
+                        stravaAuthUrl = it.authUrl,
+                    )
+                }
+                .onFailure {
+                    _ui.value = _ui.value.copy(
+                        stravaBusy = false,
+                        error = it.apiMessage("No se pudo conectar con Strava."),
+                    )
+                }
+        }
+    }
+
+    fun consumeStravaAuthUrl() {
+        _ui.value = _ui.value.copy(stravaAuthUrl = null)
+    }
+
+    fun disconnectStrava() {
+        _ui.value = _ui.value.copy(stravaBusy = true, error = null)
+        viewModelScope.launch {
+            runCatching { api.stravaDisconnect() }
+                .onSuccess {
+                    _ui.value = _ui.value.copy(
+                        stravaBusy = false,
+                        stravaConnected = false,
+                    )
+                }
+                .onFailure {
+                    _ui.value = _ui.value.copy(
+                        stravaBusy = false,
+                        error = it.apiMessage("No se pudo desconectar Strava."),
                     )
                 }
         }

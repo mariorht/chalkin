@@ -144,6 +144,28 @@ class SessionRepository @Inject constructor(
         dao.deleteExercise(localId)
     }
 
+    suspend fun updateExercise(
+        exercise: LocalExerciseEntity,
+        type: String,
+        sets: Int?,
+        reps: String?,
+        weight: Double?,
+        notes: String?,
+    ) {
+        dao.updateExercise(
+            exercise.copy(
+                exerciseType = type,
+                sets = sets,
+                reps = reps,
+                weight = weight,
+                notes = notes?.takeIf { it.isNotBlank() },
+                syncState = SyncState.PENDING,
+            )
+        )
+        dao.markSessionPending(exercise.sessionLocalId)
+        syncScheduler.enqueue()
+    }
+
     suspend fun finishSession(localId: Long) {
         val current = dao.session(localId)?.session ?: return
         if (current.endedAt != null) return

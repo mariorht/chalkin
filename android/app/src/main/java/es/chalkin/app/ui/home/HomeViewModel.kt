@@ -38,6 +38,7 @@ data class HomeUiState(
     val calendarCounts: Map<String, Int> = emptyMap(),
     val wrapped: WrappedSummaryDto? = null,
     val friendRequests: List<FriendshipRequestDto> = emptyList(),
+    val weeklyActivity: List<WeekActivity> = emptyList(),
 ) {
     fun gymName(gymId: Int?): String =
         gyms.firstOrNull { it.id == gymId }?.name ?: "Entrenamiento en casa"
@@ -54,6 +55,12 @@ data class HomeUiState(
     val maxGrade: String
         get() = summary?.maxGradeLabel ?: summary?.maxGradeEver ?: "—"
 }
+
+data class WeekActivity(
+    val label: String,
+    val sessions: Int,
+    val blocks: Int,
+)
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -105,6 +112,7 @@ class HomeViewModel @Inject constructor(
         val dates = counts.keys.mapNotNull {
             runCatching { LocalDate.parse(it) }.getOrNull()
         }.sorted()
+        val weeklyActivity = buildWeeklyActivity(sessionList)
         HomeUiState(
             username = auth.username(),
             sessions = sessionList,
@@ -117,6 +125,7 @@ class HomeViewModel @Inject constructor(
             calendarCounts = counts,
             wrapped = remoteData.wrapped,
             friendRequests = remoteData.requests,
+            weeklyActivity = weeklyActivity,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -168,6 +177,32 @@ class HomeViewModel @Inject constructor(
 
     fun consumeStartedSession() {
         _startedSession.value = null
+    }
+
+    private fun buildWeeklyActivity(sessions: List<SessionWithAscents>): List<WeekActivity> {
+        val today = LocalDate.now()
+        val currentMonday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        return (7 downTo 0).map { offset ->
+            val start = currentMonday.minusWeeks(offset.toLong())
+            val end = start.plusDays(6)
+            val inWeek = sessions.filter {
+                val date = runCatching { LocalDate.parse(it.session.date) }.getOrNull()
+                date != null && !date.isBefore(start) && !date.isAfter(end)
+            }
+            WeekActivity(
+                label = start.format(
+                    java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("es"))
+                ).removeSuffix("."),
+                sessions = inWeek.size,
+                blocks = inWeek.sumOf { item ->
+                    item.ascents.count {
+                        it.status == es.chalkin.app.data.local.AscentStatus.FLASH ||
+                            it.status == es.chalkin.app.data.local.AscentStatus.SEND ||
+                            it.status == es.chalkin.app.data.local.AscentStatus.REPEAT
+                    }
+                },
+            )
+        }
     }
 
     fun syncNow() {

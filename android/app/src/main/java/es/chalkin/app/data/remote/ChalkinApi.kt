@@ -156,6 +156,12 @@ interface ChalkinApi {
     @DELETE("api/sessions/exercises/{id}")
     suspend fun deleteExercise(@Path("id") id: Int)
 
+    @PATCH("api/sessions/exercises/{id}")
+    suspend fun updateExercise(
+        @Path("id") id: Int,
+        @Body body: ExercisePatchDto,
+    )
+
     @DELETE("api/ascents/{id}")
     suspend fun deleteAscent(@Path("id") id: Int)
 
@@ -170,6 +176,15 @@ interface ChalkinApi {
 
     @POST("api/strava/upload-session/{id}")
     suspend fun uploadSessionToStrava(@Path("id") id: Int): StravaUploadDto
+
+    @GET("api/strava/status")
+    suspend fun stravaStatus(): StravaStatusDto
+
+    @GET("api/strava/connect")
+    suspend fun stravaConnect(): StravaConnectDto
+
+    @DELETE("api/strava/disconnect")
+    suspend fun stravaDisconnect()
 
     @PATCH("api/auth/me")
     suspend fun updateProfile(@Body body: kotlinx.serialization.json.JsonObject): UserDto

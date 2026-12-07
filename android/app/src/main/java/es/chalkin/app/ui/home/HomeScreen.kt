@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -313,6 +314,13 @@ fun HomeScreen(
             Spacer(Modifier.height(22.dp))
         }
 
+        if (state.weeklyActivity.isNotEmpty()) {
+            item {
+                WeeklyActivityChart(state.weeklyActivity)
+                Spacer(Modifier.height(22.dp))
+            }
+        }
+
         item {
             SectionKicker("Tus sesiones")
             Spacer(Modifier.height(8.dp))
@@ -389,6 +397,72 @@ private fun DashboardStat(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
         )
+    }
+}
+
+@Composable
+private fun WeeklyActivityChart(weeks: List<WeekActivity>) {
+    val max = maxOf(
+        1,
+        weeks.maxOfOrNull { maxOf(it.sessions, it.blocks) } ?: 1,
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "Actividad últimas 8 semanas",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(130.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            weeks.forEach { week ->
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(
+                            Modifier
+                                .width(9.dp)
+                                .fillMaxHeight((week.blocks.toFloat() / max).coerceIn(.02f, 1f))
+                                .background(ChalkinOrange, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
+                        )
+                        Box(
+                            Modifier
+                                .width(9.dp)
+                                .fillMaxHeight((week.sessions.toFloat() / max).coerceIn(.02f, 1f))
+                                .background(ChalkinTeal, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(week.label, style = MaterialTheme.typography.labelSmall, color = ChalkinMuted, maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).background(ChalkinOrange, CircleShape))
+            Spacer(Modifier.width(4.dp))
+            Text("Bloques", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(8.dp).background(ChalkinTeal, CircleShape))
+            Spacer(Modifier.width(4.dp))
+            Text("Sesiones", style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${weeks.sumOf { it.blocks }} bloques · ${weeks.sumOf { it.sessions }} sesiones",
+                style = MaterialTheme.typography.labelSmall,
+                color = ChalkinMuted,
+            )
+        }
     }
 }
 

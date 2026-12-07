@@ -105,6 +105,7 @@ fun SessionScreen(
     var renameSubtitle by remember { mutableStateOf("") }
     var showExerciseDialog by remember { mutableStateOf(false) }
     var editingAscent by remember { mutableStateOf<LocalAscentEntity?>(null) }
+    var editingExercise by remember { mutableStateOf<es.chalkin.app.data.local.LocalExerciseEntity?>(null) }
     var showReopen by remember { mutableStateOf(false) }
     var leagueTagged by remember { mutableStateOf(false) }
     var leagueBlock by remember { mutableStateOf("") }
@@ -499,6 +500,13 @@ fun SessionScreen(
                                     )
                                 }
                             }
+                            IconButton(onClick = { editingExercise = exercise }) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "Editar ejercicio",
+                                    tint = ChalkinMuted,
+                                )
+                            }
                             IconButton(
                                 onClick = {
                                     viewModel.deleteExercise(exercise.localId, exercise.serverId)
@@ -577,10 +585,22 @@ fun SessionScreen(
 
     if (showExerciseDialog) {
         ExerciseDialog(
+            exercise = null,
             onDismiss = { showExerciseDialog = false },
             onSave = { type, sets, reps, weight, notes ->
                 viewModel.addExercise(type, sets, reps, weight, notes)
                 showExerciseDialog = false
+            },
+        )
+    }
+
+    editingExercise?.let { exercise ->
+        ExerciseDialog(
+            exercise = exercise,
+            onDismiss = { editingExercise = null },
+            onSave = { type, sets, reps, weight, notes ->
+                viewModel.updateExercise(exercise, type, sets, reps, weight, notes)
+                editingExercise = null
             },
         )
     }
@@ -900,18 +920,19 @@ private fun durationMinutes(start: Long, end: Long): Long =
 
 @Composable
 private fun ExerciseDialog(
+    exercise: es.chalkin.app.data.local.LocalExerciseEntity?,
     onDismiss: () -> Unit,
     onSave: (String, Int?, String?, Double?, String?) -> Unit,
 ) {
-    var type by remember { mutableStateOf("") }
-    var sets by remember { mutableStateOf("") }
-    var reps by remember { mutableStateOf("") }
-    var weight by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf(exercise?.exerciseType.orEmpty()) }
+    var sets by remember { mutableStateOf(exercise?.sets?.toString().orEmpty()) }
+    var reps by remember { mutableStateOf(exercise?.reps.orEmpty()) }
+    var weight by remember { mutableStateOf(exercise?.weight?.toString().orEmpty()) }
+    var notes by remember { mutableStateOf(exercise?.notes.orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Añadir ejercicio") },
+        title = { Text(if (exercise == null) "Añadir ejercicio" else "Editar ejercicio") },
         text = {
             Column {
                 OutlinedTextField(
