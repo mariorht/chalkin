@@ -1030,22 +1030,11 @@ private fun TribePage(data: WrappedDto) {
                             fontSize = 10.5.sp,
                             modifier = Modifier.width(18.dp),
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(
-                                    Palette[index % Palette.size],
-                                    CircleShape,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                person.username.trim().firstOrNull()?.uppercase() ?: "?",
-                                color = Ink,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp,
-                            )
-                        }
+                        es.chalkin.app.ui.components.ProfileAvatar(
+                            username = person.username,
+                            profilePicture = person.profilePicture,
+                            size = 32.dp,
+                        )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             person.username.trim(),
