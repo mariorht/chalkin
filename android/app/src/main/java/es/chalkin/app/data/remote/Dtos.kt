@@ -437,6 +437,7 @@ data class SessionDetailDto(
 @Serializable
 data class ExerciseDetailDto(
     val id: Int,
+    @SerialName("client_uuid") val clientUuid: String? = null,
     @SerialName("exercise_type") val exerciseType: String = "",
     val sets: Int? = null,
     val reps: String? = null,

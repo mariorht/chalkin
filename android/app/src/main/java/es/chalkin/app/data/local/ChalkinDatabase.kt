@@ -175,6 +175,15 @@ interface SessionDao {
     @Query("SELECT localId FROM local_sessions WHERE serverId = :serverId LIMIT 1")
     suspend fun localIdForServerId(serverId: Int): Long?
 
+    @Query("SELECT serverId FROM local_ascents WHERE sessionLocalId = :localId AND serverId IS NOT NULL")
+    suspend fun ascentServerIds(localId: Long): List<Int>
+
+    @Query("SELECT clientUuid FROM local_ascents WHERE sessionLocalId = :localId")
+    suspend fun ascentClientUuids(localId: Long): List<String>
+
+    @Query("SELECT serverId FROM local_exercises WHERE sessionLocalId = :localId AND serverId IS NOT NULL")
+    suspend fun exerciseServerIds(localId: Long): List<Int>
+
     @Query("DELETE FROM local_sessions WHERE localId = :localId")
     suspend fun deleteSession(localId: Long)
 

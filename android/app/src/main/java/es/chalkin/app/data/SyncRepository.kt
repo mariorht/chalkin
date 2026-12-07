@@ -85,15 +85,20 @@ class SyncRepository @Inject constructor(
                     val titleChanged = local.title != summary.title
                     val subtitleChanged = local.subtitle != summary.subtitle
                     val notesChanged = local.notes != summary.notes
-                    if (endedChanged || titleChanged || subtitleChanged || notesChanged) {
-                        dao.updateSession(
-                            local.copy(
-                                endedAt = parseServerTime(summary.endedAt),
-                                title = summary.title,
-                                subtitle = summary.subtitle,
-                                notes = summary.notes,
+                    val ascentsChanged = dao.ascentClientUuids(local.localId).size < summary.totalAscents
+                    if (endedChanged || titleChanged || subtitleChanged || notesChanged || ascentsChanged) {
+                        val detail = runCatching { api.session(summary.id) }.getOrNull()
+                        if (detail != null) {
+                            dao.updateSession(
+                                local.copy(
+                                    endedAt = parseServerTime(detail.endedAt),
+                                    title = detail.title,
+                                    subtitle = detail.subtitle,
+                                    notes = detail.notes,
+                                )
                             )
-                        )
+                            importChildren(local.localId, detail)
+                        }
                     }
                 }
                 return@forEach
@@ -115,10 +120,44 @@ class SyncRepository @Inject constructor(
                     syncState = SyncState.SYNCED,
                 )
             )
-            detail.exercises.forEach { exercise ->
+            importChildren(localId, detail)
+            imported += 1
+        }
+        imported
+    }
+
+    private suspend fun importChildren(
+        localId: Long,
+        detail: es.chalkin.app.data.remote.SessionDetailDto,
+    ) {
+        val ascentServerIds = dao.ascentServerIds(localId).toSet()
+        val ascentUuids = dao.ascentClientUuids(localId).toSet()
+        detail.ascents
+            .filter { it.id !in ascentServerIds && (it.clientUuid == null || it.clientUuid !in ascentUuids) }
+            .forEach { ascent ->
+                dao.insertAscent(
+                    LocalAscentEntity(
+                        clientUuid = ascent.clientUuid ?: "server-ascent-${ascent.id}",
+                        serverId = ascent.id,
+                        sessionLocalId = localId,
+                        gradeId = ascent.gradeId,
+                        status = ascent.status,
+                        attempts = ascent.attempts,
+                        notes = ascent.notes,
+                        competitionId = ascent.competitionId,
+                        competitionBlock = ascent.competitionBlock,
+                        syncState = SyncState.SYNCED,
+                    )
+                )
+            }
+
+        val exerciseServerIds = dao.exerciseServerIds(localId).toSet()
+        detail.exercises
+            .filter { it.id !in exerciseServerIds }
+            .forEach { exercise ->
                 dao.insertExercise(
                     LocalExerciseEntity(
-                        clientUuid = "server-exercise-${exercise.id}",
+                        clientUuid = exercise.clientUuid ?: "server-exercise-${exercise.id}",
                         serverId = exercise.id,
                         sessionLocalId = localId,
                         exerciseType = exercise.exerciseType,
@@ -136,25 +175,6 @@ class SyncRepository @Inject constructor(
                     )
                 )
             }
-            detail.ascents.forEach { ascent ->
-                dao.insertAscent(
-                    LocalAscentEntity(
-                        clientUuid = "server-ascent-${ascent.id}",
-                        serverId = ascent.id,
-                        sessionLocalId = localId,
-                        gradeId = ascent.gradeId,
-                        status = ascent.status,
-                        attempts = ascent.attempts,
-                        notes = ascent.notes,
-                        competitionId = ascent.competitionId,
-                        competitionBlock = ascent.competitionBlock,
-                        syncState = SyncState.SYNCED,
-                    )
-                )
-            }
-            imported += 1
-        }
-        imported
     }
 
     private fun parseServerTime(value: String?): Long? {
