@@ -33,6 +33,20 @@
 
         html, body { height: 100%; }
 
+        body,
+        body.has-app-shell {
+            background: var(--dark) !important;
+            color: white;
+            overflow: hidden;
+            padding: 0 !important;
+        }
+
+        body.has-app-shell .app-header,
+        body.has-app-shell .bottom-nav,
+        body.has-app-shell .android-app-banner {
+            display: none !important;
+        }
+
         .bottom-nav { display: none !important; }
 
         body {
@@ -413,7 +427,7 @@
 
     <script src="/static/js/app-shell.js"></script>
     <script>
-        AppShell.init({ activePage: 'workouts' });
+        AppShell.refreshSession();
 
         const API_URL = '/api';
         const params = new URLSearchParams(window.location.search);
