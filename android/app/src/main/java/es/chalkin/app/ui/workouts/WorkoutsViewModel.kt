@@ -64,6 +64,13 @@ class WorkoutsViewModel @Inject constructor(
                 _started.value = StartWorkoutRequest(workout.id, sessionLocalId, false)
                 return@launch
             }
+            // If there is already an active session (gym or home), attach the
+            // workout to it instead of opening a second one.
+            val active = sessions.activeSession()?.session?.localId
+            if (active != null) {
+                _started.value = StartWorkoutRequest(workout.id, active, false)
+                return@launch
+            }
             val localId = sessions.startSession(
                 gymId = null,
                 activityType = "home",

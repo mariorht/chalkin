@@ -352,8 +352,21 @@
             const workout = workouts.find((item) => item.id === workoutId);
             if (!workout) return;
             button.disabled = true;
-            button.textContent = 'Creando…';
+            button.textContent = 'Preparando…';
             try {
+                // If a session is already active, attach the workout to it.
+                const sessionsResponse = await AppShell.fetchWithAuth(`${API_URL}/sessions?limit=10`);
+                if (sessionsResponse && sessionsResponse.ok) {
+                    const sessions = await sessionsResponse.json();
+                    const active = Array.isArray(sessions)
+                        ? sessions.find((session) => !session.ended_at)
+                        : null;
+                    if (active) {
+                        window.location.href = `/workouts/run?workout=${workout.id}&session=${active.id}`;
+                        return;
+                    }
+                }
+
                 const response = await AppShell.fetchWithAuth(`${API_URL}/sessions`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
