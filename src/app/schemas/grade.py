@@ -3,8 +3,18 @@ Grade schemas for request/response validation.
 """
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 import re
+
+from app.models.board import BoardType, Discipline
+
+
+def _check_discipline(discipline: Discipline, board_type: Optional[BoardType]) -> None:
+    """A board grade needs a board family; other grades must not have one."""
+    if discipline == Discipline.BOARD and board_type is None:
+        raise ValueError("board_type is required for board grades")
+    if discipline != Discipline.BOARD and board_type is not None:
+        raise ValueError("board_type is only valid for board grades")
 
 
 class GradeBase(BaseModel):
@@ -13,6 +23,8 @@ class GradeBase(BaseModel):
     color_hex: Optional[str] = Field(None, max_length=7)
     relative_difficulty: float = Field(..., ge=0, le=15)
     order: int = Field(default=0)
+    discipline: Discipline = Discipline.BOULDER
+    board_type: Optional[BoardType] = None
 
     @field_validator('color_hex')
     @classmethod
@@ -23,6 +35,11 @@ class GradeBase(BaseModel):
         if not re.match(r'^#[0-9A-Fa-f]{6}$', v):
             raise ValueError('color_hex must be in format #RRGGBB')
         return v.upper()
+
+    @model_validator(mode="after")
+    def validate_discipline(self):
+        _check_discipline(self.discipline, self.board_type)
+        return self
 
 
 class GradeCreate(GradeBase):
@@ -36,6 +53,8 @@ class GradeBulkItem(BaseModel):
     color_hex: Optional[str] = Field(None, max_length=7)
     relative_difficulty: float = Field(..., ge=0, le=15)
     order: int = Field(default=0)
+    discipline: Discipline = Discipline.BOULDER
+    board_type: Optional[BoardType] = None
 
     @field_validator('color_hex')
     @classmethod
@@ -45,6 +64,11 @@ class GradeBulkItem(BaseModel):
         if not re.match(r'^#[0-9A-Fa-f]{6}$', v):
             raise ValueError('color_hex must be in format #RRGGBB')
         return v.upper()
+
+    @model_validator(mode="after")
+    def validate_discipline(self):
+        _check_discipline(self.discipline, self.board_type)
+        return self
 
 
 class BulkGradeCreate(BaseModel):
@@ -59,6 +83,8 @@ class GradeUpdate(BaseModel):
     color_hex: Optional[str] = Field(None, max_length=7)
     relative_difficulty: Optional[float] = Field(None, ge=0, le=15)
     order: Optional[int] = None
+    discipline: Optional[Discipline] = None
+    board_type: Optional[BoardType] = None
 
     @field_validator('color_hex')
     @classmethod

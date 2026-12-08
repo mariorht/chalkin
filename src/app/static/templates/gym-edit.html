@@ -616,6 +616,43 @@
         .btn-confirm-delete:hover {
             background: #dc2626;
         }
+
+        .board-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.45rem 0.7rem;
+            border: 1px solid #E5E7EB;
+            border-radius: 999px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .board-chip input {
+            width: auto;
+            padding: 0;
+            border: none;
+            box-shadow: none;
+            accent-color: var(--primary);
+        }
+
+        .form-group input[type="checkbox"] {
+            width: auto;
+            padding: 0;
+            border: none;
+            box-shadow: none;
+            accent-color: var(--primary);
+        }
+
+        .grade-scope {
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--gray);
+            white-space: nowrap;
+        }
     </style>
     <link rel="stylesheet" href="/static/css/flat.css">
 </head>
@@ -665,6 +702,26 @@
                     </div>
 
                     <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:.6rem;">
+                            <input type="checkbox" id="has_rope" name="has_rope" style="width:auto;">
+                            Tiene cuerda (top rope / lead)
+                        </label>
+                        <p class="hint" style="margin-top:.35rem;">Al activarlo se crea una escala francesa (4a–9a) editable.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Placas</label>
+                        <div id="boardChips" style="display:flex;flex-wrap:wrap;gap:.5rem;">
+                            <label class="board-chip"><input type="checkbox" value="kilter"> Kilter</label>
+                            <label class="board-chip"><input type="checkbox" value="moonboard"> MoonBoard</label>
+                            <label class="board-chip"><input type="checkbox" value="tension"> Tension</label>
+                            <label class="board-chip"><input type="checkbox" value="shiny_wall"> Shiny Wall</label>
+                            <label class="board-chip"><input type="checkbox" value="other"> Otra</label>
+                        </div>
+                        <p class="hint" style="margin-top:.35rem;">Solo informativo: Chalkin no se conecta a la placa.</p>
+                    </div>
+
+                    <div class="form-group">
                         <label><svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>Ubicación</label>
                         <div class="map-search-container">
                             <input type="text" id="mapSearch" placeholder="Buscar dirección o nombre del gimnasio...">
@@ -692,6 +749,21 @@
                         <div class="grades-header">
                             <h3>Grados configurados</h3>
                             <button type="button" class="btn-add-grade" onclick="addGrade()">+ Añadir grado</button>
+                        </div>
+
+                        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem;">
+                            <select id="newGradeDiscipline" onchange="toggleNewGradeBoard()" style="padding:.55rem .7rem;border:1px solid #E5E7EB;border-radius:10px;background:white;">
+                                <option value="boulder">Bloque</option>
+                                <option value="rope">Cuerda</option>
+                                <option value="board">Placa</option>
+                            </select>
+                            <select id="newGradeBoard" style="display:none;padding:.55rem .7rem;border:1px solid #E5E7EB;border-radius:10px;background:white;">
+                                <option value="kilter">Kilter</option>
+                                <option value="moonboard">MoonBoard</option>
+                                <option value="tension">Tension</option>
+                                <option value="shiny_wall">Shiny Wall</option>
+                                <option value="other">Otra</option>
+                            </select>
                         </div>
 
                         <div class="grade-labels">
@@ -897,15 +969,79 @@
             }
         }
 
-        function addGrade(color = '#3B82F6', label = '', difficulty = 5, gradeId = null) {
+        function scopeLabel(discipline, boardType) {
+            if (discipline === 'rope') return 'Cuerda';
+            if (discipline === 'board') {
+                return {
+                    kilter: 'Kilter',
+                    moonboard: 'MoonBoard',
+                    tension: 'Tension',
+                    shiny_wall: 'Shiny Wall',
+                    other: 'Otra placa'
+                }[boardType] || 'Placa';
+            }
+            return 'Bloque';
+        }
+
+        function toggleNewGradeBoard() {
+            const discipline = document.getElementById('newGradeDiscipline').value;
+            document.getElementById('newGradeBoard').style.display =
+                discipline === 'board' ? '' : 'none';
+        }
+
+        function setScopeVisible(discipline, boardType, visible) {
+            document.querySelectorAll('.grade-item').forEach(item => {
+                if ((item.dataset.discipline || 'boulder') !== discipline) return;
+                if (discipline === 'board' && item.dataset.boardType !== boardType) return;
+                item.style.display = visible ? '' : 'none';
+                item.querySelectorAll('input, button').forEach(el => {
+                    el.disabled = !visible;
+                });
+            });
+        }
+
+        function syncScopeVisibility() {
+            setScopeVisible(
+                'rope',
+                '',
+                document.getElementById('has_rope').checked
+            );
+            document.querySelectorAll('#boardChips input').forEach(input => {
+                setScopeVisible('board', input.value, input.checked);
+            });
+        }
+
+        document.getElementById('has_rope').addEventListener('change', e => {
+            setScopeVisible('rope', '', e.target.checked);
+        });
+        document.querySelectorAll('#boardChips input').forEach(input => {
+            input.addEventListener('change', () => {
+                setScopeVisible('board', input.value, input.checked);
+            });
+        });
+
+        function addGrade(color = '#3B82F6', label = '', difficulty = 5, gradeId = null, discipline = null, boardType = null) {
             const gradesList = document.getElementById('gradesList');
             const localId = gradeCounter++;
 
+            if (!discipline) {
+                discipline = document.getElementById('newGradeDiscipline').value;
+            }
+            if (discipline === 'board' && !boardType) {
+                boardType = document.getElementById('newGradeBoard').value;
+            }
+            if (discipline !== 'board') {
+                boardType = '';
+            }
+            // A missing colour would render as black in <input type="color">.
+            color = color || '#3B82F6';
+
             const gradeHTML = `
-                <div class="grade-item" id="grade-${localId}" data-grade-id="${gradeId || ''}">
+                <div class="grade-item" id="grade-${localId}" data-grade-id="${gradeId || ''}" data-discipline="${escapeHtml(discipline)}" data-board-type="${escapeHtml(boardType)}">
                     <input type="color" class="grade-color-picker" name="grade_color_${localId}" value="${escapeHtml(color)}">
+                    <span class="grade-scope">${escapeHtml(scopeLabel(discipline, boardType))}</span>
                     <input type="text" name="grade_label_${localId}" placeholder="Nombre del grado" value="${escapeHtml(label)}" required>
-                    <input type="number" class="grade-difficulty" name="grade_difficulty_${localId}" min="1" max="15" value="${escapeHtml(difficulty)}" placeholder="1-15" required>
+                    <input type="number" class="grade-difficulty" name="grade_difficulty_${localId}" min="0" max="15" step="any" value="${escapeHtml(difficulty)}" placeholder="0-15" required>
                     <button type="button" class="btn-remove-grade" onclick="removeGrade(${localId})"><svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px;vertical-align:middle;"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
                 </div>
             `;
@@ -925,10 +1061,14 @@
             const gradeItems = document.querySelectorAll('.grade-item');
 
             gradeItems.forEach((item, index) => {
+                const labelInput = item.querySelector('input[type="text"]');
+                if (labelInput.disabled) return;
                 const color = item.querySelector('input[type="color"]').value;
-                const label = item.querySelector('input[type="text"]').value.trim();
+                const label = labelInput.value.trim();
                 const difficulty = parseInt(item.querySelector('input[type="number"]').value);
                 const existingId = item.dataset.gradeId;
+                const discipline = item.dataset.discipline || 'boulder';
+                const boardType = discipline === 'board' ? (item.dataset.boardType || '') : null;
 
                 if (label) {
                     grades.push({
@@ -936,7 +1076,9 @@
                         label,
                         color_hex: color,
                         relative_difficulty: difficulty,
-                        order: index + 1
+                        order: index + 1,
+                        discipline,
+                        board_type: boardType
                     });
                 }
             });
@@ -973,7 +1115,7 @@
         // Load gym data
         async function loadGym() {
             try {
-                const response = await fetch(`${API_URL}/gyms/${gymId}`, {
+                const response = await fetch(`${API_URL}/gyms/${gymId}?discipline=all`, {
                     headers: {
                         'Authorization': `Bearer ${token}`
                     }
@@ -1005,6 +1147,14 @@
                 // Fill form
                 document.getElementById('name').value = gym.name;
                 document.getElementById('grading_system_type').value = gym.grading_system_type;
+                document.getElementById('has_rope').checked = !!gym.has_rope;
+
+                const activeBoards = new Set(
+                    (gym.boards || []).filter(b => b.is_active !== false).map(b => b.board_type)
+                );
+                document.querySelectorAll('#boardChips input').forEach(input => {
+                    input.checked = activeBoards.has(input.value);
+                });
                 
                 if (gym.location) {
                     document.getElementById('location').value = gym.location;
@@ -1018,12 +1168,29 @@
                 // Load active grades into the form (archived ones are read-only)
                 existingGrades = (gym.grades || []).filter(g => g.is_active !== false);
                 if (existingGrades.length > 0) {
-                    existingGrades.sort((a, b) => a.order - b.order);
+                    const disciplineRank = { boulder: 0, rope: 1, board: 2 };
+                    existingGrades.sort((a, b) => {
+                        const da = disciplineRank[a.discipline || 'boulder'] ?? 3;
+                        const db = disciplineRank[b.discipline || 'boulder'] ?? 3;
+                        if (da !== db) return da - db;
+                        const ba = a.board_type || '';
+                        const bb = b.board_type || '';
+                        if (ba !== bb) return ba.localeCompare(bb);
+                        return a.order - b.order;
+                    });
                     existingGrades.forEach(grade => {
-                        addGrade(grade.color_hex, grade.label, grade.relative_difficulty, grade.id);
+                        addGrade(
+                            grade.color_hex,
+                            grade.label,
+                            grade.relative_difficulty,
+                            grade.id,
+                            grade.discipline || 'boulder',
+                            grade.board_type
+                        );
                     });
                 }
 
+                syncScopeVisibility();
                 initArchived(gym);
 
                 // Initialize map after loading data
@@ -1048,12 +1215,16 @@
                 return;
             }
 
-            // Los nombres de grado deben ser únicos dentro del gimnasio
+            // Los nombres de grado deben ser únicos dentro de la misma escala
             const seen = new Set();
             for (const grade of grades) {
-                const key = grade.label.toLowerCase();
+                const key = [
+                    grade.discipline,
+                    grade.board_type || '',
+                    grade.label.toLowerCase()
+                ].join('|');
                 if (seen.has(key)) {
-                    showAlert('Hay dos grados con el mismo nombre: "' + grade.label + '". Los nombres deben ser únicos.');
+                    showAlert('Hay dos grados con el mismo nombre en la misma escala: "' + grade.label + '".');
                     return;
                 }
                 seen.add(key);
@@ -1066,7 +1237,8 @@
                 location: document.getElementById('location').value || null,
                 latitude: document.getElementById('latitude').value ? parseFloat(document.getElementById('latitude').value) : null,
                 longitude: document.getElementById('longitude').value ? parseFloat(document.getElementById('longitude').value) : null,
-                grading_system_type: document.getElementById('grading_system_type').value
+                grading_system_type: document.getElementById('grading_system_type').value,
+                has_rope: document.getElementById('has_rope').checked
             };
 
             try {
@@ -1085,6 +1257,34 @@
                     throw new Error(error.detail || 'Error al actualizar el gimnasio');
                 }
 
+                // Boards: activate the selected ones first (this seeds their
+                // default scale) and archive the ones removed at the end.
+                const selectedBoards = Array.from(
+                    document.querySelectorAll('#boardChips input:checked')
+                ).map((input) => input.value);
+                const currentBoards = currentGym.boards || [];
+                const activeBoardTypes = new Set(
+                    currentBoards
+                        .filter(b => b.is_active !== false)
+                        .map(b => b.board_type)
+                );
+
+                for (const boardType of selectedBoards) {
+                    if (activeBoardTypes.has(boardType)) continue;
+                    const res = await fetch(`${API_URL}/gyms/${gymId}/boards`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ board_type: boardType })
+                    });
+                    if (!res.ok) {
+                        const error = await res.json().catch(() => ({}));
+                        throw new Error(error.detail || 'Error al añadir la placa');
+                    }
+                }
+
                 // Grades are updated in place, keeping their ids: deleting and
                 // recreating them would orphan (and therefore delete) every
                 // ascent that references them.
@@ -1101,7 +1301,9 @@
                             label: grade.label,
                             color_hex: grade.color_hex,
                             relative_difficulty: grade.relative_difficulty,
-                            order: grade.order
+                            order: grade.order,
+                            discipline: grade.discipline,
+                            board_type: grade.board_type
                         })
                     });
                     if (!res.ok) {
@@ -1124,7 +1326,9 @@
                             label: grade.label,
                             color_hex: grade.color_hex,
                             relative_difficulty: grade.relative_difficulty,
-                            order: grade.order
+                            order: grade.order,
+                            discipline: grade.discipline,
+                            board_type: grade.board_type
                         })
                     });
                     if (!res.ok) {
@@ -1134,9 +1338,27 @@
                 }
 
                 // 3. Removed grades: delete only those no longer in the form.
-                //    The backend refuses (409) if an ascent still uses them.
+                //    Grades of a rope/board that has just been switched off are
+                //    archived by the backend instead, so they can be restored.
                 const keptIds = new Set(grades.filter(g => g.id).map(g => g.id));
-                const removed = existingGrades.filter(g => !keptIds.has(g.id));
+                const ropeEnabled = document.getElementById('has_rope').checked;
+                const selectedBoardTypes = new Set(
+                    Array.from(
+                        document.querySelectorAll('#boardChips input:checked')
+                    ).map(input => input.value)
+                );
+                const removed = existingGrades.filter(grade => {
+                    if (keptIds.has(grade.id)) return false;
+                    const discipline = grade.discipline || 'boulder';
+                    if (discipline === 'rope' && !ropeEnabled) return false;
+                    if (
+                        discipline === 'board' &&
+                        !selectedBoardTypes.has(grade.board_type)
+                    ) {
+                        return false;
+                    }
+                    return true;
+                });
 
                 for (const grade of removed) {
                     const res = await fetch(`${API_URL}/grades/${grade.id}`, {
@@ -1153,6 +1375,24 @@
                     if (!res.ok && res.status !== 204) {
                         const error = await res.json().catch(() => ({}));
                         throw new Error(error.detail || 'Error al borrar el grado "' + grade.label + '"');
+                    }
+                }
+
+                // 4. Boards removed from the gym: archive them (and their grades)
+                const removedBoards = currentBoards.filter(
+                    b => b.is_active !== false && !selectedBoards.includes(b.board_type)
+                );
+                for (const board of removedBoards) {
+                    const res = await fetch(
+                        `${API_URL}/gyms/${gymId}/boards/${board.id}`,
+                        {
+                            method: 'DELETE',
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        }
+                    );
+                    if (!res.ok && res.status !== 204) {
+                        const error = await res.json().catch(() => ({}));
+                        throw new Error(error.detail || 'Error al quitar la placa');
                     }
                 }
 

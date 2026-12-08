@@ -10,6 +10,8 @@ import es.chalkin.app.data.remote.ChalkinApi
 import es.chalkin.app.data.remote.GradeCreateDto
 import es.chalkin.app.data.remote.GradeDto
 import es.chalkin.app.data.remote.GradeUpdateDto
+import es.chalkin.app.data.remote.GymBoardCreateDto
+import es.chalkin.app.data.remote.GymBoardDto
 import es.chalkin.app.data.remote.GymCreateDto
 import es.chalkin.app.data.remote.GymUpdateDto
 import javax.inject.Inject
@@ -27,6 +29,9 @@ data class GymEditUiState(
     val longitude: String = "",
     val gradingSystem: String = "colors",
     val preset: String = "extended",
+    val hasRope: Boolean = false,
+    val boards: List<GymBoardDto> = emptyList(),
+    val selectedBoards: Set<String> = emptySet(),
     val grades: List<GradeDto> = emptyList(),
     val error: String? = null,
     val saved: Boolean = false,
@@ -54,6 +59,7 @@ class GymEditViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { api.gym(gymId) }
                 .onSuccess { gym ->
+                    val boards = gym.boards.filter { it.isActive }
                     _ui.value = _ui.value.copy(
                         loading = false,
                         isNew = false,
@@ -62,6 +68,9 @@ class GymEditViewModel @Inject constructor(
                         latitude = gym.latitude?.toString().orEmpty(),
                         longitude = gym.longitude?.toString().orEmpty(),
                         gradingSystem = gym.gradingSystemType ?: "colors",
+                        hasRope = gym.hasRope,
+                        boards = boards,
+                        selectedBoards = boards.map { it.boardType }.toSet(),
                         grades = gym.grades.sortedBy { it.order },
                     )
                 }
@@ -88,6 +97,16 @@ class GymEditViewModel @Inject constructor(
         _ui.value = _ui.value.copy(gradingSystem = value)
     }
 
+    fun setHasRope(value: Boolean) {
+        _ui.value = _ui.value.copy(hasRope = value)
+    }
+
+    fun toggleBoard(boardType: String) {
+        val selected = _ui.value.selectedBoards.toMutableSet()
+        if (!selected.add(boardType)) selected.remove(boardType)
+        _ui.value = _ui.value.copy(selectedBoards = selected)
+    }
+
     fun setPreset(value: String) {
         _ui.value = _ui.value.copy(preset = value)
     }
@@ -109,6 +128,7 @@ class GymEditViewModel @Inject constructor(
                             latitude = state.latitude.replace(',', '.').toDoubleOrNull(),
                             longitude = state.longitude.replace(',', '.').toDoubleOrNull(),
                             gradingSystemType = state.gradingSystem,
+                            hasRope = state.hasRope,
                         )
                     )
                 } else {
@@ -120,13 +140,41 @@ class GymEditViewModel @Inject constructor(
                             latitude = state.latitude.replace(',', '.').toDoubleOrNull(),
                             longitude = state.longitude.replace(',', '.').toDoubleOrNull(),
                             gradingSystemType = state.gradingSystem,
+                            hasRope = state.hasRope,
                         ),
                     )
                 }
             }
             result.onSuccess { gym ->
+                // Boards are information only; the backend seeds each board's
+                // default scale. Sync the selection before creating grades.
+                val boardsResult = runCatching {
+                    state.selectedBoards.forEach { boardType ->
+                        val exists = state.boards.any {
+                            it.isActive && it.boardType == boardType
+                        }
+                        if (!exists) {
+                            api.createGymBoard(gym.id, GymBoardCreateDto(boardType))
+                        }
+                    }
+                    state.boards.filter { it.isActive }.forEach { board ->
+                        if (board.boardType !in state.selectedBoards) {
+                            api.deleteGymBoard(gym.id, board.id)
+                        }
+                    }
+                }
+                if (boardsResult.isFailure) {
+                    _ui.value = _ui.value.copy(
+                        saving = false,
+                        error = boardsResult.exceptionOrNull()?.apiMessage(
+                            "No se pudieron guardar las placas."
+                        ) ?: "No se pudieron guardar las placas.",
+                    )
+                    return@onSuccess
+                }
+
                 if (state.isNew) {
-                    runCatching {
+                    val gradesResult = runCatching {
                         defaultGrades(state.gradingSystem, state.preset).forEachIndexed { index, grade ->
                             api.createGrade(
                                 GradeCreateDto(
@@ -138,6 +186,15 @@ class GymEditViewModel @Inject constructor(
                                 )
                             )
                         }
+                    }
+                    if (gradesResult.isFailure) {
+                        _ui.value = _ui.value.copy(
+                            saving = false,
+                            error = gradesResult.exceptionOrNull()?.apiMessage(
+                                "El gimnasio se creó, pero no sus grados."
+                            ) ?: "El gimnasio se creó, pero no sus grados.",
+                        )
+                        return@onSuccess
                     }
                 }
                 catalog.refresh()
@@ -152,7 +209,13 @@ class GymEditViewModel @Inject constructor(
         }
     }
 
-    fun addGrade(label: String, color: String, difficulty: String) {
+    fun addGrade(
+        label: String,
+        color: String,
+        difficulty: String,
+        discipline: String = "boulder",
+        boardType: String? = null,
+    ) {
         val state = _ui.value
         if (state.isNew || gymId <= 0) {
             _ui.value = state.copy(error = "Guarda el gimnasio antes de añadir grados.")
@@ -161,6 +224,10 @@ class GymEditViewModel @Inject constructor(
         val value = difficulty.replace(',', '.').toDoubleOrNull()
         if (label.isBlank() || value == null) {
             _ui.value = state.copy(error = "Indica nombre y dificultad del grado.")
+            return
+        }
+        if (discipline == "board" && boardType.isNullOrBlank()) {
+            _ui.value = state.copy(error = "Elige la placa del grado.")
             return
         }
         _ui.value = state.copy(saving = true, error = null)
@@ -173,6 +240,8 @@ class GymEditViewModel @Inject constructor(
                         colorHex = normalizeColor(color),
                         relativeDifficulty = value,
                         order = state.grades.size,
+                        discipline = discipline,
+                        boardType = boardType.takeIf { discipline == "board" },
                     )
                 )
             }.onSuccess { grade ->
@@ -206,6 +275,8 @@ class GymEditViewModel @Inject constructor(
                         colorHex = normalizeColor(color),
                         relativeDifficulty = value,
                         order = grade.order,
+                        discipline = grade.discipline,
+                        boardType = grade.boardType,
                     ),
                 )
             }.onSuccess { updated ->

@@ -193,6 +193,46 @@
             margin-bottom: 1rem;
         }
 
+        .discipline-selector {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .discipline-btn {
+            border: 1px solid #E5E7EB;
+            background: white;
+            color: var(--dark);
+            border-radius: 999px;
+            padding: 0.45rem 0.85rem;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        .discipline-btn.selected {
+            background: var(--dark);
+            color: white;
+            border-color: var(--dark);
+        }
+
+        .board-fields {
+            display: grid;
+            gap: 0.6rem;
+            margin-bottom: 1rem;
+        }
+
+        .board-fields input,
+        .board-fields select {
+            width: 100%;
+            padding: 0.65rem 0.75rem;
+            border: 1px solid #E5E7EB;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            background: white;
+        }
+
         .grades-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
@@ -1149,7 +1189,20 @@
         <div class="session-actions" id="sessionActions"></div>
 
         <section class="grade-selector" id="gradeSelector">
-            <h2>Registrar bloque</h2>
+            <h2>Registrar actividad</h2>
+
+            <div class="discipline-selector" id="disciplineSelector">
+                <button type="button" class="discipline-btn selected" data-discipline="boulder">Bloque</button>
+                <button type="button" class="discipline-btn" data-discipline="rope" id="ropeDisciplineBtn" style="display:none;">Cuerda</button>
+                <button type="button" class="discipline-btn" data-discipline="board" id="boardDisciplineBtn" style="display:none;">Placa</button>
+            </div>
+
+            <div class="board-fields hidden" id="boardFields">
+                <select id="boardTypeSelect"></select>
+                <input type="text" id="climbName" maxlength="200" placeholder="Nombre del bloque de la placa">
+                <input type="number" id="angleInput" min="-45" max="90" step="1" inputmode="numeric" placeholder="Ángulo de la pared (ej. 30°)">
+            </div>
+
             <div class="grades-grid" id="gradesGrid">
                 <div class="loading">Cargando grados...</div>
             </div>
@@ -1174,7 +1227,7 @@
             </div>
             
             <button class="add-btn" id="addAscentBtn" disabled>
-                + Añadir bloque
+                + Añadir
             </button>
 
             <!-- Etiqueta de liga: solo si hay una competición en este gimnasio -->
@@ -1196,11 +1249,11 @@
 
         <section class="ascents-section">
             <div class="ascents-header">
-                <h2 id="ascentsTitle">Bloques de hoy</h2>
+                <h2 id="ascentsTitle">Actividad de hoy</h2>
             </div>
             <div id="ascentsList">
                 <div class="empty-ascents">
-                    Aún no has registrado ningún bloque
+                    Aún no has registrado ninguna actividad
                 </div>
             </div>
         </section>
@@ -1318,8 +1371,12 @@
         let session = null;
         let grades = [];
         let ascents = [];
+        let gymBoards = [];
+        let gymHasRope = false;
         let selectedGradeId = null;
         let selectedStatus = 'send';
+        let selectedDiscipline = 'boulder';
+        let selectedBoardType = null;
         let startTime = null;
         let isSessionEnded = false;
         let isEditMode = false;
@@ -1511,7 +1568,7 @@
             document.getElementById('timerContainer').classList.add('hidden');
             document.getElementById('gradeSelector').classList.add('hidden');
             document.getElementById('bottomBar').classList.add('hidden');
-            document.getElementById('ascentsTitle').textContent = 'Bloques registrados';
+            document.getElementById('ascentsTitle').textContent = 'Actividad registrada';
             document.getElementById('summarySection').classList.remove('hidden');
         }
 
@@ -1523,7 +1580,7 @@
             document.getElementById('timerContainer').classList.remove('hidden');
             document.getElementById('gradeSelector').classList.remove('hidden');
             document.getElementById('bottomBar').classList.remove('hidden');
-            document.getElementById('ascentsTitle').textContent = 'Bloques de hoy';
+            document.getElementById('ascentsTitle').textContent = 'Actividad de hoy';
             document.getElementById('summarySection').classList.add('hidden');
             document.getElementById('sessionActions').style.display = 'none';
         }
@@ -1536,7 +1593,7 @@
             document.getElementById('timerContainer').classList.add('hidden');
             document.getElementById('gradeSelector').classList.add('hidden');
             document.getElementById('bottomBar').classList.add('hidden');
-            document.getElementById('ascentsTitle').textContent = 'Bloques registrados';
+            document.getElementById('ascentsTitle').textContent = 'Actividad registrada';
             document.getElementById('summarySection').classList.remove('hidden');
             document.getElementById('sessionActions').style.display = 'flex';
             
@@ -1696,40 +1753,121 @@
 
         async function loadGrades(gymId) {
             try {
-                const response = await fetch(`${API_URL}/gyms/${gymId}/grades`);
+                const response = await fetch(`${API_URL}/gyms/${gymId}?discipline=all`);
+                const gym = await response.json();
                 // Keep every grade in `grades` so old ascents can still show
                 // their colour and label, but only active ones are selectable.
-                grades = await response.json();
-                const selectable = grades.filter(g => g.is_active !== false);
-                
-                // Render grade selector (hidden initially for ended sessions)
-                const container = document.getElementById('gradesGrid');
-                
-                if (selectable.length === 0) {
-                    container.innerHTML = '<p>No hay grados configurados</p>';
-                    return;
-                }
-                
-                container.innerHTML = selectable.map(grade => `
-                    <button type="button" class="grade-btn" 
-                            data-grade-id="${grade.id}"
-                            style="background: ${escapeHtml(grade.color_hex || '#666')}">
-                        <span class="grade-name">${escapeHtml(grade.label)}</span>
-                    </button>
-                `).join('');
-                
-                // Add click handlers
-                document.querySelectorAll('.grade-btn').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        document.querySelectorAll('.grade-btn').forEach(b => b.classList.remove('selected'));
-                        btn.classList.add('selected');
-                        selectedGradeId = parseInt(btn.dataset.gradeId);
-                        updateAddButton();
-                    });
-                });
+                grades = gym.grades || [];
+                gymBoards = (gym.boards || []).filter(b => b.is_active !== false);
+                gymHasRope = !!gym.has_rope;
+
+                setupDisciplineSelector();
+                renderGrades();
             } catch (error) {
                 console.error('Error loading grades:', error);
             }
+        }
+
+        function boardLabel(boardType) {
+            return {
+                kilter: 'Kilter Board',
+                moonboard: 'MoonBoard',
+                tension: 'Tension',
+                shiny_wall: 'Shiny Wall',
+                other: 'Otra placa'
+            }[boardType] || 'Placa';
+        }
+
+        function setupDisciplineSelector() {
+            const ropeBtn = document.getElementById('ropeDisciplineBtn');
+            const boardBtn = document.getElementById('boardDisciplineBtn');
+            const hasRope = gymHasRope && grades.some(
+                g => g.discipline === 'rope' && g.is_active !== false
+            );
+            const boardGrades = grades.filter(g => g.discipline === 'board' && g.is_active !== false);
+            const boardTypes = Array.from(new Set(boardGrades.map(g => g.board_type)));
+
+            ropeBtn.style.display = hasRope ? '' : 'none';
+            boardBtn.style.display = boardTypes.length > 0 ? '' : 'none';
+
+            const select = document.getElementById('boardTypeSelect');
+            select.innerHTML = boardTypes.map(type => {
+                const board = gymBoards.find(b => b.board_type === type);
+                return `<option value="${escapeHtml(type)}">${escapeHtml(boardLabel(type))}${board ? '' : ' (archivada)'}</option>`;
+            }).join('');
+            selectedBoardType = boardTypes[0] || null;
+
+            document.querySelectorAll('.discipline-btn').forEach(btn => {
+                btn.onclick = () => {
+                    if (btn.style.display === 'none') return;
+                    selectedDiscipline = btn.dataset.discipline;
+                    selectedGradeId = null;
+                    document.querySelectorAll('.discipline-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    const boardFields = document.getElementById('boardFields');
+                    boardFields.classList.toggle('hidden', selectedDiscipline !== 'board');
+                    const leagueToggle = document.getElementById('leagueToggle');
+                    if (leagueToggle) {
+                        leagueToggle.style.display =
+                            selectedDiscipline === 'boulder' ? '' : 'none';
+                    }
+                    if (selectedDiscipline === 'board') {
+                        selectedBoardType = select.value || selectedBoardType;
+                    }
+                    renderGrades();
+                    updateAddButton();
+                };
+            });
+
+            select.onchange = () => {
+                selectedBoardType = select.value;
+                selectedGradeId = null;
+                renderGrades();
+                updateAddButton();
+            };
+
+            // If the current discipline is no longer available, fall back.
+            if (selectedDiscipline === 'rope' && !hasRope) selectedDiscipline = 'boulder';
+            if (selectedDiscipline === 'board' && boardTypes.length === 0) selectedDiscipline = 'boulder';
+
+            document.querySelectorAll('.discipline-btn').forEach(btn => {
+                btn.classList.toggle('selected', btn.dataset.discipline === selectedDiscipline);
+            });
+            document.getElementById('boardFields').classList.toggle(
+                'hidden', selectedDiscipline !== 'board'
+            );
+        }
+
+        function renderGrades() {
+            const container = document.getElementById('gradesGrid');
+            const selectable = grades.filter(grade => {
+                if (grade.is_active === false) return false;
+                if ((grade.discipline || 'boulder') !== selectedDiscipline) return false;
+                if (selectedDiscipline === 'board' && grade.board_type !== selectedBoardType) return false;
+                return true;
+            });
+
+            if (selectable.length === 0) {
+                container.innerHTML = '<p>No hay grados configurados para esta disciplina</p>';
+                return;
+            }
+
+            container.innerHTML = selectable.map(grade => `
+                <button type="button" class="grade-btn"
+                        data-grade-id="${grade.id}"
+                        style="background: ${escapeHtml(grade.color_hex || '#666')}">
+                    <span class="grade-name">${escapeHtml(grade.label)}</span>
+                </button>
+            `).join('');
+
+            document.querySelectorAll('.grade-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.grade-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    selectedGradeId = parseInt(btn.dataset.gradeId);
+                    updateAddButton();
+                });
+            });
         }
 
         async function loadAscents() {
@@ -1756,7 +1894,7 @@
             const container = document.getElementById('ascentsList');
             
             if (ascents.length === 0) {
-                container.innerHTML = '<div class="empty-ascents">No se registraron bloques en esta sesión</div>';
+                container.innerHTML = '<div class="empty-ascents">No se registró actividad en esta sesión</div>';
                 return;
             }
             
@@ -1781,13 +1919,30 @@
                 const showDelete = isOwnSession && (!isSessionEnded || isEditMode);
                 const deleteBtn = showDelete ? `<button class="ascent-delete" onclick="deleteAscent(${ascent.id})"><svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>` : '';
                 
+                // Discipline-specific label: boulders keep the grade, rope
+                // shows its French grade and boards show name, grade and angle.
+                const discipline = grade.discipline || 'boulder';
+                let detailLabel = grade.label || 'Grado';
+                if (discipline === 'rope') {
+                    detailLabel = 'Cuerda · ' + (grade.label || 'Grado');
+                } else if (discipline === 'board') {
+                    const boardFamily = ascent.board_type || grade.board_type;
+                    const parts = [boardLabel(boardFamily)];
+                    if (ascent.climb_name) parts.push('“' + ascent.climb_name + '”');
+                    parts.push(grade.label || 'Grado');
+                    if (ascent.angle !== null && ascent.angle !== undefined) {
+                        parts.push(`${ascent.angle}°`);
+                    }
+                    detailLabel = parts.join(' · ');
+                }
+
                 return `
                     <div class="ascent-item">
                         <div class="ascent-grade" style="background: ${escapeHtml(grade.color_hex || '#666')}">
                             ${escapeHtml(grade.label || '?')}
                         </div>
                         <div class="ascent-info">
-                            <div class="grade-label">${escapeHtml(grade.label || 'Grado')} ${leagueBadge}</div>
+                            <div class="grade-label">${escapeHtml(detailLabel)} ${leagueBadge}</div>
                             <div class="time">${time}</div>
                         </div>
                         <div class="ascent-status">${statusIcon}</div>
@@ -1804,16 +1959,28 @@
             
             let maxGradeLabel = '-';
             let maxDifficulty = 0;
-            
+            let fallbackLabel = null;
+
             ascents.forEach(ascent => {
                 if (ascent.status !== 'repeat' && ascent.status !== 'project') {
                     const grade = grades.find(g => g.id === ascent.grade_id);
-                    if (grade && grade.relative_difficulty > maxDifficulty) {
-                        maxDifficulty = grade.relative_difficulty;
-                        maxGradeLabel = grade.label;
+                    if (!grade) return;
+                    const discipline = grade.discipline || 'boulder';
+                    if (discipline === 'boulder') {
+                        if (grade.relative_difficulty > maxDifficulty) {
+                            maxDifficulty = grade.relative_difficulty;
+                            maxGradeLabel = grade.label;
+                        }
+                    } else if (!fallbackLabel) {
+                        fallbackLabel = discipline === 'rope'
+                            ? 'Cuerda ' + grade.label
+                            : boardLabel(grade.board_type) + ' ' + grade.label;
                     }
                 }
             });
+            if (maxGradeLabel === '-' && fallbackLabel) {
+                maxGradeLabel = fallbackLabel;
+            }
             
             document.getElementById('totalAscents').textContent = total;
             document.getElementById('totalFlashes').textContent = flashes;
@@ -1849,6 +2016,13 @@
             
             container.innerHTML = sortedGrades.map(({ grade, counts }) => {
                 const total = counts.flash + counts.send + counts.repeat + counts.project;
+                const discipline = grade.discipline || 'boulder';
+                const prefix = discipline === 'rope'
+                    ? 'Cuerda · '
+                    : discipline === 'board'
+                        ? `${boardLabel(grade.board_type)} · `
+                        : '';
+                const detailName = prefix + (grade.label || 'Grado');
                 let details = [];
                 if (counts.flash > 0) details.push(`${counts.flash} <svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;color:#F59E0B;display:inline-block;vertical-align:middle;"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>`);
                 if (counts.send > 0) details.push(`${counts.send} <svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;color:#22C55E;display:inline-block;vertical-align:middle;"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`);
@@ -1861,8 +2035,8 @@
                             ${escapeHtml(grade.label || '?')}
                         </div>
                         <div class="grade-info">
-                            <div class="grade-name">${escapeHtml(grade.label || 'Grado')}</div>
-                            <div class="grade-count">${total} bloque${total !== 1 ? 's' : ''} • ${details.join(' ')}</div>
+                            <div class="grade-name">${escapeHtml(detailName)}</div>
+                            <div class="grade-count">${total} registro${total !== 1 ? 's' : ''} • ${details.join(' ')}</div>
                         </div>
                     </div>
                 `;
@@ -1882,8 +2056,12 @@
         document.querySelector('.status-btn.send').classList.add('selected');
 
         function updateAddButton() {
-            document.getElementById('addAscentBtn').disabled = !selectedGradeId;
+            const boardName = document.getElementById('climbName').value.trim();
+            const needsName = selectedDiscipline === 'board' && !boardName;
+            document.getElementById('addAscentBtn').disabled = !selectedGradeId || needsName;
         }
+
+        document.getElementById('climbName').addEventListener('input', updateAddButton);
 
         document.getElementById('addAscentBtn').addEventListener('click', async () => {
             // Allow adding if session is active OR in edit mode
@@ -1892,6 +2070,10 @@
             const leagueCheckbox = document.getElementById('leagueCheckbox');
             const isLeague = !!(leagueCompetition && leagueCheckbox.checked);
             let blockNumber = null;
+            if (isLeague && selectedDiscipline !== 'boulder') {
+                alert('Solo los bloques del gimnasio pueden puntuar en una liga.');
+                return;
+            }
             if (isLeague) {
                 const raw = document.getElementById('leagueBlock').value;
                 blockNumber = parseInt(raw, 10);
@@ -1903,17 +2085,35 @@
             }
 
             try {
+                const payload = {
+                    grade_id: selectedGradeId,
+                    status: selectedStatus,
+                    competition_id: isLeague ? leagueCompetition.id : null,
+                    competition_block: isLeague ? blockNumber : null
+                };
+
+                if (selectedDiscipline === 'board') {
+                    const name = document.getElementById('climbName').value.trim();
+                    if (!name) {
+                        alert('Escribe el nombre del bloque de la placa.');
+                        return;
+                    }
+                    const angleRaw = document.getElementById('angleInput').value;
+                    payload.board_type = document.getElementById('boardTypeSelect').value;
+                    payload.climb_name = name;
+                    payload.angle = angleRaw === '' ? null : parseInt(angleRaw, 10);
+                }
+
                 const response = await fetchWithAuth(`${API_URL}/sessions/${sessionId}/ascents`, {
                     method: 'POST',
-                    body: JSON.stringify({
-                        grade_id: selectedGradeId,
-                        status: selectedStatus,
-                        competition_id: isLeague ? leagueCompetition.id : null,
-                        competition_block: isLeague ? blockNumber : null
-                    })
+                    body: JSON.stringify(payload)
                 });
 
                 if (response.ok) {
+                    if (selectedDiscipline === 'board') {
+                        document.getElementById('climbName').value = '';
+                        document.getElementById('angleInput').value = '';
+                    }
                     loadAscents();
                     if (isLeague) document.getElementById('leagueBlock').value = '';
                     
@@ -1921,7 +2121,8 @@
                     const btn = document.getElementById('addAscentBtn');
                     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px;vertical-align:middle;margin-right:3px;"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>Añadido!';
                     setTimeout(() => {
-                        btn.textContent = '+ Añadir bloque';
+                        btn.textContent = '+ Añadir';
+                        updateAddButton();
                     }, 1000);
                 } else {
                     const err = await response.json().catch(() => ({}));

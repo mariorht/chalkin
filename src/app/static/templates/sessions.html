@@ -99,7 +99,7 @@
                     <div class="feed-stats">
                         <div class="stat">
                             <div class="stat-value">${session.total_ascents || 0}</div>
-                            <div class="stat-label">Bloques</div>
+                            <div class="stat-label">${((session.rope_ascents || 0) + (session.board_ascents || 0)) > 0 ? 'Registros' : 'Bloques'}</div>
                         </div>
                         <div class="stat">
                             <div class="stat-value flash"><svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;vertical-align:middle;margin-right:2px;"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>${session.flashes || 0}</div>
@@ -114,6 +114,12 @@
                             <div class="stat-label">Máx. grado</div>
                         </div>
                     </div>
+                    ${((session.rope_ascents || 0) + (session.board_ascents || 0)) > 0 ? `
+                        <div style="padding:0 .25rem .6rem;color:var(--gray);font-size:.82rem;">
+                            ${session.boulder_ascents || 0} bloque${(session.boulder_ascents || 0) !== 1 ? 's' : ''}
+                            · ${session.rope_ascents || 0} vía${(session.rope_ascents || 0) !== 1 ? 's' : ''}
+                            · ${session.board_ascents || 0} placa${(session.board_ascents || 0) !== 1 ? 's' : ''}
+                        </div>` : ''}
                 </div>
             `;
         }

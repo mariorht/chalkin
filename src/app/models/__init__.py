@@ -1,6 +1,7 @@
 # Models module
 from app.models.user import User
 from app.models.gym import Gym
+from app.models.board import BoardGradingSystem, BoardType, Discipline, GymBoard
 from app.models.grade import Grade
 from app.models.session import Session
 from app.models.ascent import Ascent
@@ -18,6 +19,10 @@ __all__ = [
 	"User",
 	"Gym",
 	"Grade",
+	"GymBoard",
+	"BoardType",
+	"BoardGradingSystem",
+	"Discipline",
 	"Session",
 	"Ascent",
 	"Friendship",

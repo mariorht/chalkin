@@ -15,12 +15,13 @@ amigos. Web y app Android nativa sobre la misma API.
 
 ## Qué incluye
 
-- **Sesiones:** bloques, tipos de actividad, entrenamiento complementario,
-  Chalkin Sense y tarjetas para compartir.
-- **Progreso:** dashboard, estadísticas, calendario de actividad, gráfica de
-  8 semanas, grados máximos y Wrapped.
+- **Sesiones:** bloques, vías de cuerda, problemas de placas LED (Kilter,
+  MoonBoard, Tension, Shiny Wall...), tipos de actividad, entrenamiento
+  complementario, Chalkin Sense y tarjetas para compartir.
+- **Progreso:** dashboard, estadísticas separadas por disciplina, calendario de
+  actividad, gráfica de 8 semanas, grados máximos y Wrapped.
 - **Social:** amigos, solicitudes, feed, perfiles públicos y ranking de amigos.
-- **Gimnasios:** catálogo, mapas, sistemas de grados y presets.
+- **Gimnasios:** catálogo, mapas, sistemas de grados, cuerda y placas.
 - **Competiciones:** ligas por gimnasio, ranking total/semanal y gráficas
   acumuladas por participante.
 - **Administración:** usuarios, invitaciones, verificación de gimnasios y CRUD
@@ -139,6 +140,18 @@ La referencia completa está en `/docs`. Los grupos principales son:
 - Competiciones y ligas.
 - Invitaciones, notificaciones y administración.
 - Strava.
+
+### Disciplinas y placas
+
+Un gimnasio puede tener bloque, cuerda y varias placas LED (Kilter, MoonBoard,
+Tension, Shiny Wall u Otra). La información de placas es solo descriptiva:
+Chalkin no se conecta al hardware. Al añadir una placa o activar la cuerda, el
+backend crea una escala editable por defecto (V-Scale/Font para placas y
+francesa 4a–9a para cuerda). Una misma sesión puede mezclar las tres
+disciplinas; las ligas siguen siendo solo de bloque. Las estadísticas y el feed
+separan bloque, cuerda y placas, y `GET /api/gyms/{id}/grades` devuelve solo
+bloque salvo que se pida `discipline=all` (compatibilidad con clientes
+antiguos).
 
 ## Android
 

@@ -12,9 +12,19 @@ from app.core.deps import get_current_user
 from app.models.user import User
 from app.models.session import Session as ClimbingSession
 from app.models.ascent import Ascent, AscentStatus
+from app.models.board import BoardType, Discipline
 from app.models.grade import Grade
 from app.models.gym import Gym
-from app.schemas.stats import UserStats, GradeDistribution, WeeklyStats, GymStats
+from app.schemas.stats import (
+    BoardGradeDistribution,
+    BoardStats,
+    BoardTypeStats,
+    DisciplineStats,
+    UserStats,
+    GradeDistribution,
+    WeeklyStats,
+    GymStats,
+)
 from app.services import wrapped as wrapped_service
 
 router = APIRouter(prefix="/stats", tags=["Statistics"])
@@ -44,13 +54,133 @@ def get_my_stats(
     ascents = db.query(Ascent).filter(
         Ascent.session_id.in_(session_ids)
     ).all() if session_ids else []
-    
-    # Basic counts
+
+    sessions_by_id = {s.id: s for s in sessions}
+    grade_ids = {a.grade_id for a in ascents}
+    grades_by_id = {
+        g.id: g
+        for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
+    } if grade_ids else {}
+    gym_ids = {s.gym_id for s in sessions if s.gym_id}
+    gyms_by_id = {
+        g.id: g
+        for g in db.query(Gym).filter(Gym.id.in_(gym_ids)).all()
+    } if gym_ids else {}
+
+    def discipline_of(ascent) -> Discipline:
+        grade = grades_by_id.get(ascent.grade_id)
+        return (grade.discipline if grade and grade.discipline else Discipline.BOULDER)
+
+    boulder_ascents = [a for a in ascents if discipline_of(a) == Discipline.BOULDER]
+    rope_ascents = [a for a in ascents if discipline_of(a) == Discipline.ROPE]
+    board_ascents = [a for a in ascents if discipline_of(a) == Discipline.BOARD]
+
+    send_statuses = [
+        AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH
+    ]
+
+    def stats_for(items) -> dict:
+        """Totals and hardest sent grade for a set of ascents."""
+        completed = [a for a in items if a.status in send_statuses]
+        max_grade = None
+        max_difficulty = None
+        for ascent in completed:
+            grade = grades_by_id.get(ascent.grade_id)
+            if grade and (
+                max_difficulty is None
+                or grade.relative_difficulty > max_difficulty
+            ):
+                max_difficulty = grade.relative_difficulty
+                max_grade = grade.label
+        return {
+            "total_ascents": len(
+                [a for a in items if a.status != AscentStatus.PROJECT]
+            ),
+            "unique_ascents": len(
+                [a for a in completed if a.status in [
+                    AscentStatus.SEND, AscentStatus.FLASH
+                ]]
+            ),
+            "sends": len(completed),
+            "flashes": len(
+                [a for a in items if a.status == AscentStatus.FLASH]
+            ),
+            "max_grade": max_grade,
+            "max_relative_difficulty": max_difficulty,
+        }
+
+    def distribution_for(items, with_board: bool = False):
+        """Group ascents by (grade, gym), as the existing boulder chart does."""
+        grouped = {}
+        for ascent in items:
+            session = sessions_by_id.get(ascent.session_id)
+            if not session:
+                continue
+            key = (ascent.grade_id, session.gym_id)
+            bucket = grouped.setdefault(
+                key, {"count": 0, "sends": 0, "flashes": 0}
+            )
+            bucket["count"] += 1
+            if ascent.status in send_statuses:
+                bucket["sends"] += 1
+            if ascent.status == AscentStatus.FLASH:
+                bucket["flashes"] += 1
+
+        result = []
+        for (grade_id, gym_id), counts in grouped.items():
+            grade = grades_by_id.get(grade_id)
+            gym = gyms_by_id.get(gym_id) if gym_id else None
+            if not grade or not gym:
+                continue
+            data = {
+                "grade_label": grade.label,
+                "gym_name": gym.name,
+                "color_hex": grade.color_hex,
+                "relative_difficulty": grade.relative_difficulty,
+                "count": counts["count"],
+                "sends": counts["sends"],
+                "flashes": counts["flashes"],
+            }
+            if with_board:
+                result.append(
+                    BoardGradeDistribution(
+                        board_type=grade.board_type, **data
+                    )
+                )
+            else:
+                result.append(GradeDistribution(**data))
+
+        result.sort(
+            key=lambda x: (x.gym_name or "", x.relative_difficulty)
+        )
+        return result
+
+    def boards_by_type(items):
+        result = []
+        for board_type in BoardType:
+            subset = [
+                a for a in items
+                if (
+                    grades_by_id.get(a.grade_id) is not None
+                    and grades_by_id[a.grade_id].board_type == board_type
+                )
+            ]
+            if not subset:
+                continue
+            result.append(
+                BoardTypeStats(board_type=board_type, **stats_for(subset))
+            )
+        return result
+
+    boulder_stats = stats_for(boulder_ascents)
+
+    # Basic counts (boulder only: the top-level fields are the historical
+    # boulder dashboard, while rope and boards have their own sections).
     total_sessions = len(sessions)
-    total_ascents = len([a for a in ascents if a.status != AscentStatus.PROJECT])  # All boulders including repeats, but not projects
-    unique_ascents = len([a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH]])  # Only unique completions
-    total_sends = len([a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]])
-    total_flashes = len([a for a in ascents if a.status == AscentStatus.FLASH])
+    total_ascents = boulder_stats["total_ascents"]
+    unique_ascents = boulder_stats["unique_ascents"]
+    total_sends = boulder_stats["sends"]
+    total_flashes = boulder_stats["flashes"]
     
     # Time-based filtering
     sessions_this_week = len([s for s in sessions if s.date >= week_ago])
@@ -59,8 +189,8 @@ def get_my_stats(
     week_session_ids = [s.id for s in sessions if s.date >= week_ago]
     month_session_ids = [s.id for s in sessions if s.date >= month_ago]
     
-    ascents_this_week = [a for a in ascents if a.session_id in week_session_ids]
-    ascents_this_month = len([a for a in ascents if a.session_id in month_session_ids])
+    ascents_this_week = [a for a in boulder_ascents if a.session_id in week_session_ids]
+    ascents_this_month = len([a for a in boulder_ascents if a.session_id in month_session_ids])
     
     # Sends and flashes this week
     sends_this_week = len([a for a in ascents_this_week if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]])
@@ -74,15 +204,15 @@ def get_my_stats(
     current_max_grade = None
     current_max_grade_gym = None
     
-    if ascents:
+    if boulder_ascents:
         # Get max difficulty ever (only sends)
-        send_ascents = [a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]]
+        send_ascents = [a for a in boulder_ascents if a.status in send_statuses]
         if send_ascents:
             # Find the ascent with max grade
             max_ascent = None
             max_difficulty = 0
             for ascent in send_ascents:
-                grade = db.query(Grade).filter(Grade.id == ascent.grade_id).first()
+                grade = grades_by_id.get(ascent.grade_id)
                 if grade and grade.relative_difficulty > max_difficulty:
                     max_difficulty = grade.relative_difficulty
                     max_ascent = ascent
@@ -91,9 +221,9 @@ def get_my_stats(
             
             # Get gym name for max grade
             if max_ascent:
-                session = db.query(ClimbingSession).filter(ClimbingSession.id == max_ascent.session_id).first()
-                if session:
-                    gym = db.query(Gym).filter(Gym.id == session.gym_id).first()
+                session = sessions_by_id.get(max_ascent.session_id)
+                if session and session.gym_id:
+                    gym = gyms_by_id.get(session.gym_id)
                     if gym:
                         max_grade_ever_gym = gym.name
         
@@ -104,7 +234,7 @@ def get_my_stats(
             current_max_ascent = None
             current_max_difficulty = 0
             for ascent in recent_send_ascents:
-                grade = db.query(Grade).filter(Grade.id == ascent.grade_id).first()
+                grade = grades_by_id.get(ascent.grade_id)
                 if grade and grade.relative_difficulty > current_max_difficulty:
                     current_max_difficulty = grade.relative_difficulty
                     current_max_ascent = ascent
@@ -112,48 +242,23 @@ def get_my_stats(
             
             # Get gym name for current max
             if current_max_ascent:
-                session = db.query(ClimbingSession).filter(ClimbingSession.id == current_max_ascent.session_id).first()
-                if session:
-                    gym = db.query(Gym).filter(Gym.id == session.gym_id).first()
+                session = sessions_by_id.get(current_max_ascent.session_id)
+                if session and session.gym_id:
+                    gym = gyms_by_id.get(session.gym_id)
                     if gym:
                         current_max_grade_gym = gym.name
     
-    # Grade distribution (grouped by gym)
-    grade_distribution = []
-    if ascents:
-        # Group by gym_id and grade_id
-        grade_gym_counts = {}
-        for ascent in ascents:
-            # Get session to find gym
-            session = db.query(ClimbingSession).filter(ClimbingSession.id == ascent.session_id).first()
-            if not session:
-                continue
-                
-            key = (ascent.grade_id, session.gym_id)
-            if key not in grade_gym_counts:
-                grade_gym_counts[key] = {"count": 0, "sends": 0, "flashes": 0}
-            grade_gym_counts[key]["count"] += 1
-            if ascent.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]:
-                grade_gym_counts[key]["sends"] += 1
-            if ascent.status == AscentStatus.FLASH:
-                grade_gym_counts[key]["flashes"] += 1
-        
-        for (grade_id, gym_id), counts in grade_gym_counts.items():
-            grade = db.query(Grade).filter(Grade.id == grade_id).first()
-            gym = db.query(Gym).filter(Gym.id == gym_id).first()
-            if grade and gym:
-                grade_distribution.append(GradeDistribution(
-                    grade_label=grade.label,
-                    gym_name=gym.name,
-                    color_hex=grade.color_hex,
-                    relative_difficulty=grade.relative_difficulty,
-                    count=counts["count"],
-                    sends=counts["sends"],
-                    flashes=counts["flashes"]
-                ))
-        
-        # Sort by gym name, then by difficulty
-        grade_distribution.sort(key=lambda x: (x.gym_name, x.relative_difficulty))
+    # Grade distribution (boulder keeps the historical chart)
+    grade_distribution = (
+        distribution_for(boulder_ascents) if boulder_ascents else []
+    )
+    rope_grade_distribution = (
+        distribution_for(rope_ascents) if rope_ascents else []
+    )
+    board_grade_distribution = (
+        distribution_for(board_ascents, with_board=True)
+        if board_ascents else []
+    )
     
     # Gym breakdown
     gym_breakdown = []
@@ -187,7 +292,7 @@ def get_my_stats(
         
         week_sessions = [s for s in sessions if week_start <= s.date <= week_end]
         week_session_ids = [s.id for s in week_sessions]
-        week_ascents = [a for a in ascents if a.session_id in week_session_ids]
+        week_ascents = [a for a in boulder_ascents if a.session_id in week_session_ids]
         week_unique_ascents = [a for a in week_ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH]]  # For graphs
         
         week_sends = [a for a in week_ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]]
@@ -196,11 +301,11 @@ def get_my_stats(
         max_sent = None
         max_diff = None
         if week_sends:
-            grade_ids = [a.grade_id for a in week_sends]
-            max_g = db.query(Grade).filter(Grade.id.in_(grade_ids)).order_by(desc(Grade.relative_difficulty)).first()
-            if max_g:
-                max_sent = max_g.label
-                max_diff = max_g.relative_difficulty
+            for ascent in week_sends:
+                grade = grades_by_id.get(ascent.grade_id)
+                if grade and (max_diff is None or grade.relative_difficulty > max_diff):
+                    max_sent = grade.label
+                    max_diff = grade.relative_difficulty
         
         weekly_progress.append(WeeklyStats(
             week_start=week_start,
@@ -238,7 +343,14 @@ def get_my_stats(
         flashes_this_week=flashes_this_week,
         grade_distribution=grade_distribution,
         weekly_progress=weekly_progress,
-        gym_breakdown=gym_breakdown
+        gym_breakdown=gym_breakdown,
+        rope_stats=DisciplineStats(**stats_for(rope_ascents)),
+        board_stats=BoardStats(
+            **stats_for(board_ascents),
+            by_type=boards_by_type(board_ascents),
+        ),
+        rope_grade_distribution=rope_grade_distribution,
+        board_grade_distribution=board_grade_distribution,
     )
 
 
@@ -266,17 +378,43 @@ def get_quick_summary(
     ascents = db.query(Ascent).filter(
         Ascent.session_id.in_(session_ids)
     ).all() if session_ids else []
-    
-    sends = [a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]]
-    flashes = [a for a in ascents if a.status == AscentStatus.FLASH]
-    
-    # Max grade this week
-    max_grade = None
-    if sends:
-        grade_ids = [a.grade_id for a in sends]
-        max_g = db.query(Grade).filter(Grade.id.in_(grade_ids)).order_by(desc(Grade.relative_difficulty)).first()
-        if max_g:
-            max_grade = max_g.label
+
+    grade_ids = {a.grade_id for a in ascents}
+    grades = {
+        g.id: g
+        for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
+    } if grade_ids else {}
+
+    def discipline_for(ascent) -> Discipline:
+        grade = grades.get(ascent.grade_id)
+        return grade.discipline if grade and grade.discipline else Discipline.BOULDER
+
+    boulder_ascents = [a for a in ascents if discipline_for(a) == Discipline.BOULDER]
+    rope_ascents = [a for a in ascents if discipline_for(a) == Discipline.ROPE]
+    board_ascents = [a for a in ascents if discipline_for(a) == Discipline.BOARD]
+
+    sends = [a for a in boulder_ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]]
+    flashes = [a for a in boulder_ascents if a.status == AscentStatus.FLASH]
+
+    def hardest(items):
+        best_label = None
+        best_difficulty = None
+        for ascent in items:
+            if ascent.status not in [
+                AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH
+            ]:
+                continue
+            grade = grades.get(ascent.grade_id)
+            if grade and (
+                best_difficulty is None
+                or grade.relative_difficulty > best_difficulty
+            ):
+                best_difficulty = grade.relative_difficulty
+                best_label = grade.label
+        return best_label
+
+    # Max grade this week (boulder keeps the historical field)
+    max_grade = hardest(boulder_ascents)
     
     return {
         "sessions_this_week": len(sessions),
@@ -284,6 +422,11 @@ def get_quick_summary(
         "sends_this_week": len(sends),
         "flashes_this_week": len(flashes),
         "max_grade_this_week": max_grade,
+        "boulder_ascents_this_week": len(boulder_ascents),
+        "rope_ascents_this_week": len(rope_ascents),
+        "board_ascents_this_week": len(board_ascents),
+        "max_rope_grade_this_week": hardest(rope_ascents),
+        "max_board_grade_this_week": hardest(board_ascents),
         "message": _generate_motivational_message(len(sessions), len(sends), len(flashes))
     }
 
@@ -466,6 +609,21 @@ def get_friends_comparison(
         ascents = db.query(Ascent).filter(
             Ascent.session_id.in_(session_ids)
         ).all() if session_ids else []
+
+        if ascents:
+            grade_ids = {a.grade_id for a in ascents}
+            grades_by_id = {
+                g.id: g
+                for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
+            }
+            ascents = [
+                a for a in ascents
+                if (
+                    grades_by_id.get(a.grade_id) is not None
+                    and (grades_by_id[a.grade_id].discipline or Discipline.BOULDER)
+                    == Discipline.BOULDER
+                )
+            ]
         
         sends = [a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]]
         flashes = [a for a in ascents if a.status == AscentStatus.FLASH]
@@ -562,8 +720,11 @@ def get_friends_leaderboard(
         if not gym:
             continue
         
-        # Get grades for this gym, sorted by difficulty
-        grades = db.query(Grade).filter(Grade.gym_id == gym_id).order_by(Grade.relative_difficulty).all()
+        # Get grades for this gym, sorted by difficulty. Leagues are boulder-only.
+        grades = db.query(Grade).filter(
+            Grade.gym_id == gym_id,
+            Grade.discipline == Discipline.BOULDER,
+        ).order_by(Grade.relative_difficulty).all()
         if not grades:
             continue
         

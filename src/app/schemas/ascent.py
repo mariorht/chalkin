@@ -6,6 +6,8 @@ from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 from enum import Enum
 
+from app.models.board import BoardType
+
 
 class AscentStatus(str, Enum):
     """Status of an ascent attempt."""
@@ -23,6 +25,11 @@ class AscentBase(BaseModel):
     attempts: int = Field(default=1, ge=1)
     notes: Optional[str] = None
     photo_url: Optional[str] = Field(None, max_length=500)
+    # Board ascents: problem name, board family and wall angle. Boulder and
+    # rope ascents must leave them empty (the router enforces it).
+    board_type: Optional[BoardType] = None
+    climb_name: Optional[str] = Field(None, max_length=200)
+    angle: Optional[int] = Field(None, ge=-45, le=90)
     # Client-generated idempotency key for offline-first sync.
     client_uuid: Optional[str] = Field(None, max_length=36)
     # When set, the ascent scores for that competition (league block).
@@ -43,6 +50,9 @@ class AscentUpdate(BaseModel):
     attempts: Optional[int] = Field(None, ge=1)
     notes: Optional[str] = None
     photo_url: Optional[str] = Field(None, max_length=500)
+    board_type: Optional[BoardType] = None
+    climb_name: Optional[str] = Field(None, max_length=200)
+    angle: Optional[int] = Field(None, ge=-45, le=90)
     client_uuid: Optional[str] = Field(None, max_length=36)
     competition_id: Optional[int] = None
     competition_block: Optional[int] = Field(None, ge=1, le=999)
@@ -62,5 +72,6 @@ class AscentWithGrade(AscentResponse):
     grade_label: str
     grade_color_hex: Optional[str] = None
     relative_difficulty: float
+    discipline: str = "boulder"
 
     model_config = ConfigDict(from_attributes=True)

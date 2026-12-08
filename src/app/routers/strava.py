@@ -11,6 +11,7 @@ import httpx
 import asyncio
 import io
 import logging
+from collections import Counter
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 import re
@@ -645,77 +646,50 @@ async def upload_session_to_strava(
 def build_ascent_summary(ascents) -> str:
     """
     Build a formatted summary of ascents with emojis.
+
+    Boulder, rope and board ascents are kept in separate sections so their
+    scales are never mixed in the Strava description.
     """
     if not ascents:
         return ""
-    
-    # Filter out projects - only count completed ascents
-    completed_ascents = []
-    for a in ascents:
-        status_value = a.status.value if hasattr(a.status, 'value') else str(a.status)
-        status_lower = status_value.lower()
-        if status_lower != "project":  # Exclude projects
-            completed_ascents.append(a)
-    
-    # Group by status (handle both string and enum values)
-    flash_count = 0
-    send_count = 0
-    repeat_count = 0
-    
-    for a in completed_ascents:
-        # Get status value - handle both enum and string
-        status_value = a.status.value if hasattr(a.status, 'value') else str(a.status)
-        status_lower = status_value.lower()
-        
-        if status_lower == "flash":
-            flash_count += 1
-        elif status_lower == "send":
-            send_count += 1
-        elif status_lower == "repeat":
-            repeat_count += 1
-    
-    # Group by grade (only completed ascents)
-    grade_counts = {}
-    for ascent in completed_ascents:
-        try:
-            if hasattr(ascent, 'grade') and ascent.grade is not None:
-                # Get the label (not name) from grade
-                grade_name = None
-                
-                if hasattr(ascent.grade, 'label'):
-                    grade_name = ascent.grade.label
-                elif hasattr(ascent.grade, '__dict__') and 'label' in ascent.grade.__dict__:
-                    grade_name = ascent.grade.__dict__['label']
-                
-                if grade_name:
-                    # Clean the grade name
-                    grade_name = str(grade_name).strip()
-                    if grade_name and not grade_name.startswith('<') and grade_name != 'None':
-                        grade_counts[grade_name] = grade_counts.get(grade_name, 0) + 1
-        except Exception as e:
-            logger.warning("Error processing grade for ascent: %s", e)
-            continue
-    
-    # Color emoji mapping
+
+    def status_value(ascent) -> str:
+        value = ascent.status.value if hasattr(ascent.status, "value") else str(ascent.status)
+        return value.lower()
+
+    def grade_label(ascent) -> str:
+        grade = getattr(ascent, "grade", None)
+        label = getattr(grade, "label", None)
+        if not label:
+            return ""
+        label = str(label).strip()
+        if not label or label.startswith("<") or label == "None":
+            return ""
+        return label
+
+    def discipline_of(ascent) -> str:
+        grade = getattr(ascent, "grade", None)
+        value = getattr(grade, "discipline", None)
+        if hasattr(value, "value"):
+            value = value.value
+        return str(value or "boulder").lower()
+
+    # Projects are attempts, not sends.
+    completed_ascents = [a for a in ascents if status_value(a) != "project"]
+
+    # Overall status summary.
+    flash_count = sum(1 for a in completed_ascents if status_value(a) == "flash")
+    send_count = sum(1 for a in completed_ascents if status_value(a) == "send")
+    repeat_count = sum(1 for a in completed_ascents if status_value(a) == "repeat")
+
     color_emojis = {
-        'blanco': '⚪',
-        'amarillo': '🟡',
-        'naranja': '🟠',
-        'verde': '🟢',
-        'azul': '🔵',
-        'rojo': '🔴',
-        'negro': '⚫',
-        'morado': '🟣',
-        'violeta': '🟣',
-        'rosa': '🩷',
-        'marron': '🟤',
-        'marrón': '🟤',
+        'blanco': '⚪', 'amarillo': '🟡', 'naranja': '🟠', 'verde': '🟢',
+        'azul': '🔵', 'rojo': '🔴', 'negro': '⚫', 'morado': '🟣',
+        'violeta': '🟣', 'rosa': '🩷', 'marron': '🟤', 'marrón': '🟤',
         'gris': '⚪',
     }
-    
+
     summary_parts = []
-    
-    # Status summary (without projects)
     status_parts = []
     if flash_count > 0:
         status_parts.append(f"⚡ {flash_count} flash")
@@ -723,25 +697,79 @@ def build_ascent_summary(ascents) -> str:
         status_parts.append(f"✅ {send_count} encadenado{'s' if send_count > 1 else ''}")
     if repeat_count > 0:
         status_parts.append(f"🔄 {repeat_count} repetido{'s' if repeat_count > 1 else ''}")
-    
     if status_parts:
         summary_parts.append("📊 " + " | ".join(status_parts))
-    
-    # Grade summary (top 5 most common)
-    if grade_counts:
-        sorted_grades = sorted(grade_counts.items(), key=lambda x: x[1], reverse=True)[:5]
-        grade_parts = []
-        for grade, count in sorted_grades:
-            # Get emoji based on color name
-            emoji = color_emojis.get(grade.lower(), '🔘')
-            grade_parts.append(f"  {emoji} {grade}: {count}")
-        grade_summary = "\n".join(grade_parts)
-        summary_parts.append(f"\n🧗 Bloques:\n{grade_summary}")
-    
-    # Total count (only completed)
-    total = len(completed_ascents)
-    summary_parts.append(f"\n📈 Total: {total} bloque{'s' if total > 1 else ''}")
-    
+
+    boulder = [a for a in completed_ascents if discipline_of(a) == "boulder"]
+    rope = [a for a in completed_ascents if discipline_of(a) == "rope"]
+    boards = [a for a in completed_ascents if discipline_of(a) == "board"]
+
+    # Boulder: grade counts with colour emoji.
+    if boulder:
+        grade_counts = Counter(grade_label(a) for a in boulder if grade_label(a))
+        sorted_grades = sorted(
+            grade_counts.items(), key=lambda x: x[1], reverse=True
+        )[:5]
+        if sorted_grades:
+            lines = [
+                f"  {color_emojis.get(grade.lower(), '🔘')} {grade}: {count}"
+                for grade, count in sorted_grades
+            ]
+            summary_parts.append("\n🧗 Bloques:\n" + "\n".join(lines))
+
+    # Rope: French grades only.
+    if rope:
+        grade_counts = Counter(grade_label(a) for a in rope if grade_label(a))
+        sorted_grades = sorted(
+            grade_counts.items(), key=lambda x: x[1], reverse=True
+        )[:5]
+        if sorted_grades:
+            lines = [f"  🪢 {grade}: {count}" for grade, count in sorted_grades]
+            summary_parts.append("\n🪢 Cuerda:\n" + "\n".join(lines))
+
+    # Boards: group by board family, then show problem names and angles.
+    if boards:
+        board_names = {
+            "kilter": "Kilter Board",
+            "moonboard": "MoonBoard",
+            "tension": "Tension",
+            "shiny_wall": "Shiny Wall",
+            "other": "Otra placa",
+        }
+        grouped = {}
+        for ascent in boards:
+            family = getattr(ascent, "board_type", None)
+            if hasattr(family, "value"):
+                family = family.value
+            family = str(family or "other").lower()
+            grouped.setdefault(family, []).append(ascent)
+
+        board_lines = []
+        for family, items in grouped.items():
+            lines = [f"  🧱 {board_names.get(family, family)}:"]
+            for ascent in items[:6]:
+                label = grade_label(ascent) or "?"
+                name = (getattr(ascent, "climb_name", None) or "").strip()
+                angle = getattr(ascent, "angle", None)
+                detail = f"    • {('“' + name + '” ') if name else ''}{label}"
+                if angle is not None:
+                    detail += f" · {angle}°"
+                lines.append(detail)
+            if len(items) > 6:
+                lines.append(f"    • +{len(items) - 6} más")
+            board_lines.append("\n".join(lines))
+        summary_parts.append("\n🧱 Placas:\n" + "\n".join(board_lines))
+
+    total_parts = []
+    if boulder:
+        total_parts.append(f"{len(boulder)} bloque{'s' if len(boulder) > 1 else ''}")
+    if rope:
+        total_parts.append(f"{len(rope)} vía{'s' if len(rope) > 1 else ''}")
+    if boards:
+        total_parts.append(f"{len(boards)} placa{'s' if len(boards) > 1 else ''}")
+    if total_parts:
+        summary_parts.append("\n📈 Total: " + " · ".join(total_parts))
+
     return "\n".join(summary_parts)
 
 

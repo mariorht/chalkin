@@ -29,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -232,6 +234,54 @@ fun GymEditScreen(
             )
         }
 
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Tiene cuerda", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Escala francesa 4a–9a, editable",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinMuted,
+                )
+            }
+            Switch(checked = state.hasRope, onCheckedChange = viewModel::setHasRope)
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Text("Placas", fontWeight = FontWeight.SemiBold)
+        Text(
+            "Solo informativo: Chalkin no se conecta a la placa.",
+            style = MaterialTheme.typography.bodySmall,
+            color = ChalkinMuted,
+        )
+        Spacer(Modifier.height(6.dp))
+        val boardOptions = listOf(
+            "kilter" to "Kilter",
+            "moonboard" to "MoonBoard",
+            "tension" to "Tension",
+            "shiny_wall" to "Shiny Wall",
+            "other" to "Otra",
+        )
+        boardOptions.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { (value, label) ->
+                    FilterChip(
+                        selected = state.selectedBoards.contains(value),
+                        onClick = { viewModel.toggleBoard(value) },
+                        label = { Text(label) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+
         Spacer(Modifier.height(18.dp))
         Button(
             onClick = { viewModel.save(onSaved) },
@@ -297,8 +347,16 @@ fun GymEditScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                if (grade.isActive) "Dificultad ${grade.relativeDifficulty}"
-                                else "Archivado · dificultad ${grade.relativeDifficulty}",
+                                buildString {
+                                    when (grade.discipline) {
+                                        "rope" -> append("Cuerda · ")
+                                        "board" -> append(
+                                            (boardLabel(grade.boardType)) + " · "
+                                        )
+                                    }
+                                    if (grade.isActive) append("Dificultad ${grade.relativeDifficulty}")
+                                    else append("Archivado · dificultad ${grade.relativeDifficulty}")
+                                },
                                 color = ChalkinMuted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -478,6 +536,14 @@ private fun gradingLabel(value: String): String = when (value) {
     "circuit" -> "Circuito"
     "custom" -> "Personalizado"
     else -> "Colores"
+}
+
+private fun boardLabel(boardType: String?): String = when (boardType) {
+    "kilter" -> "Kilter Board"
+    "moonboard" -> "MoonBoard"
+    "tension" -> "Tension"
+    "shiny_wall" -> "Shiny Wall"
+    else -> "Otra placa"
 }
 
 private fun gradeColor(hex: String?): Color = runCatching {

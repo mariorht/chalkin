@@ -299,11 +299,19 @@
                     return;
                 }
                 
-                // Load grades for each gym
+                // Load grades and boards for each gym
                 const gymsWithGrades = await Promise.all(gyms.map(async gym => {
-                    const gradesRes = await fetch(`${API_URL}/gyms/${gym.id}/grades`);
-                    const grades = (await gradesRes.json()).filter(g => g.is_active !== false);
-                    return { ...gym, grades };
+                    const detailRes = await fetch(`${API_URL}/gyms/${gym.id}?discipline=all`);
+                    const detail = await detailRes.json();
+                    const grades = (detail.grades || []).filter(
+                        g => (g.discipline || 'boulder') === 'boulder' && g.is_active !== false
+                    );
+                    return {
+                        ...gym,
+                        has_rope: detail.has_rope,
+                        boards: (detail.boards || []).filter(b => b.is_active !== false),
+                        grades
+                    };
                 }));
                 
                 container.innerHTML = gymsWithGrades.map(gym => {
@@ -312,6 +320,24 @@
                     ).join('');
                     
                     const moreGrades = gym.grades.length > 8 ? `<span class="grade-pill">+${gym.grades.length - 8}</span>` : '';
+
+                    const boardLabels = {
+                        kilter: 'Kilter Board',
+                        moonboard: 'MoonBoard',
+                        tension: 'Tension',
+                        shiny_wall: 'Shiny Wall',
+                        other: 'Otra placa'
+                    };
+                    const facilities = [];
+                    if (gym.has_rope) facilities.push('Cuerda');
+                    (gym.boards || []).forEach(board => {
+                        facilities.push(boardLabels[board.board_type] || board.board_type);
+                    });
+                    const facilitiesHtml = facilities.length
+                        ? `<div class="gym-grades" style="margin-top:.35rem;">${facilities.map(name =>
+                            `<span class="grade-pill">${escapeHtml(name)}</span>`
+                          ).join('')}</div>`
+                        : '';
 
                     // Unverified gyms are open to everyone; verified ones are admin-only.
                     const canEdit = !gym.is_verified || isAdmin;
@@ -339,6 +365,7 @@
                             <div class="gym-grades">
                                 ${gradesHtml}${moreGrades}
                             </div>
+                            ${facilitiesHtml}
                             <div class="gym-stats">
                                 <span><svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>${gym.grades.length} grados</span>
                             </div>

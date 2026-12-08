@@ -479,6 +479,55 @@
                 <div id="gradeDistribution" class="loading">Cargando...</div>
             </section>
 
+            <section class="stats-section" id="ropeSection" style="display:none;">
+                <h2><svg viewBox="0 0 24 24" fill="#2EC4B6" style="width:22px;height:22px;vertical-align:middle;margin-right:8px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>Cuerda</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="value" id="ropeTotal">-</div>
+                        <div class="label">Vías</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="value" id="ropeSends">-</div>
+                        <div class="label">Encadenadas</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="value" id="ropeFlashes">-</div>
+                        <div class="label">Flashes</div>
+                    </div>
+                    <div class="stat-card highlight">
+                        <div class="value" id="ropeMax">-</div>
+                        <div class="label">Máx. grado</div>
+                    </div>
+                </div>
+                <div id="ropeDistribution" class="loading">Cargando...</div>
+            </section>
+
+            <section class="stats-section" id="boardSection" style="display:none;">
+                <h2><svg viewBox="0 0 24 24" fill="#FF6B35" style="width:22px;height:22px;vertical-align:middle;margin-right:8px;"><path d="M4 4h16v2H4V4zm8 4c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2v4h4v-4c0-1.1-.9-2-2-2z"/></svg>Placas</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="value" id="boardTotal">-</div>
+                        <div class="label">Bloques</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="value" id="boardSends">-</div>
+                        <div class="label">Encadenados</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="value" id="boardFlashes">-</div>
+                        <div class="label">Flashes</div>
+                    </div>
+                    <div class="stat-card highlight">
+                        <div class="value" id="boardMax">-</div>
+                        <div class="label">Máx. grado</div>
+                    </div>
+                </div>
+                <div style="margin:0 0 1rem;">
+                    <select id="boardTypeFilter" style="padding:.6rem .8rem;border:1px solid #E5E7EB;border-radius:10px;background:white;font-size:.95rem;"></select>
+                </div>
+                <div id="boardDistribution" class="loading">Cargando...</div>
+            </section>
+
             <section class="stats-section">
                 <h2><svg viewBox="0 0 24 24" fill="#2EC4B6" style="width:22px;height:22px;vertical-align:middle;margin-right:8px;"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Por gimnasio</h2>
                 <div id="gymBreakdown" class="loading">Cargando...</div>
@@ -687,6 +736,14 @@
         
         const API_URL = '/api';
         const token = AppShell.token;
+        let boardDistributionData = [];
+        const BOARD_LABELS = {
+            kilter: 'Kilter Board',
+            moonboard: 'MoonBoard',
+            tension: 'Tension',
+            shiny_wall: 'Shiny Wall',
+            other: 'Otra placa'
+        };
 
         // Tab navigation
         document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -734,13 +791,62 @@
                 
                 renderGradeDistribution(stats.grade_distribution || []);
                 renderGymBreakdown(stats.gym_breakdown || []);
+                renderDisciplineStats(stats);
             } catch (error) {
                 console.error('Error loading stats:', error);
             }
         }
 
-        function renderGradeDistribution(grades) {
-            const container = document.getElementById('gradeDistribution');
+        function renderDisciplineStats(stats) {
+            const rope = stats.rope_stats || {};
+            const ropeSection = document.getElementById('ropeSection');
+            if ((rope.total_ascents || 0) > 0) {
+                ropeSection.style.display = '';
+                document.getElementById('ropeTotal').textContent = rope.total_ascents || 0;
+                document.getElementById('ropeSends').textContent = rope.sends || 0;
+                document.getElementById('ropeFlashes').textContent = rope.flashes || 0;
+                document.getElementById('ropeMax').textContent = rope.max_grade || '-';
+                renderGradeDistribution(
+                    stats.rope_grade_distribution || [],
+                    'ropeDistribution'
+                );
+            } else {
+                ropeSection.style.display = 'none';
+            }
+
+            const boards = stats.board_stats || {};
+            const boardSection = document.getElementById('boardSection');
+            if ((boards.total_ascents || 0) > 0) {
+                boardSection.style.display = '';
+                document.getElementById('boardTotal').textContent = boards.total_ascents || 0;
+                document.getElementById('boardSends').textContent = boards.sends || 0;
+                document.getElementById('boardFlashes').textContent = boards.flashes || 0;
+                document.getElementById('boardMax').textContent = boards.max_grade || '-';
+
+                boardDistributionData = stats.board_grade_distribution || [];
+                const filter = document.getElementById('boardTypeFilter');
+                const types = Array.from(new Set(boardDistributionData.map(g => g.board_type).filter(Boolean)));
+                filter.innerHTML = types.map(type =>
+                    `<option value="${escapeHtml(type)}">${escapeHtml(BOARD_LABELS[type] || type)}</option>`
+                ).join('');
+                filter.onchange = () => renderBoardDistribution();
+                renderBoardDistribution();
+            } else {
+                boardSection.style.display = 'none';
+            }
+        }
+
+        function renderBoardDistribution() {
+            const filter = document.getElementById('boardTypeFilter');
+            const selected = filter.value;
+            const filtered = boardDistributionData.filter(
+                grade => !selected || grade.board_type === selected
+            );
+            renderGradeDistribution(filtered, 'boardDistribution');
+        }
+
+        function renderGradeDistribution(grades, containerId = 'gradeDistribution') {
+            const container = document.getElementById(containerId);
             container.classList.remove('loading');
             
             if (grades.length === 0) {

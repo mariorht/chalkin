@@ -1159,6 +1159,8 @@
             </div>
         </section>
 
+        <section id="disciplineSummary" style="display:none;margin:-.75rem 0 1.5rem;color:var(--gray);font-size:.9rem;padding:0 .25rem;"></section>
+
         <!-- Friend Requests Section -->
         <section id="friendRequestsSection" style="display: none; margin-bottom: 1.5rem;">
             <div class="friend-requests-card">
@@ -1310,6 +1312,21 @@
                 document.getElementById('statFlashes').textContent = stats.flashes_this_week || 0;
                 document.getElementById('statSessions').textContent = stats.total_sessions || 0;
                 document.getElementById('statMaxGrade').textContent = stats.max_grade_label || '-';
+
+                const rope = stats.rope_stats || {};
+                const board = stats.board_stats || {};
+                const ropeTotal = rope.total_ascents || 0;
+                const boardTotal = board.total_ascents || 0;
+                const summary = document.getElementById('disciplineSummary');
+                if (ropeTotal || boardTotal) {
+                    const parts = [`${stats.total_ascents || 0} bloques`];
+                    if (ropeTotal) parts.push(`${ropeTotal} vías${rope.max_grade ? ` (máx. ${rope.max_grade})` : ''}`);
+                    if (boardTotal) parts.push(`${boardTotal} placas${board.max_grade ? ` (máx. ${board.max_grade})` : ''}`);
+                    summary.textContent = parts.join(' · ');
+                    summary.style.display = '';
+                } else {
+                    summary.style.display = 'none';
+                }
             } catch (error) {
                 console.error('Error loading stats:', error);
             }

@@ -49,6 +49,21 @@ data class GymDto(
     val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String? = null,
     @SerialName("is_verified") val isVerified: Boolean = false,
+    @SerialName("has_rope") val hasRope: Boolean = false,
+)
+
+@Serializable
+data class GymBoardDto(
+    val id: Int = 0,
+    @SerialName("gym_id") val gymId: Int = 0,
+    @SerialName("board_type") val boardType: String,
+    @SerialName("grading_system") val gradingSystem: String = "v-scale",
+    @SerialName("is_active") val isActive: Boolean = true,
+)
+
+@Serializable
+data class GymBoardCreateDto(
+    @SerialName("board_type") val boardType: String,
 )
 
 @Serializable
@@ -60,6 +75,8 @@ data class GradeDto(
     @SerialName("relative_difficulty") val relativeDifficulty: Double,
     val order: Int = 0,
     @SerialName("is_active") val isActive: Boolean = true,
+    val discipline: String = "boulder",
+    @SerialName("board_type") val boardType: String? = null,
 )
 
 @Serializable
@@ -71,7 +88,9 @@ data class GymWithGradesDto(
     val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String? = null,
     @SerialName("is_verified") val isVerified: Boolean = false,
+    @SerialName("has_rope") val hasRope: Boolean = false,
     val grades: List<GradeDto> = emptyList(),
+    val boards: List<GymBoardDto> = emptyList(),
 )
 
 @Serializable
@@ -81,6 +100,9 @@ data class SyncAscentDto(
     val status: String,
     val attempts: Int = 1,
     val notes: String? = null,
+    @SerialName("board_type") val boardType: String? = null,
+    @SerialName("climb_name") val climbName: String? = null,
+    val angle: Int? = null,
     @SerialName("competition_id") val competitionId: Int? = null,
     @SerialName("competition_block") val competitionBlock: Int? = null,
 )
@@ -157,6 +179,12 @@ data class StatsSummaryDto(
     @SerialName("flashes_this_week") val flashesThisWeek: Int = 0,
     @SerialName("total_sessions") val totalSessions: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
+    @SerialName("ascents_this_week") val ascentsThisWeek: Int = 0,
+    @SerialName("boulder_ascents_this_week") val boulderAscentsThisWeek: Int = 0,
+    @SerialName("rope_ascents_this_week") val ropeAscentsThisWeek: Int = 0,
+    @SerialName("board_ascents_this_week") val boardAscentsThisWeek: Int = 0,
+    @SerialName("max_rope_grade_this_week") val maxRopeGradeThisWeek: String? = null,
+    @SerialName("max_board_grade_this_week") val maxBoardGradeThisWeek: String? = null,
 )
 
 @Serializable
@@ -165,6 +193,48 @@ data class GradeDistributionDto(
     @SerialName("gym_name") val gymName: String? = null,
     @SerialName("color_hex") val colorHex: String? = null,
     @SerialName("relative_difficulty") val relativeDifficulty: Double = 0.0,
+    val count: Int = 0,
+    val sends: Int = 0,
+    val flashes: Int = 0,
+)
+
+@Serializable
+data class DisciplineStatsDto(
+    @SerialName("total_ascents") val totalAscents: Int = 0,
+    @SerialName("unique_ascents") val uniqueAscents: Int = 0,
+    val sends: Int = 0,
+    val flashes: Int = 0,
+    @SerialName("max_grade") val maxGrade: String? = null,
+    @SerialName("max_relative_difficulty") val maxRelativeDifficulty: Double? = null,
+)
+
+@Serializable
+data class BoardTypeStatsDto(
+    @SerialName("board_type") val boardType: String = "other",
+    @SerialName("total_ascents") val totalAscents: Int = 0,
+    @SerialName("unique_ascents") val uniqueAscents: Int = 0,
+    val sends: Int = 0,
+    val flashes: Int = 0,
+    @SerialName("max_grade") val maxGrade: String? = null,
+)
+
+@Serializable
+data class BoardStatsDto(
+    @SerialName("total_ascents") val totalAscents: Int = 0,
+    @SerialName("unique_ascents") val uniqueAscents: Int = 0,
+    val sends: Int = 0,
+    val flashes: Int = 0,
+    @SerialName("max_grade") val maxGrade: String? = null,
+    @SerialName("by_type") val byType: List<BoardTypeStatsDto> = emptyList(),
+)
+
+@Serializable
+data class BoardGradeDistributionDto(
+    @SerialName("grade_label") val label: String,
+    @SerialName("gym_name") val gymName: String? = null,
+    @SerialName("color_hex") val colorHex: String? = null,
+    @SerialName("relative_difficulty") val relativeDifficulty: Double = 0.0,
+    @SerialName("board_type") val boardType: String? = null,
     val count: Int = 0,
     val sends: Int = 0,
     val flashes: Int = 0,
@@ -186,6 +256,10 @@ data class StatsDto(
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
     @SerialName("grade_distribution") val gradeDistribution: List<GradeDistributionDto> = emptyList(),
     @SerialName("gym_breakdown") val gymBreakdown: List<GymBreakdownDto> = emptyList(),
+    @SerialName("rope_stats") val ropeStats: DisciplineStatsDto = DisciplineStatsDto(),
+    @SerialName("board_stats") val boardStats: BoardStatsDto = BoardStatsDto(),
+    @SerialName("rope_grade_distribution") val ropeGradeDistribution: List<GradeDistributionDto> = emptyList(),
+    @SerialName("board_grade_distribution") val boardGradeDistribution: List<BoardGradeDistributionDto> = emptyList(),
 )
 
 @Serializable
@@ -234,6 +308,12 @@ data class FeedItemDto(
     val flashes: Int = 0,
     val sends: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
+    @SerialName("boulder_ascents") val boulderAscents: Int = 0,
+    @SerialName("rope_ascents") val ropeAscents: Int = 0,
+    @SerialName("board_ascents") val boardAscents: Int = 0,
+    @SerialName("max_boulder_grade") val maxBoulderGrade: String? = null,
+    @SerialName("max_rope_grade") val maxRopeGrade: String? = null,
+    @SerialName("max_board_grade") val maxBoardGrade: String? = null,
     @SerialName("is_own") val isOwn: Boolean = false,
 )
 
@@ -430,6 +510,12 @@ data class SessionSummaryDto(
     val flashes: Int = 0,
     val sends: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
+    @SerialName("boulder_ascents") val boulderAscents: Int = 0,
+    @SerialName("rope_ascents") val ropeAscents: Int = 0,
+    @SerialName("board_ascents") val boardAscents: Int = 0,
+    @SerialName("max_boulder_grade") val maxBoulderGrade: String? = null,
+    @SerialName("max_rope_grade") val maxRopeGrade: String? = null,
+    @SerialName("max_board_grade") val maxBoardGrade: String? = null,
 )
 
 @Serializable
@@ -451,6 +537,12 @@ data class SessionDetailDto(
     val flashes: Int = 0,
     val sends: Int = 0,
     @SerialName("max_grade_label") val maxGradeLabel: String? = null,
+    @SerialName("boulder_ascents") val boulderAscents: Int = 0,
+    @SerialName("rope_ascents") val ropeAscents: Int = 0,
+    @SerialName("board_ascents") val boardAscents: Int = 0,
+    @SerialName("max_boulder_grade") val maxBoulderGrade: String? = null,
+    @SerialName("max_rope_grade") val maxRopeGrade: String? = null,
+    @SerialName("max_board_grade") val maxBoardGrade: String? = null,
 )
 
 @Serializable
@@ -491,6 +583,9 @@ data class AscentDetailDto(
     val attempts: Int = 1,
     val notes: String? = null,
     @SerialName("client_uuid") val clientUuid: String? = null,
+    @SerialName("board_type") val boardType: String? = null,
+    @SerialName("climb_name") val climbName: String? = null,
+    val angle: Int? = null,
     @SerialName("competition_id") val competitionId: Int? = null,
     @SerialName("competition_block") val competitionBlock: Int? = null,
 )
@@ -563,6 +658,7 @@ data class GymCreateDto(
     val latitude: Double? = null,
     val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String = "colors",
+    @SerialName("has_rope") val hasRope: Boolean = false,
 )
 
 @Serializable
@@ -572,6 +668,7 @@ data class GymUpdateDto(
     val latitude: Double? = null,
     val longitude: Double? = null,
     @SerialName("grading_system_type") val gradingSystemType: String = "colors",
+    @SerialName("has_rope") val hasRope: Boolean = false,
 )
 
 @Serializable
@@ -581,6 +678,8 @@ data class GradeCreateDto(
     @SerialName("color_hex") val colorHex: String? = null,
     @SerialName("relative_difficulty") val relativeDifficulty: Double = 0.0,
     val order: Int = 0,
+    val discipline: String = "boulder",
+    @SerialName("board_type") val boardType: String? = null,
 )
 
 @Serializable
@@ -589,6 +688,8 @@ data class GradeUpdateDto(
     @SerialName("color_hex") val colorHex: String? = null,
     @SerialName("relative_difficulty") val relativeDifficulty: Double = 0.0,
     val order: Int = 0,
+    val discipline: String = "boulder",
+    @SerialName("board_type") val boardType: String? = null,
 )
 
 @Serializable

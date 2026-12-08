@@ -385,6 +385,13 @@ def _replace_points(db: Session, competition: Competition, gym_id: int, points) 
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Grade {item.grade_id} does not belong to the competition's gym",
             )
+        from app.models.board import Discipline
+
+        if (grade.discipline or Discipline.BOULDER) != Discipline.BOULDER:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Solo los grados de bloque pueden puntuar en una liga",
+            )
         db.add(
             CompetitionPoint(
                 competition_id=competition.id,

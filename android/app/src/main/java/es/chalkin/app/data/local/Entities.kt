@@ -30,11 +30,24 @@ data class GymEntity(
     val location: String?,
     val gradingSystemType: String?,
     val isVerified: Boolean,
+    val hasRope: Boolean = false,
+)
+
+@Entity(
+    tableName = "gym_boards",
+    indices = [Index("gymId"), Index(value = ["gymId", "boardType"], unique = true)],
+)
+data class GymBoardEntity(
+    @PrimaryKey val id: Int,
+    val gymId: Int,
+    val boardType: String,
+    val gradingSystem: String,
+    val isActive: Boolean = true,
 )
 
 @Entity(
     tableName = "grades",
-    indices = [Index("gymId")],
+    indices = [Index("gymId"), Index("discipline"), Index("boardType")],
 )
 data class GradeEntity(
     @PrimaryKey val id: Int,
@@ -44,6 +57,8 @@ data class GradeEntity(
     val relativeDifficulty: Double,
     val order: Int,
     val isActive: Boolean,
+    val discipline: String = "boulder",
+    val boardType: String? = null,
 )
 
 @Entity(
@@ -95,6 +110,9 @@ data class LocalAscentEntity(
     val status: String = AscentStatus.SEND,
     val attempts: Int = 1,
     val notes: String? = null,
+    val boardType: String? = null,
+    val climbName: String? = null,
+    val angle: Int? = null,
     val competitionId: Int? = null,
     val competitionBlock: Int? = null,
     val syncState: String = SyncState.PENDING,

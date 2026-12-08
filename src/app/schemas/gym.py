@@ -23,6 +23,8 @@ class GymBase(BaseModel):
     latitude: Optional[float] = Field(None, ge=-90, le=90)
     longitude: Optional[float] = Field(None, ge=-180, le=180)
     grading_system_type: GradingSystemType = GradingSystemType.COLORS
+    # Whether the gym has rope climbing (top rope / lead).
+    has_rope: bool = False
 
 
 class GymCreate(GymBase):
@@ -37,6 +39,7 @@ class GymUpdate(BaseModel):
     latitude: Optional[float] = Field(None, ge=-90, le=90)
     longitude: Optional[float] = Field(None, ge=-180, le=180)
     grading_system_type: Optional[GradingSystemType] = None
+    has_rope: Optional[bool] = None
 
 
 class GymResponse(GymBase):
@@ -56,12 +59,14 @@ class GymVerificationUpdate(BaseModel):
 
 
 class GymWithGrades(GymResponse):
-    """Schema for gym with its grades included."""
+    """Schema for gym with its grades and boards included."""
     grades: List["GradeResponse"] = []
+    boards: List["BoardResponse"] = []
 
     model_config = ConfigDict(from_attributes=True)
 
 
 # Forward reference resolution
 from app.schemas.grade import GradeResponse
+from app.schemas.board import GymBoardResponse as BoardResponse
 GymWithGrades.model_rebuild()

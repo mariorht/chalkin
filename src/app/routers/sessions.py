@@ -11,6 +11,7 @@ from app.db.base import get_db
 from app.core.deps import get_current_user
 from app.models.user import User
 from app.models.gym import Gym
+from app.models.board import Discipline
 from app.models.grade import Grade
 from app.models.session import Session as ClimbingSession, ActivityType
 from app.models.ascent import Ascent, AscentStatus
@@ -21,6 +22,7 @@ from app.schemas.ascent import AscentCreate, AscentResponse
 from app.schemas.session_exercise import SessionExerciseCreate, SessionExerciseResponse, SessionExerciseUpdate
 from app.models.sense_rep import SenseRep
 from app.schemas.sense_rep import SenseRepCreate, SenseRepResponse
+from app.services.ascent_scope import normalize_ascent_scope
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
@@ -100,6 +102,56 @@ def _owned_session(db: Session, session_id: int, current_user: User) -> Climbing
     return session
 
 
+def _discipline_breakdown(ascents, db: Session) -> dict:
+    """Count ascents by discipline and find the hardest sent grade of each.
+
+    Projects are excluded from the hardest-grade calculation, mirroring the
+    existing boulder behaviour. Grades are loaded once for the whole session.
+    """
+    breakdown = {
+        "boulder_ascents": 0,
+        "rope_ascents": 0,
+        "board_ascents": 0,
+        "max_boulder_grade": None,
+        "max_rope_grade": None,
+        "max_board_grade": None,
+    }
+    if not ascents:
+        return breakdown
+
+    grade_ids = {a.grade_id for a in ascents}
+    grades = {
+        g.id: g
+        for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
+    }
+    best = {Discipline.BOULDER: None, Discipline.ROPE: None, Discipline.BOARD: None}
+    best_difficulty = {Discipline.BOULDER: 0.0, Discipline.ROPE: 0.0, Discipline.BOARD: 0.0}
+
+    for ascent in ascents:
+        grade = grades.get(ascent.grade_id)
+        if grade is None:
+            continue
+        discipline = grade.discipline or Discipline.BOULDER
+        if discipline == Discipline.ROPE:
+            breakdown["rope_ascents"] += 1
+        elif discipline == Discipline.BOARD:
+            breakdown["board_ascents"] += 1
+        else:
+            breakdown["boulder_ascents"] += 1
+
+        if ascent.status == AscentStatus.PROJECT:
+            continue
+        difficulty = grade.relative_difficulty or 0
+        if best[discipline] is None or difficulty > best_difficulty[discipline]:
+            best[discipline] = grade.label
+            best_difficulty[discipline] = difficulty
+
+    breakdown["max_boulder_grade"] = best[Discipline.BOULDER]
+    breakdown["max_rope_grade"] = best[Discipline.ROPE]
+    breakdown["max_board_grade"] = best[Discipline.BOARD]
+    return breakdown
+
+
 def enrich_session(session: ClimbingSession, db: Session) -> dict:
     """Add computed fields to a session."""
     # Get gym name and location (home activities have no gym)
@@ -107,25 +159,15 @@ def enrich_session(session: ClimbingSession, db: Session) -> dict:
     gym_name = gym.name if gym else "Entrenamiento en casa"
     gym_location = gym.location if gym else None
     activity_type = session.activity_type or ActivityType.GYM
-    is_gym = activity_type == ActivityType.GYM
-    
+
     # Count ascents by status
     ascents = db.query(Ascent).filter(Ascent.session_id == session.id).all()
     total_ascents = len(ascents)
     flashes = sum(1 for a in ascents if a.status == AscentStatus.FLASH)
     sends = sum(1 for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH])
-    
-    # Get max grade
-    max_grade_label = None
-    if ascents:
-        max_difficulty = 0
-        for ascent in ascents:
-            if ascent.status != AscentStatus.PROJECT:
-                grade = db.query(Grade).filter(Grade.id == ascent.grade_id).first()
-                if grade and grade.relative_difficulty > max_difficulty:
-                    max_difficulty = grade.relative_difficulty
-                    max_grade_label = grade.label
-    
+
+    breakdown = _discipline_breakdown(ascents, db)
+
     return {
         "id": session.id,
         "user_id": session.user_id,
@@ -145,7 +187,8 @@ def enrich_session(session: ClimbingSession, db: Session) -> dict:
         "total_ascents": total_ascents,
         "flashes": flashes,
         "sends": sends,
-        "max_grade_label": max_grade_label
+        "max_grade_label": breakdown["max_boulder_grade"],
+        **breakdown,
     }
 
 
@@ -292,6 +335,7 @@ def get_session(
     # Calculate summary stats
     ascents = session.ascents
     exercises = session.exercises
+    breakdown = _discipline_breakdown(ascents, db)
     
     return {
         "id": session.id,
@@ -315,7 +359,9 @@ def get_session(
         "flashes": len([a for a in ascents if a.status == AscentStatus.FLASH]),
         "projects": len([a for a in ascents if a.status == AscentStatus.PROJECT]),
         "owner_username": owner_username,
-        "is_own": session.user_id == current_user.id
+        "is_own": session.user_id == current_user.id,
+        "max_grade_label": breakdown["max_boulder_grade"],
+        **breakdown,
     }
 
 
@@ -536,9 +582,19 @@ def add_ascent(
             db, ascent_data.competition_id, session.gym_id, session.date
         )
 
+    data = ascent_data.model_dump()
+    scope = normalize_ascent_scope(
+        grade,
+        board_type=data.get("board_type"),
+        climb_name=data.get("climb_name"),
+        angle=data.get("angle"),
+        competition_id=data.get("competition_id"),
+    )
+    data.update(scope)
+
     ascent = Ascent(
         session_id=session_id,
-        **ascent_data.model_dump()
+        **data
     )
     
     db.add(ascent)

@@ -59,6 +59,12 @@ data class HomeUiState(
 
     val maxGrade: String
         get() = summary?.maxGradeLabel ?: summary?.maxGradeEver ?: "—"
+
+    val ropeTotal: Int
+        get() = summary?.ropeStats?.totalAscents ?: 0
+
+    val boardTotal: Int
+        get() = summary?.boardStats?.totalAscents ?: 0
 }
 
 data class WeekActivity(
