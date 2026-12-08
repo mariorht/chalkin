@@ -49,6 +49,12 @@ def test_system_templates_are_seeded(client, auth_headers):
     assert all(w["total_seconds"] > 0 for w in data)
 
 
+def test_submax_template_reps_match_the_protocol(client, auth_headers):
+    data = client.get("/api/workouts?scope=system", headers=auth_headers).json()
+    submax = next(w for w in data if w["name"] == "Sub-max diario")
+    assert [block["reps"] for block in submax["blocks"]] == [6, 6, 2, 2, 2, 2]
+
+
 def test_create_personal_workout_and_total(client, auth_headers):
     response = client.post(
         "/api/workouts", headers=auth_headers, json=_workout_payload()
