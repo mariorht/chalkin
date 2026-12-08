@@ -120,6 +120,22 @@ data class LocalAscentEntity(
 )
 
 @Entity(
+    tableName = "workouts",
+    indices = [Index("isSystem"), Index("isArchived")],
+)
+data class WorkoutEntity(
+    @PrimaryKey val id: Int,
+    val name: String,
+    val description: String?,
+    val prepSeconds: Int,
+    val isSystem: Boolean,
+    val isArchived: Boolean,
+    val sourceWorkoutId: Int?,
+    val totalSeconds: Int,
+    val blocksJson: String,
+)
+
+@Entity(
     tableName = "local_exercises",
     foreignKeys = [
         ForeignKey(
@@ -150,6 +166,12 @@ data class LocalExerciseEntity(
     val grip: String? = null,
     val addedWeightKg: Double? = null,
     val bodyWeightKg: Double? = null,
+    val workoutId: Int? = null,
+    val workoutBlockId: Int? = null,
+    val workoutName: String? = null,
+    val completedSets: Int? = null,
+    val completedReps: Int? = null,
+    val actualWorkSeconds: Int? = null,
     val syncState: String = SyncState.PENDING,
     val lastError: String? = null,
     val createdAt: Long = System.currentTimeMillis(),

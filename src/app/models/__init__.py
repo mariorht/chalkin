@@ -3,6 +3,7 @@ from app.models.user import User
 from app.models.gym import Gym
 from app.models.board import BoardGradingSystem, BoardType, Discipline, GymBoard
 from app.models.grade import Grade
+from app.models.workout import HangboardWorkout, HangboardWorkoutBlock
 from app.models.session import Session
 from app.models.ascent import Ascent
 from app.models.friendship import Friendship
@@ -20,6 +21,8 @@ __all__ = [
 	"Gym",
 	"Grade",
 	"GymBoard",
+	"HangboardWorkout",
+	"HangboardWorkoutBlock",
 	"BoardType",
 	"BoardGradingSystem",
 	"Discipline",

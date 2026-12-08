@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Entrenamiento - Chalkin</title>
+
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/logoChalkin_invertido_16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/logoChalkin_invertido_32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/logoChalkin_invertido_180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#1A1A2E">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <link rel="stylesheet" href="/static/css/app-shell.css">
+    <link rel="stylesheet" href="/static/css/flat.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #FF6B35;
+            --dark: #1A1A2E;
+            --gray: #6B7280;
+            --light: #F7F7F7;
+            --border: #E5E7EB;
+            --success: #22C55E;
+            --teal: #2EC4B6;
+            --work: #22C55E;
+            --rest: #2EC4B6;
+            --warn: #F59E0B;
+        }
+
+        html, body { height: 100%; }
+
+        body,
+        body.has-app-shell {
+            background: var(--timer-bg, var(--dark)) !important;
+            color: white;
+            overflow: hidden;
+            padding: 0 !important;
+            transition: background-color .25s ease;
+        }
+
+        body.phase-work,
+        body.has-app-shell.phase-work {
+            --timer-bg: #0e2a1a;
+        }
+
+        body.phase-rest,
+        body.has-app-shell.phase-rest {
+            --timer-bg: #0a2230;
+        }
+
+        body.phase-prep,
+        body.has-app-shell.phase-prep {
+            --timer-bg: #2a1c0c;
+        }
+
+        body.has-app-shell .app-header,
+        body.has-app-shell .bottom-nav,
+        body.has-app-shell .android-app-banner {
+            display: none !important;
+        }
+
+        .bottom-nav { display: none !important; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--dark);
+            color: white;
+            overflow: hidden;
+        }
+
+        .bottom-nav { display: none !important; }
+
+        .timer-shell {
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            padding: max(16px, env(safe-area-inset-top)) 18px max(16px, env(safe-area-inset-bottom));
+        }
+
+        .timer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .timer-title {
+            min-width: 0;
+        }
+
+        .timer-title strong {
+            display: block;
+            font-size: 1.05rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .timer-title span {
+            font-size: .78rem;
+            color: rgba(255,255,255,.6);
+        }
+
+        .icon-btn {
+            border: 1px solid rgba(255,255,255,.2);
+            background: rgba(255,255,255,.06);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 1.15rem;
+            cursor: pointer;
+            flex: 0 0 auto;
+        }
+
+        .timer-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: .4rem;
+            padding: 1rem 0;
+        }
+
+        .phase-label {
+            font-size: .75rem;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            font-weight: 800;
+            color: var(--teal);
+        }
+
+        .phase-label.work { color: var(--work); }
+        .phase-label.rest { color: var(--rest); }
+        .phase-label.prep { color: var(--warn); }
+
+        .block-label {
+            font-size: 1.35rem;
+            font-weight: 800;
+            max-width: 680px;
+        }
+
+        .clock {
+            font-size: clamp(4.5rem, 18vw, 9rem);
+            line-height: .95;
+            font-weight: 300;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -.04em;
+            margin: .4rem 0 .2rem;
+        }
+
+        .clock .tenths {
+            font-size: .45em;
+            opacity: .55;
+            margin-left: .05em;
+        }
+
+        .next-label {
+            font-size: .75rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.55);
+            min-height: 1.2em;
+            margin-top: .35rem;
+        }
+
+        .next-value {
+            font-size: .95rem;
+            color: rgba(255,255,255,.85);
+            min-height: 1.3em;
+        }
+
+        .counters {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: .9rem;
+        }
+
+        .counter {
+            min-width: 92px;
+            padding: .6rem .8rem;
+            border-radius: 12px;
+            background: rgba(255,255,255,.06);
+            border: 1px solid rgba(255,255,255,.08);
+        }
+
+        .counter strong {
+            display: block;
+            font-size: 1.4rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .counter span {
+            font-size: .66rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: rgba(255,255,255,.55);
+        }
+
+        .progress-track {
+            width: min(680px, 100%);
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(255,255,255,.12);
+            overflow: hidden;
+            margin-top: 1.2rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            transition: width .2s linear;
+        }
+
+        .sense-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: .6rem;
+            font-size: .8rem;
+            color: rgba(255,255,255,.6);
+            min-height: 24px;
+        }
+
+        .sense-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255,255,255,.25);
+        }
+
+        .sense-dot.on { background: var(--success); }
+
+        .sense-btn {
+            border: 1px solid rgba(255,255,255,.18);
+            background: transparent;
+            color: white;
+            border-radius: 999px;
+            padding: .3rem .7rem;
+            font-size: .75rem;
+            cursor: pointer;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: .9rem;
+            padding: .5rem 0 1rem;
+        }
+
+        .control-btn {
+            border: 1px solid rgba(255,255,255,.18);
+            background: rgba(255,255,255,.06);
+            color: white;
+            border-radius: 50%;
+            width: 54px;
+            height: 54px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: .72rem;
+            font-weight: 700;
+            text-align: center;
+            line-height: 1.1;
+        }
+
+        .control-btn.play {
+            width: 82px;
+            height: 82px;
+            background: var(--primary);
+            border-color: var(--primary);
+            font-size: 1.7rem;
+        }
+
+        .control-btn:disabled { opacity: .35; cursor: default; }
+
+        .summary-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,.92);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+            z-index: 50;
+        }
+
+        .summary-overlay.show { display: flex; }
+
+        .summary-card {
+            width: min(460px, 100%);
+            background: white;
+            color: var(--dark);
+            border-radius: 20px;
+            padding: 1.5rem;
+            text-align: center;
+        }
+
+        .summary-card h2 { margin-bottom: .35rem; }
+        .summary-card p { color: var(--gray); font-size: .9rem; }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: .6rem;
+            margin: 1.1rem 0;
+        }
+
+        .summary-stat {
+            background: var(--light);
+            border-radius: 12px;
+            padding: .7rem .4rem;
+        }
+
+        .summary-stat strong {
+            display: block;
+            font-size: 1.15rem;
+        }
+
+        .summary-stat span {
+            font-size: .66rem;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--gray);
+        }
+
+        .summary-actions {
+            display: flex;
+            flex-direction: column;
+            gap: .55rem;
+        }
+
+        .summary-actions a,
+        .summary-actions button {
+            border: none;
+            border-radius: 12px;
+            padding: .8rem 1rem;
+            font-weight: 700;
+            font-size: .92rem;
+            text-decoration: none;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .summary-actions .primary { background: var(--primary); color: white; }
+        .summary-actions .secondary { background: var(--light); color: var(--dark); }
+
+        .error-box {
+            position: fixed;
+            left: 50%;
+            bottom: 1.5rem;
+            transform: translateX(-50%);
+            background: #991B1B;
+            color: white;
+            padding: .75rem 1rem;
+            border-radius: 10px;
+            font-size: .85rem;
+            display: none;
+            z-index: 60;
+            max-width: 90%;
+        }
+
+        .error-box.show { display: block; }
+
+        @media (min-width: 900px) {
+            .block-label { font-size: 1.7rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="timer-shell">
+        <div class="timer-header">
+            <button type="button" class="icon-btn" id="closeBtn" aria-label="Cerrar">×</button>
+            <div class="timer-title">
+                <strong id="workoutName">Entrenamiento</strong>
+                <span id="workoutMeta">Cargando…</span>
+            </div>
+            <div style="width:40px;"></div>
+        </div>
+
+        <div class="timer-main">
+            <div class="phase-label" id="phaseLabel">Preparación</div>
+            <div class="block-label" id="blockLabel">—</div>
+            <div class="clock" id="clock">00:00<span class="tenths">.0</span></div>
+            <div class="next-label">A continuación</div>
+            <div class="next-value" id="nextValue">—</div>
+
+            <div class="counters">
+                <div class="counter">
+                    <strong id="setCounter">—</strong>
+                    <span>Serie</span>
+                </div>
+                <div class="counter">
+                    <strong id="repCounter">—</strong>
+                    <span>Rep</span>
+                </div>
+            </div>
+
+            <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+            <div class="sense-row" style="margin-top:1rem;">
+                <span class="sense-dot" id="senseDot"></span>
+                <span id="senseStatus">Chalkin Sense desconectado</span>
+                <button type="button" class="sense-btn" id="senseBtn">Conectar</button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button type="button" class="control-btn" id="skipBlockBtn" title="Saltar bloque">Bloque ›</button>
+            <button type="button" class="control-btn" id="skipBtn" title="Saltar rep">Rep ›</button>
+            <button type="button" class="control-btn play" id="playBtn" title="Empezar">▶</button>
+            <button type="button" class="control-btn" id="stopBtn" title="Terminar">■</button>
+        </div>
+    </div>
+
+    <div class="summary-overlay" id="summaryOverlay">
+        <div class="summary-card">
+            <h2 id="summaryTitle">Entrenamiento completado</h2>
+            <p id="summarySubtitle">Buen trabajo.</p>
+            <div class="summary-stats">
+                <div class="summary-stat"><strong id="summaryBlocks">0</strong><span>Bloques</span></div>
+                <div class="summary-stat"><strong id="summaryWork">0s</strong><span>Trabajo</span></div>
+                <div class="summary-stat"><strong id="summaryForce">—</strong><span>Reps Sense</span></div>
+            </div>
+            <div class="summary-actions">
+                <a class="primary" id="viewSessionBtn" href="#">Ver sesión</a>
+                <a class="secondary" href="/workouts">Volver a entrenamientos</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <script src="/static/js/app-shell.js"></script>
+    <script>
+        AppShell.refreshSession();
+
+        const API_URL = '/api';
+        const params = new URLSearchParams(window.location.search);
+        const workoutId = Number(params.get('workout'));
+        let sessionId = Number(params.get('session')) || null;
+        let standalone = params.get('standalone') === '1';
+
+        let workout = null;
+        let steps = [];
+        let index = 0;
+        let remainingMs = 0;
+        let running = false;
+        let tickTimer = null;
+        let lastTick = null;
+        let lastBeepSecond = null;
+        let audioCtx = null;
+        let wakeLock = null;
+        let finishing = false;
+
+        // Per-block execution stats, keyed by block index.
+        const blockStats = new Map();
+        const savedBlocks = new Set();
+
+        // Chalkin Sense
+        let senseClient = null;
+        let senseConnected = false;
+        let senseCapture = false;
+        let senseSamples = [];
+        let senseStartedAt = 0;
+
+        function showError(message) {
+            const box = document.getElementById('errorBox');
+            box.textContent = message;
+            box.className = 'error-box show';
+            clearTimeout(showError._timer);
+            showError._timer = setTimeout(() => {
+                box.className = 'error-box';
+            }, 5000);
+        }
+
+        function ensureBlockStats(blockIndex) {
+            if (!blockStats.has(blockIndex)) {
+                blockStats.set(blockIndex, {
+                    completedSets: 0,
+                    completedReps: 0,
+                    actualWorkMs: 0,
+                    senseReps: [],
+                });
+            }
+            return blockStats.get(blockIndex);
+        }
+
+        function buildSteps() {
+            const result = [];
+            const prep = Math.max(0, Number(workout.prep_seconds) || 0);
+            const blockPrep = 10;
+            if (prep > 0) {
+                result.push({
+                    kind: 'prep',
+                    seconds: prep,
+                    title: 'Preparación',
+                    subtitle: workout.name,
+                });
+            }
+
+            workout.blocks.forEach((block, blockIndex) => {
+                // After a block the timer pauses. Pressing play runs this
+                // short preparation before the next block starts.
+                if (blockIndex > 0) {
+                    result.push({
+                        kind: 'prep',
+                        seconds: blockPrep,
+                        block,
+                        blockIndex,
+                        title: 'Preparación',
+                        subtitle: block.name,
+                        autoPause: true,
+                    });
+                }
+                const sets = Math.max(1, Number(block.sets) || 1);
+                const reps = Math.max(1, Number(block.reps) || 1);
+                const work = Math.max(1, Number(block.work_seconds) || 1);
+                const rest = Math.max(0, Number(block.rest_seconds) || 0);
+                const setRest = Math.max(0, Number(block.set_rest_seconds) || 0);
+
+                for (let setIndex = 1; setIndex <= sets; setIndex += 1) {
+                    for (let repIndex = 1; repIndex <= reps; repIndex += 1) {
+                        result.push({
+                            kind: 'work',
+                            seconds: work,
+                            block,
+                            blockIndex,
+                            setIndex,
+                            repIndex,
+                            title: block.name,
+                            subtitle: `${setIndex}/${sets} · ${repIndex}/${reps}`,
+                        });
+
+                        if (repIndex < reps && rest > 0) {
+                            result.push({
+                                kind: 'rest',
+                                seconds: rest,
+                                block,
+                                blockIndex,
+                                setIndex,
+                                repIndex,
+                                title: 'Descanso',
+                                subtitle: `Siguiente rep ${repIndex + 1}/${reps}`,
+                            });
+                        } else if (repIndex === reps && setIndex < sets && setRest > 0) {
+                            result.push({
+                                kind: 'set_rest',
+                                seconds: setRest,
+                                block,
+                                blockIndex,
+                                setIndex,
+                                title: 'Descanso entre series',
+                                subtitle: `Siguiente serie ${setIndex + 1}/${sets}`,
+                            });
+                        }
+                    }
+                }
+            });
+
+            result.push({
+                kind: 'done',
+                seconds: 0,
+                title: 'Entrenamiento completado',
+                subtitle: '',
+            });
+            return result;
+        }
+
+        function currentStep() {
+            return steps[index] || null;
+        }
+
+        function formatClock(ms) {
+            const total = Math.max(0, ms) / 1000;
+            const minutes = Math.floor(total / 60);
+            const seconds = total - minutes * 60;
+            const whole = Math.floor(seconds);
+            const tenth = Math.floor((seconds - whole) * 10);
+            if (minutes >= 60) {
+                const hours = Math.floor(minutes / 60);
+                const mins = minutes % 60;
+                return {
+                    main: `${hours}:${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}`,
+                    tenth: '',
+                };
+            }
+            return {
+                main: `${String(minutes).padStart(2, '0')}:${String(whole).padStart(2, '0')}`,
+                tenth: `.${tenth}`,
+            };
+        }
+
+        function phaseInfo(step) {
+            if (!step) return { label: '—', className: '' };
+            switch (step.kind) {
+                case 'prep':
+                    return { label: 'Preparación', className: 'prep' };
+                case 'work':
+                    return { label: 'Trabajo', className: 'work' };
+                case 'rest':
+                    return { label: 'Descanso', className: 'rest' };
+                case 'set_rest':
+                    return { label: 'Descanso entre series', className: 'rest' };
+                case 'block_rest':
+                    return { label: 'Descanso entre bloques', className: 'rest' };
+                default:
+                    return { label: 'Completado', className: '' };
+            }
+        }
+
+        function nextWorkStep() {
+            for (let i = index + 1; i < steps.length; i += 1) {
+                if (steps[i].kind === 'work') return steps[i];
+            }
+            return null;
+        }
+
+        function render() {
+            const step = currentStep();
+            if (!step) return;
+
+            const phase = phaseInfo(step);
+            const phaseEl = document.getElementById('phaseLabel');
+            phaseEl.textContent = phase.label;
+            phaseEl.className = `phase-label ${phase.className}`;
+
+            document.body.classList.toggle('phase-work', step.kind === 'work');
+            document.body.classList.toggle(
+                'phase-rest',
+                step.kind === 'rest' || step.kind === 'set_rest' || step.kind === 'block_rest',
+            );
+            document.body.classList.toggle('phase-prep', step.kind === 'prep');
+
+            document.getElementById('blockLabel').textContent =
+                step.kind === 'prep'
+                    ? (step.block ? step.block.name : workout.name)
+                    : (step.block ? step.block.name : step.title);
+            document.getElementById('workoutMeta').textContent =
+                `${workout.blocks.length} bloques · ${workout.name}`;
+
+            const clock = formatClock(remainingMs);
+            document.getElementById('clock').innerHTML =
+                `${clock.main}<span class="tenths">${clock.tenth}</span>`;
+
+            if (step.kind === 'work') {
+                document.getElementById('setCounter').textContent =
+                    `${step.setIndex}/${step.block.sets}`;
+                document.getElementById('repCounter').textContent =
+                    `${step.repIndex}/${step.block.reps}`;
+            } else if (step.kind === 'done') {
+                document.getElementById('setCounter').textContent = '—';
+                document.getElementById('repCounter').textContent = '—';
+            } else if (step.block) {
+                document.getElementById('setCounter').textContent =
+                    `${step.setIndex || 1}/${step.block.sets}`;
+                document.getElementById('repCounter').textContent =
+                    step.repIndex ? `${step.repIndex}/${step.block.reps}` : '—';
+            } else {
+                document.getElementById('setCounter').textContent = '—';
+                document.getElementById('repCounter').textContent = '—';
+            }
+
+            const next = nextWorkStep();
+            document.getElementById('nextValue').textContent = next
+                ? `${next.block.name} · ${next.setIndex}/${next.block.sets} · ${next.repIndex}/${next.block.reps}`
+                : 'Último bloque';
+
+            const progress = steps.length > 1
+                ? Math.min(100, (index / (steps.length - 1)) * 100)
+                : 0;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+
+            const play = document.getElementById('playBtn');
+            play.textContent = running ? '❚❚' : '▶';
+            play.title = running ? 'Pausar' : 'Empezar';
+        }
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function beep(frequency, duration = 0.08, volume = 0.18) {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.value = frequency;
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+            oscillator.connect(gain);
+            gain.connect(audioCtx.destination);
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + duration);
+        }
+
+        function cueFor(step) {
+            if (!running) return;
+            if (
+                step.kind !== 'work' &&
+                step.kind !== 'rest' &&
+                step.kind !== 'set_rest' &&
+                step.kind !== 'prep'
+            ) {
+                return;
+            }
+            const seconds = remainingMs / 1000;
+            const whole = Math.ceil(seconds);
+            if (whole <= 3 && whole >= 1 && whole !== lastBeepSecond) {
+                lastBeepSecond = whole;
+                // The last three seconds are intentionally louder.
+                beep(1000, 0.1, 0.5);
+                navigator.vibrate?.(40);
+            }
+        }
+
+        function endBeep() {
+            // Two descending tones: clearly different and longer than the
+            // last-three-seconds beeps.
+            beep(880, 0.22, 0.5);
+            setTimeout(() => beep(660, 0.45, 0.5), 240);
+        }
+
+        function transitionCue(nextStep, phaseEnded = false) {
+            if (!audioCtx) return;
+            if (phaseEnded) {
+                endBeep();
+                navigator.vibrate?.([120, 60, 120]);
+                return;
+            }
+            if (nextStep?.kind === 'work') beep(1320, 0.16, 0.22);
+            else if (nextStep) beep(660, 0.12, 0.16);
+            navigator.vibrate?.(nextStep?.kind === 'work' ? [80, 40, 80] : 70);
+        }
+
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => { wakeLock = null; });
+                }
+            } catch (_) {
+                // Wake Lock is best effort.
+            }
+        }
+
+        function releaseWakeLock() {
+            if (wakeLock) {
+                wakeLock.release().catch(() => {});
+                wakeLock = null;
+            }
+        }
+
+        function startSenseCapture(step) {
+            if (!senseConnected) return;
+            senseCapture = true;
+            senseSamples = [];
+            senseStartedAt = performance.now();
+        }
+
+        function stopSenseCapture(step) {
+            if (!senseCapture) return;
+            senseCapture = false;
+            if (!step || step.kind !== 'work' || senseSamples.length === 0) {
+                senseSamples = [];
+                return;
+            }
+            const values = senseSamples.map((sample) => sample.kg).filter(Number.isFinite);
+            if (!values.length) {
+                senseSamples = [];
+                return;
+            }
+            const peak = Math.max(...values);
+            const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+            const stats = ensureBlockStats(step.blockIndex);
+            stats.senseReps.push({
+                set_index: step.setIndex,
+                rep_index: step.repIndex,
+                peak_force_kg: Number(peak.toFixed(2)),
+                mean_force_kg: Number(mean.toFixed(2)),
+                duration_s: Number(((performance.now() - senseStartedAt) / 1000).toFixed(2)),
+                source: 'sense',
+            });
+            senseSamples = [];
+        }
+
+        function addWorkTime(ms) {
+            const step = currentStep();
+            if (!step || step.kind !== 'work') return;
+            ensureBlockStats(step.blockIndex).actualWorkMs += Math.max(0, ms);
+        }
+
+        function completeStep(natural = true) {
+            const step = currentStep();
+            if (!step) return;
+
+            if (step.kind === 'work') {
+                const stats = ensureBlockStats(step.blockIndex);
+                if (natural) {
+                    stats.completedReps += 1;
+                    if (step.repIndex === step.block.reps) stats.completedSets += 1;
+                    stopSenseCapture(step);
+                } else {
+                    senseCapture = false;
+                    senseSamples = [];
+                }
+            }
+
+            if (step.kind === 'done' || index >= steps.length - 1) {
+                finishRun();
+                return;
+            }
+
+            index += 1;
+            const next = currentStep();
+            remainingMs = Math.max(0, next.seconds) * 1000;
+            lastBeepSecond = null;
+            if (next.autoPause) {
+                // End of a block: stop and wait for the user to press play.
+                running = false;
+                lastTick = null;
+            }
+            if (next.kind === 'work') startSenseCapture(next);
+            transitionCue(next, natural);
+            render();
+
+            if (natural && step.kind === 'work' && step.repIndex === step.block.reps &&
+                step.setIndex === step.block.sets) {
+                saveBlock(step.blockIndex);
+            }
+            if (next.kind === 'done') finishRun();
+        }
+
+        function consume(ms) {
+            let left = Math.max(0, ms);
+            while (left > 0 && running && !finishing) {
+                const step = currentStep();
+                if (!step) return;
+                if (step.kind === 'done') {
+                    finishRun();
+                    return;
+                }
+                if (remainingMs > left) {
+                    remainingMs -= left;
+                    if (step.kind === 'work') addWorkTime(left);
+                    left = 0;
+                } else {
+                    const used = remainingMs;
+                    if (step.kind === 'work') addWorkTime(used);
+                    left -= used;
+                    remainingMs = 0;
+                    completeStep(true);
+                }
+            }
+        }
+
+        function startTimer() {
+            if (running || finishing) return;
+            if (currentStep()?.kind === 'done') return;
+            ensureAudio();
+            running = true;
+            lastTick = performance.now();
+            if (currentStep()?.kind === 'work') startSenseCapture(currentStep());
+            requestWakeLock();
+            render();
+        }
+
+        function pauseTimer() {
+            running = false;
+            lastTick = null;
+            if (senseCapture) {
+                stopSenseCapture(currentStep());
+            }
+            render();
+        }
+
+        function toggleTimer() {
+            if (running) pauseTimer();
+            else startTimer();
+        }
+
+        function skipCurrent() {
+            const step = currentStep();
+            if (!step || step.kind === 'done') return;
+            completeStep(false);
+        }
+
+        function skipBlock() {
+            const step = currentStep();
+            if (!step || step.kind === 'done') return;
+            const blockIndex = step.blockIndex;
+            if (blockIndex == null) {
+                skipCurrent();
+                return;
+            }
+            if (senseCapture) stopSenseCapture(step);
+            let nextIndex = index;
+            while (nextIndex < steps.length && steps[nextIndex].blockIndex === blockIndex) {
+                nextIndex += 1;
+            }
+            if (nextIndex >= steps.length) {
+                finishRun();
+                return;
+            }
+            if (ensureBlockStats(blockIndex).completedReps > 0) {
+                saveBlock(blockIndex);
+            }
+            index = nextIndex;
+            const next = currentStep();
+            remainingMs = Math.max(0, next.seconds) * 1000;
+            lastBeepSecond = null;
+            if (next.autoPause) {
+                running = false;
+                lastTick = null;
+            }
+            if (next.kind === 'work') startSenseCapture(next);
+            transitionCue(next);
+            render();
+        }
+
+        function blockPayload(step) {
+            const block = step.block;
+            const stats = ensureBlockStats(step.blockIndex);
+            const protocol = `${block.work_seconds}:${block.rest_seconds}`;
+            return {
+                exercise_type: block.exercise_type || 'fingerboard',
+                sets: block.sets,
+                reps: String(block.reps),
+                protocol,
+                edge_depth_mm: block.edge_depth_mm,
+                hand: block.hand,
+                grip: block.grip,
+                added_weight_kg: block.added_weight_kg,
+                body_weight_kg: block.body_weight_kg,
+                workout_id: workout.id,
+                workout_block_id: block.id,
+                workout_name: workout.name,
+                completed_sets: stats.completedSets,
+                completed_reps: stats.completedReps,
+                actual_work_seconds: Math.round(stats.actualWorkMs / 1000),
+                client_uuid: crypto.randomUUID ? crypto.randomUUID() : undefined,
+            };
+        }
+
+        async function saveBlock(blockIndex, force = false) {
+            if (blockIndex == null || savedBlocks.has(blockIndex)) return;
+            const stats = ensureBlockStats(blockIndex);
+            if (stats.completedReps <= 0) return;
+            const step = steps.find((item) => item.kind === 'work' && item.blockIndex === blockIndex);
+            if (!step) return;
+            if (!sessionId) {
+                await ensureSession();
+            }
+            if (!sessionId) return;
+
+            savedBlocks.add(blockIndex);
+            try {
+                const payload = blockPayload(step);
+                const response = await AppShell.fetchWithAuth(
+                    `${API_URL}/sessions/${sessionId}/exercises`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                    }
+                );
+                if (!response || !response.ok) {
+                    const data = await response?.json().catch(() => ({}));
+                    throw new Error(data.detail || 'No se pudo guardar el bloque');
+                }
+                const exercise = await response.json();
+                if (stats.senseReps.length) {
+                    await AppShell.fetchWithAuth(
+                        `${API_URL}/sessions/exercises/${exercise.id}/reps`,
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(stats.senseReps),
+                        }
+                    );
+                }
+            } catch (error) {
+                savedBlocks.delete(blockIndex);
+                if (force) throw error;
+                showError(`No se pudo guardar "${step.block.name}": ${error.message}`);
+            }
+        }
+
+        async function saveAllBlocks() {
+            const pending = [...blockStats.entries()]
+                .filter(([blockIndex, stats]) => stats.completedReps > 0 && !savedBlocks.has(blockIndex))
+                .map(([blockIndex]) => saveBlock(blockIndex, true));
+            await Promise.allSettled(pending);
+        }
+
+        async function endStandaloneSession() {
+            if (!standalone || !sessionId) return;
+            try {
+                await AppShell.fetchWithAuth(`${API_URL}/sessions/${sessionId}/end`, {
+                    method: 'POST',
+                });
+            } catch (_) {
+                // The summary is still useful.
+            }
+        }
+
+        function summary() {
+            let blocksDone = 0;
+            let workSeconds = 0;
+            let senseReps = 0;
+            blockStats.forEach((stats) => {
+                if (stats.completedReps > 0) blocksDone += 1;
+                workSeconds += Math.round(stats.actualWorkMs / 1000);
+                senseReps += stats.senseReps.length;
+            });
+            document.getElementById('summaryBlocks').textContent =
+                `${blocksDone}/${workout.blocks.length}`;
+            document.getElementById('summaryWork').textContent = `${workSeconds}s`;
+            document.getElementById('summaryForce').textContent = senseReps || '—';
+        }
+
+        async function finishRun(aborted = false) {
+            if (finishing) return;
+            finishing = true;
+            running = false;
+            lastTick = null;
+            if (tickTimer) clearInterval(tickTimer);
+            releaseWakeLock();
+            stopSenseCapture(currentStep());
+
+            try {
+                await saveAllBlocks();
+                await endStandaloneSession();
+            } catch (error) {
+                showError(error.message);
+            }
+
+            summary();
+            document.getElementById('summaryTitle').textContent =
+                aborted ? 'Entrenamiento interrumpido' : 'Entrenamiento completado';
+            document.getElementById('summarySubtitle').textContent =
+                `${workout.name} · ${standalone ? 'sesión guardada' : 'añadido a tu sesión'}`;
+            const view = document.getElementById('viewSessionBtn');
+            view.href = sessionId ? `/sessions/${sessionId}` : '/sessions';
+            document.getElementById('summaryOverlay').classList.add('show');
+        }
+
+        async function ensureSession() {
+            if (sessionId) return;
+            try {
+                const response = await AppShell.fetchWithAuth(`${API_URL}/sessions`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        activity_type: 'home',
+                        title: workout.name,
+                        subtitle: 'Entrenamiento de fingerboard',
+                    }),
+                });
+                if (!response || !response.ok) throw new Error('No se pudo crear la sesión');
+                const session = await response.json();
+                sessionId = session.id;
+                standalone = true;
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        async function loadWorkout() {
+            if (!workoutId) {
+                showError('Falta el entrenamiento.');
+                return;
+            }
+            try {
+                const response = await AppShell.fetchWithAuth(`${API_URL}/workouts/${workoutId}`);
+                if (!response || !response.ok) throw new Error('No se pudo cargar el entrenamiento');
+                workout = await response.json();
+                document.getElementById('workoutName').textContent = workout.name;
+                document.getElementById('workoutMeta').textContent =
+                    `${workout.blocks.length} bloques · ${workout.name}`;
+                steps = buildSteps();
+                index = 0;
+                remainingMs = Math.max(0, steps[0]?.seconds || 0) * 1000;
+                if (!sessionId) await ensureSession();
+                render();
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        async function connectSense() {
+            try {
+                const sdk = await import('/static/sdk/js/index.js');
+                if (!senseClient) {
+                    senseClient = new sdk.SenseClient();
+                    senseClient.addEventListener(sdk.SenseEvent.STATUS, (event) => {
+                        senseConnected = !!event.detail.connected;
+                        document.getElementById('senseDot').classList.toggle('on', senseConnected);
+                        document.getElementById('senseStatus').textContent = senseConnected
+                            ? 'Chalkin Sense conectado'
+                            : 'Chalkin Sense desconectado';
+                        document.getElementById('senseBtn').textContent = senseConnected
+                            ? 'Reconectar'
+                            : 'Conectar';
+                        if (!senseConnected) senseCapture = false;
+                    });
+                    senseClient.addEventListener(sdk.SenseEvent.SAMPLE, (event) => {
+                        if (senseCapture && running) {
+                            senseSamples.push({
+                                kg: event.detail.kg,
+                                ts: event.detail.ts,
+                            });
+                        }
+                    });
+                    senseClient.addEventListener(sdk.SenseEvent.ERROR, (event) => {
+                        showError(event.detail.error?.message || 'Error de Chalkin Sense');
+                    });
+                }
+                if (senseClient.isConnected) {
+                    await senseClient.disconnect();
+                } else {
+                    await senseClient.connect();
+                }
+            } catch (error) {
+                showError(error.message || 'No se pudo conectar Chalkin Sense');
+            }
+        }
+
+        document.getElementById('playBtn').addEventListener('click', toggleTimer);
+        document.getElementById('skipBtn').addEventListener('click', skipCurrent);
+        document.getElementById('skipBlockBtn').addEventListener('click', skipBlock);
+        document.getElementById('stopBtn').addEventListener('click', () => {
+            if (confirm('¿Terminar el entrenamiento? Se guardarán los bloques completados.')) {
+                finishRun(true);
+            }
+        });
+        document.getElementById('closeBtn').addEventListener('click', () => {
+            if (confirm('¿Salir del entrenamiento? Se guardarán los bloques completados.')) {
+                finishRun(true);
+            }
+        });
+        document.getElementById('senseBtn').addEventListener('click', connectSense);
+
+        tickTimer = setInterval(() => {
+            if (!running || finishing) return;
+            const now = performance.now();
+            if (lastTick == null) {
+                lastTick = now;
+                return;
+            }
+            const delta = now - lastTick;
+            lastTick = now;
+            consume(delta);
+            const step = currentStep();
+            if (step) cueFor(step);
+            render();
+        }, 100);
+
+        loadWorkout();
+    </script>
+</body>
+</html>

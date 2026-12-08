@@ -36,12 +36,17 @@ object AppModule {
                 ChalkinDatabase.MIGRATION_1_2,
                 ChalkinDatabase.MIGRATION_2_3,
                 ChalkinDatabase.MIGRATION_3_4,
+                ChalkinDatabase.MIGRATION_4_5,
             )
             .fallbackToDestructiveMigration()
             .build()
 
     @Provides
     fun catalogDao(db: ChalkinDatabase): CatalogDao = db.catalogDao()
+
+    @Provides
+    fun workoutDao(db: ChalkinDatabase): es.chalkin.app.data.local.WorkoutDao =
+        db.workoutDao()
 
     @Provides
     fun sessionDao(db: ChalkinDatabase): SessionDao = db.sessionDao()

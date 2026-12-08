@@ -18,6 +18,7 @@ import es.chalkin.app.R
 object LocalNotifications {
     const val SYNC_CHANNEL = "chalkin_sync"
     const val SENSE_CHANNEL = "chalkin_sense"
+    const val WORKOUT_CHANNEL = "chalkin_workout"
     const val SYNC_ERROR_ID = 2001
 
     fun ensureChannels(context: Context) {
@@ -39,6 +40,16 @@ object LocalNotifications {
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = "Estado de la conexión con el sensor"
+                setShowBadge(false)
+            }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                WORKOUT_CHANNEL,
+                "Entrenamientos",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Temporizador de entrenamientos de fingerboard"
                 setShowBadge(false)
             }
         )

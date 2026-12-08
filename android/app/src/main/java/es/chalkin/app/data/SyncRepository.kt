@@ -177,6 +177,12 @@ class SyncRepository @Inject constructor(
                         grip = exercise.grip,
                         addedWeightKg = exercise.addedWeightKg,
                         bodyWeightKg = exercise.bodyWeightKg,
+                        workoutId = exercise.workoutId,
+                        workoutBlockId = exercise.workoutBlockId,
+                        workoutName = exercise.workoutName,
+                        completedSets = exercise.completedSets,
+                        completedReps = exercise.completedReps,
+                        actualWorkSeconds = exercise.actualWorkSeconds,
                         syncState = SyncState.SYNCED,
                     )
                 )
@@ -267,6 +273,12 @@ class SyncRepository @Inject constructor(
                     grip = it.grip,
                     addedWeightKg = it.addedWeightKg,
                     bodyWeightKg = it.bodyWeightKg,
+                    workoutId = it.workoutId,
+                    workoutBlockId = it.workoutBlockId,
+                    workoutName = it.workoutName,
+                    completedSets = it.completedSets,
+                    completedReps = it.completedReps,
+                    actualWorkSeconds = it.actualWorkSeconds,
                     senseReps = repsByExercise[it.localId].orEmpty().map { rep ->
                         SyncSenseRepDto(
                             clientUuid = rep.clientUuid,

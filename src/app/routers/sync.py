@@ -22,6 +22,7 @@ from app.models.sense_rep import SenseRep
 from app.models.user import User
 from app.routers.sessions import _naive_utc, _validate_competition_tag
 from app.services.ascent_scope import normalize_ascent_scope
+from app.services.workout_access import normalize_exercise_workout
 from app.schemas.sync import (
     SyncExercise,
     SyncRequest,
@@ -197,52 +198,46 @@ def _add_exercise(
         SessionExercise.client_uuid == item.client_uuid,
     ).first()
 
+    user = db.query(User).filter(User.id == session.user_id).first()
+    data = {
+        "exercise_type": item.exercise_type,
+        "sets": item.sets,
+        "reps": item.reps,
+        "weight": item.weight,
+        "notes": item.notes,
+        "protocol": item.protocol,
+        "edge_depth_mm": item.edge_depth_mm,
+        "hand": item.hand,
+        "grip": item.grip,
+        "added_weight_kg": item.added_weight_kg,
+        "body_weight_kg": item.body_weight_kg,
+        "workout_id": item.workout_id,
+        "workout_block_id": item.workout_block_id,
+        "workout_name": item.workout_name,
+        "completed_sets": item.completed_sets,
+        "completed_reps": item.completed_reps,
+        "actual_work_seconds": item.actual_work_seconds,
+    }
+    if user is not None:
+        normalize_exercise_workout(db, user, data)
+
     added = False
     if exercise is None:
         exercise = SessionExercise(
             session_id=session.id,
-            exercise_type=item.exercise_type,
-            sets=item.sets,
-            reps=item.reps,
-            weight=item.weight,
-            notes=item.notes,
-            protocol=item.protocol,
-            edge_depth_mm=item.edge_depth_mm,
-            hand=item.hand,
-            grip=item.grip,
-            added_weight_kg=item.added_weight_kg,
-            body_weight_kg=item.body_weight_kg,
             client_uuid=item.client_uuid,
+            **data,
         )
         db.add(exercise)
         db.flush()
         added = True
     else:
-        changed = (
-            exercise.exercise_type != item.exercise_type
-            or exercise.sets != item.sets
-            or exercise.reps != item.reps
-            or exercise.weight != item.weight
-            or exercise.notes != item.notes
-            or exercise.protocol != item.protocol
-            or exercise.edge_depth_mm != item.edge_depth_mm
-            or exercise.hand != item.hand
-            or exercise.grip != item.grip
-            or exercise.added_weight_kg != item.added_weight_kg
-            or exercise.body_weight_kg != item.body_weight_kg
+        changed = any(
+            getattr(exercise, field) != value for field, value in data.items()
         )
         if changed:
-            exercise.exercise_type = item.exercise_type
-            exercise.sets = item.sets
-            exercise.reps = item.reps
-            exercise.weight = item.weight
-            exercise.notes = item.notes
-            exercise.protocol = item.protocol
-            exercise.edge_depth_mm = item.edge_depth_mm
-            exercise.hand = item.hand
-            exercise.grip = item.grip
-            exercise.added_weight_kg = item.added_weight_kg
-            exercise.body_weight_kg = item.body_weight_kg
+            for field, value in data.items():
+                setattr(exercise, field, value)
             added = True
 
     for rep in item.sense_reps:

@@ -242,25 +242,80 @@ interface SessionDao {
     suspend fun blockCountForYear(yearPrefix: String): Int
 }
 
+@Dao
+interface WorkoutDao {
+    @Query("SELECT * FROM workouts WHERE isArchived = 0 ORDER BY isSystem DESC, name")
+    fun observeWorkouts(): Flow<List<WorkoutEntity>>
+
+    @Query("SELECT * FROM workouts WHERE isArchived = 0 ORDER BY isSystem DESC, name")
+    suspend fun workoutsOnce(): List<WorkoutEntity>
+
+    @Query("SELECT * FROM workouts WHERE id = :id")
+    fun observeWorkout(id: Int): Flow<WorkoutEntity?>
+
+    @Query("SELECT * FROM workouts WHERE id = :id")
+    suspend fun workout(id: Int): WorkoutEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(workouts: List<WorkoutEntity>)
+
+    @Query("DELETE FROM workouts")
+    suspend fun clear()
+}
+
 @androidx.room.Database(
     entities = [
         GymEntity::class,
         GymBoardEntity::class,
         GradeEntity::class,
+        WorkoutEntity::class,
         LocalSessionEntity::class,
         LocalAscentEntity::class,
         LocalExerciseEntity::class,
         LocalSenseRepEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
     abstract fun catalogDao(): CatalogDao
+    abstract fun workoutDao(): WorkoutDao
     abstract fun sessionDao(): SessionDao
 
     companion object {
         const val NAME = "chalkin.db"
+
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS workouts (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        description TEXT,
+                        prepSeconds INTEGER NOT NULL,
+                        isSystem INTEGER NOT NULL,
+                        isArchived INTEGER NOT NULL,
+                        sourceWorkoutId INTEGER,
+                        totalSeconds INTEGER NOT NULL,
+                        blocksJson TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_workouts_isSystem ON workouts (isSystem)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_workouts_isArchived ON workouts (isArchived)"
+                )
+                db.execSQL("ALTER TABLE local_exercises ADD COLUMN workoutId INTEGER")
+                db.execSQL("ALTER TABLE local_exercises ADD COLUMN workoutBlockId INTEGER")
+                db.execSQL("ALTER TABLE local_exercises ADD COLUMN workoutName TEXT")
+                db.execSQL("ALTER TABLE local_exercises ADD COLUMN completedSets INTEGER")
+                db.execSQL("ALTER TABLE local_exercises ADD COLUMN completedReps INTEGER")
+                db.execSQL("ALTER TABLE local_exercises ADD COLUMN actualWorkSeconds INTEGER")
+            }
+        }
 
         val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {

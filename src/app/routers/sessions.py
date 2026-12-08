@@ -23,6 +23,7 @@ from app.schemas.session_exercise import SessionExerciseCreate, SessionExerciseR
 from app.models.sense_rep import SenseRep
 from app.schemas.sense_rep import SenseRepCreate, SenseRepResponse
 from app.services.ascent_scope import normalize_ascent_scope
+from app.services.workout_access import normalize_exercise_workout
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
@@ -673,9 +674,11 @@ def add_exercise_to_session(
             return existing
 
     # Create exercise
+    data = exercise.model_dump()
+    normalize_exercise_workout(db, current_user, data)
     db_exercise = SessionExercise(
         session_id=session_id,
-        **exercise.model_dump()
+        **data
     )
     
     db.add(db_exercise)
@@ -741,7 +744,30 @@ def update_exercise(
         )
     
     # Update fields
-    for field, value in exercise_update.model_dump(exclude_unset=True).items():
+    update_data = exercise_update.model_dump(exclude_unset=True)
+    if any(
+        key in update_data
+        for key in ("workout_id", "workout_block_id", "workout_name")
+    ):
+        merged = {
+            "workout_id": update_data.get("workout_id", db_exercise.workout_id),
+            "workout_block_id": update_data.get(
+                "workout_block_id", db_exercise.workout_block_id
+            ),
+            "workout_name": update_data.get(
+                "workout_name", db_exercise.workout_name
+            ),
+        }
+        normalize_exercise_workout(db, current_user, merged)
+        update_data.update(
+            {
+                "workout_id": merged.get("workout_id"),
+                "workout_block_id": merged.get("workout_block_id"),
+                "workout_name": merged.get("workout_name"),
+            }
+        )
+
+    for field, value in update_data.items():
         setattr(db_exercise, field, value)
     
     db.commit()

@@ -35,6 +35,25 @@ class SessionExercise(Base):
     added_weight_kg = Column(Float, nullable=True)
     body_weight_kg = Column(Float, nullable=True)
 
+    # Workout execution: optional link to the routine/block that was run.
+    # The name is snapshotted so history survives template edits/deletes.
+    workout_id = Column(
+        Integer,
+        ForeignKey("hangboard_workouts.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    workout_block_id = Column(
+        Integer,
+        ForeignKey("hangboard_workout_blocks.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    workout_name = Column(String(120), nullable=True)
+    completed_sets = Column(Integer, nullable=True)
+    completed_reps = Column(Integer, nullable=True)
+    actual_work_seconds = Column(Integer, nullable=True)
+
     # Client-generated idempotency key for offline sync.
     client_uuid = Column(String(36), nullable=True, index=True)
     

@@ -70,6 +70,27 @@ interface ChalkinApi {
     @POST("api/sync")
     suspend fun sync(@Body body: SyncRequestDto): SyncResponseDto
 
+    @GET("api/workouts")
+    suspend fun workouts(): List<WorkoutDto>
+
+    @GET("api/workouts/{id}")
+    suspend fun workout(@Path("id") id: Int): WorkoutDto
+
+    @POST("api/workouts")
+    suspend fun createWorkout(@Body body: WorkoutCreateDto): WorkoutDto
+
+    @PATCH("api/workouts/{id}")
+    suspend fun updateWorkout(
+        @Path("id") id: Int,
+        @Body body: WorkoutCreateDto,
+    ): WorkoutDto
+
+    @DELETE("api/workouts/{id}")
+    suspend fun deleteWorkout(@Path("id") id: Int)
+
+    @POST("api/workouts/{id}/duplicate")
+    suspend fun duplicateWorkout(@Path("id") id: Int): WorkoutDto
+
     @GET("api/stats/summary")
     suspend fun statsSummary(): StatsSummaryDto
 

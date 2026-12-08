@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editar entrenamiento - Chalkin</title>
+
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/logoChalkin_invertido_16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/logoChalkin_invertido_32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/logoChalkin_invertido_180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <link rel="stylesheet" href="/static/css/app-shell.css">
+    <link rel="stylesheet" href="/static/css/flat.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #FF6B35;
+            --primary-dark: #E55A2B;
+            --dark: #1A1A2E;
+            --gray: #6B7280;
+            --light: #F7F7F7;
+            --border: #E5E7EB;
+            --teal: #2EC4B6;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--light);
+        }
+
+        .main-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.25rem 5rem;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: flex-start;
+            gap: .75rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .back-link {
+            color: var(--gray);
+            text-decoration: none;
+            font-size: 1.5rem;
+            line-height: 1;
+            padding-top: .35rem;
+        }
+
+        .page-header h1 {
+            color: var(--dark);
+            font-size: 1.8rem;
+            margin-bottom: .2rem;
+        }
+
+        .page-header p { color: var(--gray); font-size: .9rem; }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 1.35rem;
+            box-shadow: 0 4px 18px rgba(0,0,0,.06);
+            margin-bottom: 1.25rem;
+        }
+
+        .card h2 {
+            color: var(--dark);
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            margin-bottom: 1rem;
+        }
+
+        .field { margin-bottom: .9rem; }
+
+        .field label {
+            display: block;
+            font-size: .82rem;
+            font-weight: 700;
+            color: var(--dark);
+            margin-bottom: .35rem;
+        }
+
+        .field input,
+        .field textarea,
+        .field select {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: .65rem .75rem;
+            font-size: .95rem;
+            font-family: inherit;
+            background: white;
+            color: var(--dark);
+        }
+
+        .field textarea { min-height: 78px; resize: vertical; }
+
+        .field input:focus,
+        .field textarea:focus,
+        .field select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: .65rem;
+        }
+
+        .blocks-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+            margin-bottom: 1rem;
+        }
+
+        .blocks-header h2 { margin: 0; }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: .7rem 1rem;
+            font-size: .9rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-primary:disabled { opacity: .55; cursor: wait; }
+
+        .btn-secondary {
+            background: white;
+            color: var(--dark);
+            border: 1px solid var(--border);
+        }
+
+        .btn-danger {
+            background: white;
+            color: #DC2626;
+            border: 1px solid rgba(220,38,38,.25);
+        }
+
+        .block-card {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1rem;
+            margin-bottom: .9rem;
+            background: #FCFCFD;
+        }
+
+        .block-top {
+            display: flex;
+            justify-content: space-between;
+            gap: .5rem;
+            align-items: center;
+            margin-bottom: .75rem;
+        }
+
+        .block-number {
+            font-size: .75rem;
+            font-weight: 800;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            color: var(--teal);
+        }
+
+        .block-actions {
+            display: flex;
+            gap: .3rem;
+            flex-wrap: wrap;
+        }
+
+        .icon-btn {
+            border: 1px solid var(--border);
+            background: white;
+            border-radius: 8px;
+            width: 30px;
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--gray);
+            font-size: .95rem;
+        }
+
+        .icon-btn:hover { color: var(--dark); }
+        .icon-btn.danger { color: #DC2626; }
+
+        .duration {
+            color: var(--gray);
+            font-size: .85rem;
+            font-weight: 600;
+            margin-top: .35rem;
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: .65rem;
+            margin-top: 1rem;
+        }
+
+        .alert {
+            padding: .9rem 1rem;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            font-size: .9rem;
+            display: none;
+            background: rgba(239,68,68,.1);
+            color: #991B1B;
+        }
+
+        .alert.show { display: block; }
+
+        .system-notice {
+            background: white;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 18px rgba(0,0,0,.06);
+        }
+
+        .system-notice h2 { color: var(--dark); margin-bottom: .5rem; }
+        .system-notice p { color: var(--gray); line-height: 1.5; margin-bottom: 1rem; }
+
+        @media (max-width: 640px) {
+            .main-container { padding: 1.25rem 1rem 5rem; }
+            .page-header h1 { font-size: 1.55rem; }
+            .form-actions { flex-direction: column-reverse; }
+            .form-actions .btn { width: 100%; }
+        }
+    </style>
+</head>
+<body class="has-app-shell">
+    <main class="main-container">
+        <div class="page-header">
+            <a href="/workouts" class="back-link" aria-label="Volver">←</a>
+            <div>
+                <h1 id="pageTitle">Nuevo entrenamiento</h1>
+                <p>Diseña los bloques, series, repeticiones y descansos.</p>
+            </div>
+        </div>
+
+        <div id="alert" class="alert"></div>
+
+        <div id="systemNotice" class="system-notice" style="display:none;">
+            <h2>Plantilla del sistema</h2>
+            <p>Las plantillas de Chalkin no se pueden editar directamente. Duplícala para tener una copia personal y modificarla.</p>
+            <div class="form-actions">
+                <a href="/workouts" class="btn btn-secondary" style="text-decoration:none;text-align:center;">Volver</a>
+                <button type="button" class="btn btn-primary" id="duplicateBtn">Duplicar para editar</button>
+            </div>
+        </div>
+
+        <form id="workoutForm">
+            <div class="card">
+                <div class="field">
+                    <label for="name">Nombre *</label>
+                    <input type="text" id="name" maxlength="120" required placeholder="Ej: Max hangs personal">
+                </div>
+                <div class="field">
+                    <label for="description">Descripción</label>
+                    <textarea id="description" maxlength="2000" placeholder="Para qué sirve, cuándo hacerla, notas..."></textarea>
+                </div>
+                <div class="field">
+                    <label for="prep_seconds">Preparación antes de empezar (segundos)</label>
+                    <input type="number" id="prep_seconds" min="0" max="600" step="1" value="10">
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="blocks-header">
+                    <h2>Bloques</h2>
+                    <button type="button" class="btn btn-secondary" id="addBlockBtn">+ Añadir bloque</button>
+                </div>
+                <div id="blocksList"></div>
+                <div class="duration" id="durationLabel">Duración estimada: 0 min</div>
+            </div>
+
+            <div class="form-actions">
+                <a href="/workouts" class="btn btn-secondary" style="text-decoration:none;text-align:center;">Cancelar</a>
+                <button type="submit" class="btn btn-primary" id="saveBtn">Guardar entrenamiento</button>
+            </div>
+        </form>
+    </main>
+
+    <script src="/static/js/icons.js"></script>
+    <script src="/static/js/app-shell.js"></script>
+    <script>
+        AppShell.init({ activePage: 'workouts' });
+
+        const API_URL = '/api';
+        const params = new URLSearchParams(window.location.search);
+        const workoutId = params.get('id');
+
+        let blocks = [];
+
+        function showError(message) {
+            const alert = document.getElementById('alert');
+            alert.textContent = message;
+            alert.className = 'alert show';
+            alert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function hideError() {
+            document.getElementById('alert').className = 'alert';
+        }
+
+        function defaultBlock() {
+            return {
+                id: null,
+                name: 'Nuevo bloque',
+                exercise_type: 'fingerboard',
+                notes: '',
+                edge_depth_mm: 20,
+                hand: 'both',
+                grip: 'half_crimp',
+                added_weight_kg: null,
+                body_weight_kg: null,
+                sets: 1,
+                reps: 6,
+                work_seconds: 10,
+                rest_seconds: 20,
+                set_rest_seconds: 0,
+                rest_after_seconds: 0,
+                media_url: null,
+            };
+        }
+
+        function num(value, fallback = 0) {
+            const parsed = Number(value);
+            return Number.isFinite(parsed) ? parsed : fallback;
+        }
+
+        function estimateSeconds() {
+            let total = num(document.getElementById('prep_seconds').value);
+            // Every block after the first starts with a 10s preparation.
+            total += Math.max(0, blocks.length - 1) * 10;
+            blocks.forEach((block) => {
+                const sets = Math.max(0, num(block.sets));
+                const reps = Math.max(0, num(block.reps));
+                total += sets * reps * Math.max(0, num(block.work_seconds));
+                total += sets * Math.max(0, reps - 1) * Math.max(0, num(block.rest_seconds));
+                total += Math.max(0, sets - 1) * Math.max(0, num(block.set_rest_seconds));
+            });
+            return total;
+        }
+
+        function updateDuration() {
+            const total = estimateSeconds();
+            const minutes = Math.max(0, Math.round(total / 60));
+            document.getElementById('durationLabel').textContent =
+                `Duración estimada: ${minutes} min`;
+        }
+
+        function options(values, current) {
+            return values.map(([value, label]) => (
+                `<option value="${value}" ${String(value) === String(current) ? 'selected' : ''}>${label}</option>`
+            )).join('');
+        }
+
+        function blockHtml(block, index) {
+            return `
+                <div class="block-card" data-index="${index}">
+                    <div class="block-top">
+                        <span class="block-number">Bloque ${index + 1}</span>
+                        <div class="block-actions">
+                            <button type="button" class="icon-btn" data-action="up" title="Subir">↑</button>
+                            <button type="button" class="icon-btn" data-action="down" title="Bajar">↓</button>
+                            <button type="button" class="icon-btn" data-action="duplicate" title="Duplicar">⧉</button>
+                            <button type="button" class="icon-btn danger" data-action="remove" title="Eliminar">×</button>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Nombre *</label>
+                        <input type="text" data-field="name" maxlength="120" value="${escapeHtml(block.name || '')}" required>
+                    </div>
+
+                    <div class="row">
+                        <div class="field">
+                            <label>Tipo</label>
+                            <select data-field="exercise_type">
+                                ${options([
+                                    ['fingerboard', 'Fingerboard'],
+                                    ['pullups', 'Dominadas'],
+                                    ['campus', 'Campus'],
+                                    ['other', 'Otro'],
+                                ], block.exercise_type)}
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Canto (mm)</label>
+                            <input type="number" data-field="edge_depth_mm" min="0" step="1" value="${block.edge_depth_mm ?? ''}">
+                        </div>
+                        <div class="field">
+                            <label>Mano</label>
+                            <select data-field="hand">
+                                ${options([
+                                    ['', 'Sin especificar'],
+                                    ['both', 'Ambas'],
+                                    ['left', 'Izquierda'],
+                                    ['right', 'Derecha'],
+                                ], block.hand || '')}
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Agarre</label>
+                            <select data-field="grip">
+                                ${options([
+                                    ['', 'Sin especificar'],
+                                    ['semi_arch', 'Semiarqueo'],
+                                    ['extension', 'Extensión'],
+                                    ['open', 'Abierta'],
+                                    ['half_crimp', 'Semicrimp'],
+                                    ['full_crimp', 'Crimp'],
+                                    ['pinch', 'Pinza'],
+                                    ['mono', 'Mono'],
+                                    ['two_finger', 'Dos dedos'],
+                                    ['other', 'Otra'],
+                                ], block.grip || '')}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="field">
+                            <label>Series</label>
+                            <input type="number" data-field="sets" min="1" max="99" step="1" value="${block.sets ?? 1}">
+                        </div>
+                        <div class="field">
+                            <label>Reps</label>
+                            <input type="number" data-field="reps" min="1" max="99" step="1" value="${block.reps ?? 1}">
+                        </div>
+                        <div class="field">
+                            <label>Trabajo (s)</label>
+                            <input type="number" data-field="work_seconds" min="1" max="600" step="1" value="${block.work_seconds ?? 10}">
+                        </div>
+                        <div class="field">
+                            <label>Descanso rep (s)</label>
+                            <input type="number" data-field="rest_seconds" min="0" max="600" step="1" value="${block.rest_seconds ?? 0}">
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="field">
+                            <label>Descanso serie (s)</label>
+                            <input type="number" data-field="set_rest_seconds" min="0" max="3600" step="1" value="${block.set_rest_seconds ?? 0}">
+                        </div>
+                        <div class="field">
+                            <label>Lastre (kg)</label>
+                            <input type="number" data-field="added_weight_kg" step="0.5" value="${block.added_weight_kg ?? ''}">
+                        </div>
+                        <div class="field">
+                            <label>Peso corporal (kg)</label>
+                            <input type="number" data-field="body_weight_kg" step="0.5" value="${block.body_weight_kg ?? ''}">
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Notas</label>
+                        <textarea data-field="notes" maxlength="2000">${escapeHtml(block.notes || '')}</textarea>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderBlocks() {
+            document.getElementById('blocksList').innerHTML =
+                blocks.map(blockHtml).join('');
+            updateDuration();
+        }
+
+        function addBlock() {
+            blocks.push(defaultBlock());
+            renderBlocks();
+        }
+
+        document.getElementById('addBlockBtn').addEventListener('click', addBlock);
+
+        document.getElementById('blocksList').addEventListener('input', (event) => {
+            const field = event.target.dataset.field;
+            const card = event.target.closest('.block-card');
+            if (!field || !card) return;
+            const index = Number(card.dataset.index);
+            const block = blocks[index];
+            if (!block) return;
+            if (event.target.type === 'number') {
+                block[field] = event.target.value === '' ? null : Number(event.target.value);
+            } else {
+                block[field] = event.target.value;
+            }
+            updateDuration();
+        });
+
+        document.getElementById('blocksList').addEventListener('change', (event) => {
+            const field = event.target.dataset.field;
+            const card = event.target.closest('.block-card');
+            if (!field || !card) return;
+            const index = Number(card.dataset.index);
+            const block = blocks[index];
+            if (!block) return;
+            block[field] = event.target.value;
+            updateDuration();
+        });
+
+        document.getElementById('blocksList').addEventListener('click', (event) => {
+            const action = event.target.closest('[data-action]')?.dataset.action;
+            if (!action) return;
+            const card = event.target.closest('.block-card');
+            const index = Number(card.dataset.index);
+            if (!card || Number.isNaN(index)) return;
+
+            if (action === 'remove') {
+                if (blocks.length === 1) {
+                    showError('Debe quedar al menos un bloque.');
+                    return;
+                }
+                if (!confirm('¿Eliminar este bloque?')) return;
+                blocks.splice(index, 1);
+            } else if (action === 'up' && index > 0) {
+                [blocks[index - 1], blocks[index]] = [blocks[index], blocks[index - 1]];
+            } else if (action === 'down' && index < blocks.length - 1) {
+                [blocks[index + 1], blocks[index]] = [blocks[index], blocks[index + 1]];
+            } else if (action === 'duplicate') {
+                const copy = { ...blocks[index], id: null, name: `${blocks[index].name} (copia)` };
+                blocks.splice(index + 1, 0, copy);
+            }
+            renderBlocks();
+        });
+
+        function blocksPayload() {
+            return blocks.map((block) => ({
+                id: block.id || undefined,
+                name: (block.name || '').trim(),
+                exercise_type: block.exercise_type || 'fingerboard',
+                notes: (block.notes || '').trim() || null,
+                edge_depth_mm: block.edge_depth_mm === null || block.edge_depth_mm === ''
+                    ? null : Number(block.edge_depth_mm),
+                hand: block.hand || null,
+                grip: block.grip || null,
+                added_weight_kg: block.added_weight_kg === null || block.added_weight_kg === ''
+                    ? null : Number(block.added_weight_kg),
+                body_weight_kg: block.body_weight_kg === null || block.body_weight_kg === ''
+                    ? null : Number(block.body_weight_kg),
+                sets: Math.max(1, num(block.sets, 1)),
+                reps: Math.max(1, num(block.reps, 1)),
+                work_seconds: Math.max(1, num(block.work_seconds, 10)),
+                rest_seconds: Math.max(0, num(block.rest_seconds)),
+                set_rest_seconds: Math.max(0, num(block.set_rest_seconds)),
+                rest_after_seconds: Math.max(0, num(block.rest_after_seconds)),
+                media_url: block.media_url || null,
+            }));
+        }
+
+        function fillForm(workout) {
+            document.getElementById('name').value = workout.name || '';
+            document.getElementById('description').value = workout.description || '';
+            document.getElementById('prep_seconds').value = workout.prep_seconds ?? 10;
+            blocks = (workout.blocks || []).map((block) => ({ ...block }));
+            if (!blocks.length) blocks = [defaultBlock()];
+            renderBlocks();
+        }
+
+        async function loadWorkout() {
+            if (!workoutId) {
+                document.getElementById('pageTitle').textContent = 'Nuevo entrenamiento';
+                blocks = [defaultBlock()];
+                renderBlocks();
+                return;
+            }
+            try {
+                const response = await AppShell.fetchWithAuth(`${API_URL}/workouts/${workoutId}`);
+                if (!response || !response.ok) throw new Error('No se pudo cargar el entrenamiento');
+                const workout = await response.json();
+                if (workout.is_system) {
+                    document.getElementById('workoutForm').style.display = 'none';
+                    document.getElementById('systemNotice').style.display = '';
+                    document.getElementById('duplicateBtn').onclick = async () => {
+                        const duplicate = await AppShell.fetchWithAuth(
+                            `${API_URL}/workouts/${workout.id}/duplicate`,
+                            { method: 'POST' }
+                        );
+                        if (!duplicate || !duplicate.ok) {
+                            showError('No se pudo duplicar el entrenamiento');
+                            return;
+                        }
+                        const copy = await duplicate.json();
+                        window.location.href = `/workouts/edit?id=${copy.id}`;
+                    };
+                    return;
+                }
+                document.getElementById('pageTitle').textContent = 'Editar entrenamiento';
+                fillForm(workout);
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        document.getElementById('prep_seconds').addEventListener('input', updateDuration);
+
+        document.getElementById('workoutForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            hideError();
+
+            const name = document.getElementById('name').value.trim();
+            if (!name) {
+                showError('El nombre es obligatorio.');
+                return;
+            }
+            if (!blocks.length) {
+                showError('Añade al menos un bloque.');
+                return;
+            }
+            if (blocks.some((block) => !(block.name || '').trim())) {
+                showError('Todos los bloques necesitan nombre.');
+                return;
+            }
+
+            const payload = {
+                name,
+                description: document.getElementById('description').value.trim() || null,
+                prep_seconds: Math.max(0, num(document.getElementById('prep_seconds').value, 10)),
+                blocks: blocksPayload(),
+            };
+
+            const button = document.getElementById('saveBtn');
+            button.disabled = true;
+            button.textContent = 'Guardando…';
+            try {
+                const url = workoutId ? `${API_URL}/workouts/${workoutId}` : `${API_URL}/workouts`;
+                const response = await AppShell.fetchWithAuth(url, {
+                    method: workoutId ? 'PATCH' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                if (!response || !response.ok) {
+                    const data = await response?.json().catch(() => ({}));
+                    throw new Error(data.detail || 'No se pudo guardar el entrenamiento');
+                }
+                window.location.href = '/workouts';
+            } catch (error) {
+                showError(error.message);
+                button.disabled = false;
+                button.textContent = 'Guardar entrenamiento';
+            }
+        });
+
+        loadWorkout();
+    </script>
+</body>
+</html>

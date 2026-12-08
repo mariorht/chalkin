@@ -24,6 +24,7 @@ from app.routers.strava import router as strava_router
 from app.routers.invitations import router as invitations_router
 from app.routers.admin import router as admin_router
 from app.routers.competitions import router as competitions_router
+from app.routers.workouts import router as workouts_router
 
 # Create FastAPI app
 app = FastAPI(
@@ -73,6 +74,7 @@ app.include_router(strava_router, prefix="/api")
 app.include_router(invitations_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 app.include_router(competitions_router, prefix="/api")
+app.include_router(workouts_router, prefix="/api")
 
 # Set the correct paths for static files and templates
 base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -270,6 +272,30 @@ def serve_sense():
 def serve_user_profile():
     """Serve the user profile page."""
     return os.path.join(template_dir, "user-profile.html")
+
+
+@app.get("/workouts", response_class=FileResponse)
+def serve_workouts_list():
+    """Serve the hangboard workouts library."""
+    return os.path.join(template_dir, "workouts.html")
+
+
+@app.get("/workouts/new", response_class=FileResponse)
+def serve_new_workout():
+    """Serve the workout editor for a new routine."""
+    return os.path.join(template_dir, "workout-edit.html")
+
+
+@app.get("/workouts/edit", response_class=FileResponse)
+def serve_edit_workout():
+    """Serve the workout editor for an existing routine."""
+    return os.path.join(template_dir, "workout-edit.html")
+
+
+@app.get("/workouts/run", response_class=FileResponse)
+def serve_run_workout():
+    """Serve the guided workout timer."""
+    return os.path.join(template_dir, "workout-run.html")
 
 
 @app.get("/health")

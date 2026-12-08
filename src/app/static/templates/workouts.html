@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrenamientos - Chalkin</title>
+
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/logoChalkin_invertido_16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/logoChalkin_invertido_32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/logoChalkin_invertido_180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Chalkin">
+
+    <link rel="stylesheet" href="/static/css/app-shell.css">
+    <link rel="stylesheet" href="/static/css/flat.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #FF6B35;
+            --primary-dark: #E55A2B;
+            --dark: #1A1A2E;
+            --gray: #6B7280;
+            --light: #F7F7F7;
+            --border: #E5E7EB;
+            --success: #22C55E;
+            --teal: #2EC4B6;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--light);
+        }
+
+        .main-container {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 2rem 1.25rem 5rem;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .page-header h1 {
+            color: var(--dark);
+            font-size: 2rem;
+            margin-bottom: .35rem;
+        }
+
+        .page-header p { color: var(--gray); }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: .9rem 1.2rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+        }
+
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-primary:disabled { opacity: .55; cursor: wait; }
+
+        .workout-section { margin-top: 2rem; }
+
+        .workout-section h2 {
+            color: var(--dark);
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            margin-bottom: .9rem;
+        }
+
+        .workout-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+
+        .workout-card {
+            background: white;
+            border-radius: 16px;
+            padding: 1.15rem;
+            box-shadow: 0 4px 18px rgba(0,0,0,.06);
+            display: flex;
+            flex-direction: column;
+            gap: .75rem;
+        }
+
+        .workout-badge {
+            align-self: flex-start;
+            font-size: .66rem;
+            font-weight: 800;
+            letter-spacing: .07em;
+            text-transform: uppercase;
+            padding: .2rem .55rem;
+            border-radius: 999px;
+        }
+
+        .workout-badge.system { background: rgba(46,196,182,.14); color: #0F766E; }
+        .workout-badge.mine { background: rgba(255,107,53,.14); color: #C2410C; }
+
+        .workout-card h3 {
+            color: var(--dark);
+            font-size: 1.15rem;
+            line-height: 1.25;
+        }
+
+        .workout-description {
+            color: var(--gray);
+            font-size: .88rem;
+            line-height: 1.45;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .workout-meta {
+            color: var(--gray);
+            font-size: .82rem;
+            font-weight: 600;
+        }
+
+        .block-preview {
+            display: flex;
+            flex-direction: column;
+            gap: .35rem;
+            border-top: 1px solid var(--border);
+            padding-top: .65rem;
+        }
+
+        .block-preview-row {
+            display: flex;
+            justify-content: space-between;
+            gap: .75rem;
+            font-size: .8rem;
+            color: var(--gray);
+        }
+
+        .block-preview-row strong {
+            color: var(--dark);
+            font-weight: 600;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .block-preview-row span { white-space: nowrap; }
+
+        .workout-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .45rem;
+            margin-top: auto;
+        }
+
+        .btn-small {
+            border: 1px solid var(--border);
+            background: white;
+            color: var(--dark);
+            border-radius: 10px;
+            padding: .55rem .75rem;
+            font-size: .82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-small.primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+
+        .btn-small.danger {
+            color: #DC2626;
+            border-color: rgba(220,38,38,.25);
+        }
+
+        .empty-state {
+            background: white;
+            border-radius: 16px;
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+            color: var(--gray);
+        }
+
+        .empty-state h3 { color: var(--dark); margin-bottom: .4rem; }
+
+        .alert {
+            padding: .9rem 1rem;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            font-size: .9rem;
+            display: none;
+            background: rgba(239,68,68,.1);
+            color: #991B1B;
+        }
+
+        .alert.show { display: block; }
+
+        @media (max-width: 640px) {
+            .main-container { padding: 1.25rem 1rem 5rem; }
+            .page-header { flex-direction: column; }
+            .page-header h1 { font-size: 1.7rem; }
+            .workout-list { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body class="has-app-shell">
+    <main class="main-container">
+        <div class="page-header">
+            <div>
+                <h1>Entrenamientos</h1>
+                <p>Rutinas de fingerboard con temporizador guiado.</p>
+            </div>
+            <a href="/workouts/new" class="btn-primary">+ Nuevo entrenamiento</a>
+        </div>
+
+        <div id="alert" class="alert"></div>
+
+        <div id="systemSection" class="workout-section" style="display:none;">
+            <h2>Plantillas de Chalkin</h2>
+            <div id="systemList" class="workout-list"></div>
+        </div>
+
+        <div id="mineSection" class="workout-section" style="display:none;">
+            <h2>Mis entrenamientos</h2>
+            <div id="mineList" class="workout-list"></div>
+        </div>
+
+        <div id="emptySection" class="workout-section" style="display:none;">
+            <div class="empty-state">
+                <h3>Aún no tienes entrenamientos</h3>
+                <p>Duplica una plantilla de Chalkin o crea una rutina desde cero.</p>
+            </div>
+        </div>
+    </main>
+
+    <script src="/static/js/icons.js"></script>
+    <script src="/static/js/app-shell.js"></script>
+    <script>
+        AppShell.init({ activePage: 'workouts' });
+
+        const API_URL = '/api';
+        let workouts = [];
+
+        function showError(message) {
+            const alert = document.getElementById('alert');
+            alert.textContent = message;
+            alert.className = 'alert show';
+            alert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function hideError() {
+            document.getElementById('alert').className = 'alert';
+        }
+
+        function formatDuration(seconds) {
+            const total = Math.max(0, Math.round((seconds || 0) / 60));
+            if (total < 60) return `${total} min`;
+            const hours = Math.floor(total / 60);
+            const minutes = total % 60;
+            return `${hours} h ${minutes} min`;
+        }
+
+        function blockSummary(block) {
+            const work = block.work_seconds;
+            const rest = block.rest_seconds;
+            const timing = rest > 0 ? `${work}s/${rest}s` : `${work}s`;
+            return `${block.sets}×${block.reps} · ${timing}`;
+        }
+
+        function cardHtml(workout) {
+            const badge = workout.is_system
+                ? '<span class="workout-badge system">Sistema</span>'
+                : '<span class="workout-badge mine">Mío</span>';
+            const preview = (workout.blocks || []).slice(0, 3).map((block) => `
+                <div class="block-preview-row">
+                    <strong>${escapeHtml(block.name)}</strong>
+                    <span>${escapeHtml(blockSummary(block))}</span>
+                </div>
+            `).join('');
+            const more = (workout.blocks || []).length > 3
+                ? `<div class="block-preview-row"><span>+${workout.blocks.length - 3} bloques más</span><span></span></div>`
+                : '';
+            const edit = workout.is_system
+                ? ''
+                : `<a class="btn-small" href="/workouts/edit?id=${workout.id}">Editar</a>`;
+            const archive = workout.is_system
+                ? ''
+                : `<button type="button" class="btn-small danger" onclick="archiveWorkout(${workout.id})">Archivar</button>`;
+
+            return `
+                <article class="workout-card">
+                    ${badge}
+                    <h3>${escapeHtml(workout.name)}</h3>
+                    ${workout.description ? `<p class="workout-description">${escapeHtml(workout.description)}</p>` : ''}
+                    <div class="workout-meta">${workout.blocks.length} bloques · ${formatDuration(workout.total_seconds)}</div>
+                    <div class="block-preview">
+                        ${preview}${more}
+                    </div>
+                    <div class="workout-actions">
+                        <button type="button" class="btn-small primary" onclick="startWorkout(${workout.id}, this)">Empezar</button>
+                        <button type="button" class="btn-small" onclick="duplicateWorkout(${workout.id}, this)">Duplicar</button>
+                        ${edit}
+                        ${archive}
+                    </div>
+                </article>
+            `;
+        }
+
+        function render() {
+            const system = workouts.filter((workout) => workout.is_system);
+            const mine = workouts.filter((workout) => !workout.is_system);
+
+            document.getElementById('systemSection').style.display = system.length ? '' : 'none';
+            document.getElementById('mineSection').style.display = mine.length ? '' : 'none';
+            document.getElementById('emptySection').style.display = mine.length ? 'none' : '';
+            document.getElementById('systemList').innerHTML = system.map(cardHtml).join('');
+            document.getElementById('mineList').innerHTML = mine.map(cardHtml).join('');
+        }
+
+        async function loadWorkouts() {
+            try {
+                const response = await AppShell.fetchWithAuth(`${API_URL}/workouts`);
+                if (!response || !response.ok) throw new Error('No se pudieron cargar los entrenamientos');
+                workouts = await response.json();
+                render();
+            } catch (error) {
+                showError(error.message || 'No se pudieron cargar los entrenamientos');
+            }
+        }
+
+        async function startWorkout(workoutId, button) {
+            hideError();
+            const workout = workouts.find((item) => item.id === workoutId);
+            if (!workout) return;
+            button.disabled = true;
+            button.textContent = 'Preparando…';
+            try {
+                // If a session is already active, attach the workout to it.
+                const sessionsResponse = await AppShell.fetchWithAuth(`${API_URL}/sessions?limit=10`);
+                if (sessionsResponse && sessionsResponse.ok) {
+                    const sessions = await sessionsResponse.json();
+                    const active = Array.isArray(sessions)
+                        ? sessions.find((session) => !session.ended_at)
+                        : null;
+                    if (active) {
+                        window.location.href = `/workouts/run?workout=${workout.id}&session=${active.id}`;
+                        return;
+                    }
+                }
+
+                const response = await AppShell.fetchWithAuth(`${API_URL}/sessions`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        activity_type: 'home',
+                        title: workout.name,
+                        subtitle: 'Entrenamiento de fingerboard',
+                    }),
+                });
+                if (!response || !response.ok) {
+                    const data = await response?.json().catch(() => ({}));
+                    throw new Error(data.detail || 'No se pudo crear la sesión');
+                }
+                const session = await response.json();
+                window.location.href = `/workouts/run?workout=${workout.id}&session=${session.id}&standalone=1`;
+            } catch (error) {
+                showError(error.message);
+                button.disabled = false;
+                button.textContent = 'Empezar';
+            }
+        }
+
+        async function duplicateWorkout(workoutId, button) {
+            hideError();
+            button.disabled = true;
+            try {
+                const response = await AppShell.fetchWithAuth(
+                    `${API_URL}/workouts/${workoutId}/duplicate`,
+                    { method: 'POST' }
+                );
+                if (!response || !response.ok) {
+                    const data = await response?.json().catch(() => ({}));
+                    throw new Error(data.detail || 'No se pudo duplicar');
+                }
+                await loadWorkouts();
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function archiveWorkout(workoutId) {
+            if (!confirm('¿Archivar este entrenamiento? El historial se conserva.')) return;
+            try {
+                const response = await AppShell.fetchWithAuth(
+                    `${API_URL}/workouts/${workoutId}`,
+                    { method: 'DELETE' }
+                );
+                if (!response || (!response.ok && response.status !== 204)) {
+                    const data = await response?.json().catch(() => ({}));
+                    throw new Error(data.detail || 'No se pudo archivar');
+                }
+                await loadWorkouts();
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        loadWorkouts();
+    </script>
+</body>
+</html>

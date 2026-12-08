@@ -153,6 +153,19 @@ separan bloque, cuerda y placas, y `GET /api/gyms/{id}/grades` devuelve solo
 bloque salvo que se pida `discipline=all` (compatibilidad con clientes
 antiguos).
 
+### Entrenamientos de fingerboard
+
+Chalkin incluye rutinas de hangboard reutilizables. Cada rutina tiene bloques
+con series, repeticiones, segundos de trabajo y descansos entre repeticiones y
+entre series. Hay un catálogo de plantillas del sistema de solo lectura y cada
+usuario puede duplicarlas o crear sus propias rutinas privadas.
+El temporizador guiado guarda cada bloque completado como un ejercicio de la
+sesión; si Chalkin Sense ya está conectado, captura automáticamente la fuerza de
+cada intervalo de trabajo. Al terminar un bloque el temporizador se detiene y,
+al pulsar play, hace una preparación de 10 segundos antes de empezar el
+siguiente bloque. Las rutinas se gestionan en `/workouts` y la API expone
+`/api/workouts` (CRUD y duplicado).
+
 ## Android
 
 La app nativa está en [`android/`](android/README.md). Se distribuye como APK
