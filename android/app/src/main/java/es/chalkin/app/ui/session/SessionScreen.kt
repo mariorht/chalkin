@@ -708,7 +708,19 @@ fun SessionScreen(
                                 val detailParts = mutableListOf<String>()
                                 if (exercise.workoutId != null) {
                                     exercise.completedSets?.let { detailParts += "$it/${exercise.sets} series" }
-                                    exercise.completedReps?.let { detailParts += "$it/${exercise.reps} reps" }
+                                    // Reps are stored per block; the timer counts
+                                    // them across every set (sets x reps).
+                                    val targetReps = exercise.reps?.toIntOrNull()
+                                        ?.times(exercise.sets ?: 1)
+                                    if (targetReps != null) {
+                                        exercise.completedReps?.let {
+                                            detailParts += "$it/$targetReps reps"
+                                        }
+                                    } else {
+                                        exercise.completedReps?.let {
+                                            detailParts += "$it/${exercise.reps} reps"
+                                        }
+                                    }
                                     exercise.actualWorkSeconds?.let { detailParts += "${it}s trabajo" }
                                 } else {
                                     exercise.sets?.let { detailParts += "$it series" }
@@ -1352,6 +1364,8 @@ private fun ExerciseDialog(
                         ) {
                             listOf(
                                 "" to "Agarre",
+                                "semi_arch" to "Semiarqueo",
+                                "extension" to "Extensión",
                                 "open" to "Abierta",
                                 "half_crimp" to "Semicrimp",
                                 "full_crimp" to "Crimp",
@@ -1572,6 +1586,8 @@ private fun SenseCaptureSection(
 
 
 internal fun gripLabel(value: String): String = when (value) {
+    "semi_arch" -> "Semiarqueo"
+    "extension" -> "Extensión"
     "open" -> "Abierta"
     "half_crimp" -> "Semicrimp"
     "full_crimp" -> "Crimp"

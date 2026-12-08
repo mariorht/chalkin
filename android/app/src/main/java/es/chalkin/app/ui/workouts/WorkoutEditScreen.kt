@@ -303,6 +303,8 @@ private fun BlockEditor(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
+                "semi_arch" to "Semiarqueo",
+                "extension" to "Extensión",
                 "open" to "Abierta",
                 "half_crimp" to "Semicrimp",
                 "full_crimp" to "Crimp",

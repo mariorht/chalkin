@@ -52,6 +52,22 @@ def test_system_templates_are_seeded(client, auth_headers):
 def test_submax_template_reps_match_the_protocol(client, auth_headers):
     data = client.get("/api/workouts?scope=system", headers=auth_headers).json()
     submax = next(w for w in data if w["name"] == "Sub-max diario")
+    assert [block["name"] for block in submax["blocks"]] == [
+        "Semiarqueo",
+        "Extensión 3 dedos",
+        "Extensión 2 dedos",
+        "Extensión otros 2 dedos",
+        "Semiarqueo 2 dedos",
+        "Semiarqueo otros 2 dedos",
+    ]
+    assert [block["grip"] for block in submax["blocks"]] == [
+        "semi_arch",
+        "extension",
+        "extension",
+        "extension",
+        "semi_arch",
+        "semi_arch",
+    ]
     assert [block["reps"] for block in submax["blocks"]] == [6, 6, 2, 2, 2, 2]
     assert all(block["rest_after_seconds"] == 0 for block in submax["blocks"])
     # 10s prep + 3m20s work + 4m40s rest between reps = 8m10s

@@ -1439,6 +1439,8 @@
                         </select>
                         <select id="exerciseGrip">
                             <option value="">Agarre</option>
+                            <option value="semi_arch">Semiarqueo</option>
+                            <option value="extension">Extensión</option>
                             <option value="open">Abierta</option>
                             <option value="half_crimp">Semicrimp</option>
                             <option value="full_crimp">Crimp</option>
@@ -2828,7 +2830,11 @@
                 let details = [];
                 if (ex.workout_id) {
                     if (ex.completed_sets != null) details.push(`${ex.completed_sets}/${ex.sets} series`);
-                    if (ex.completed_reps != null) details.push(`${ex.completed_reps}/${ex.reps} reps`);
+                    const blockReps = parseInt(ex.reps, 10);
+                    const totalReps = Number.isNaN(blockReps) ? null : blockReps * (ex.sets || 1);
+                    if (ex.completed_reps != null) {
+                        details.push(`${ex.completed_reps}/${totalReps ?? ex.reps} reps`);
+                    }
                     if (ex.actual_work_seconds) details.push(`${ex.actual_work_seconds}s trabajo`);
                 } else {
                     if (ex.sets) details.push(`${ex.sets} series`);
@@ -2838,7 +2844,7 @@
                 if (ex.protocol) details.push(ex.protocol);
                 if (ex.edge_depth_mm) details.push(`${ex.edge_depth_mm} mm`);
                 if (ex.hand) details.push({ left: 'izq', right: 'der', both: 'ambas' }[ex.hand] || ex.hand);
-                if (ex.grip) details.push('agarre ' + ({ open: 'abierta', half_crimp: 'semicrimp', full_crimp: 'crimp', pinch: 'pinza', mono: 'mono', two_finger: '2 dedos', other: 'otra' }[ex.grip] || ex.grip));
+                if (ex.grip) details.push('agarre ' + ({ semi_arch: 'semiarqueo', extension: 'extensión', open: 'abierta', half_crimp: 'semicrimp', full_crimp: 'crimp', pinch: 'pinza', mono: 'mono', two_finger: '2 dedos', other: 'otra' }[ex.grip] || ex.grip));
                 if (ex.added_weight_kg) details.push(`+${ex.added_weight_kg} kg`);
 
                 // Chalkin Sense reps, shown individually and grouped by set
