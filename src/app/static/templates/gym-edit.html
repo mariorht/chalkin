@@ -989,6 +989,37 @@
                 discipline === 'board' ? '' : 'none';
         }
 
+        function setScopeVisible(discipline, boardType, visible) {
+            document.querySelectorAll('.grade-item').forEach(item => {
+                if ((item.dataset.discipline || 'boulder') !== discipline) return;
+                if (discipline === 'board' && item.dataset.boardType !== boardType) return;
+                item.style.display = visible ? '' : 'none';
+                item.querySelectorAll('input, button').forEach(el => {
+                    el.disabled = !visible;
+                });
+            });
+        }
+
+        function syncScopeVisibility() {
+            setScopeVisible(
+                'rope',
+                '',
+                document.getElementById('has_rope').checked
+            );
+            document.querySelectorAll('#boardChips input').forEach(input => {
+                setScopeVisible('board', input.value, input.checked);
+            });
+        }
+
+        document.getElementById('has_rope').addEventListener('change', e => {
+            setScopeVisible('rope', '', e.target.checked);
+        });
+        document.querySelectorAll('#boardChips input').forEach(input => {
+            input.addEventListener('change', () => {
+                setScopeVisible('board', input.value, input.checked);
+            });
+        });
+
         function addGrade(color = '#3B82F6', label = '', difficulty = 5, gradeId = null, discipline = null, boardType = null) {
             const gradesList = document.getElementById('gradesList');
             const localId = gradeCounter++;
@@ -1008,7 +1039,7 @@
                     <input type="color" class="grade-color-picker" name="grade_color_${localId}" value="${escapeHtml(color)}">
                     <span class="grade-scope">${escapeHtml(scopeLabel(discipline, boardType))}</span>
                     <input type="text" name="grade_label_${localId}" placeholder="Nombre del grado" value="${escapeHtml(label)}" required>
-                    <input type="number" class="grade-difficulty" name="grade_difficulty_${localId}" min="0" max="15" value="${escapeHtml(difficulty)}" placeholder="0-15" required>
+                    <input type="number" class="grade-difficulty" name="grade_difficulty_${localId}" min="0" max="15" step="any" value="${escapeHtml(difficulty)}" placeholder="0-15" required>
                     <button type="button" class="btn-remove-grade" onclick="removeGrade(${localId})"><svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px;vertical-align:middle;"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
                 </div>
             `;
@@ -1028,8 +1059,10 @@
             const gradeItems = document.querySelectorAll('.grade-item');
 
             gradeItems.forEach((item, index) => {
+                const labelInput = item.querySelector('input[type="text"]');
+                if (labelInput.disabled) return;
                 const color = item.querySelector('input[type="color"]').value;
-                const label = item.querySelector('input[type="text"]').value.trim();
+                const label = labelInput.value.trim();
                 const difficulty = parseInt(item.querySelector('input[type="number"]').value);
                 const existingId = item.dataset.gradeId;
                 const discipline = item.dataset.discipline || 'boulder';
@@ -1155,6 +1188,7 @@
                     });
                 }
 
+                syncScopeVisibility();
                 initArchived(gym);
 
                 // Initialize map after loading data
@@ -1302,9 +1336,27 @@
                 }
 
                 // 3. Removed grades: delete only those no longer in the form.
-                //    The backend refuses (409) if an ascent still uses them.
+                //    Grades of a rope/board that has just been switched off are
+                //    archived by the backend instead, so they can be restored.
                 const keptIds = new Set(grades.filter(g => g.id).map(g => g.id));
-                const removed = existingGrades.filter(g => !keptIds.has(g.id));
+                const ropeEnabled = document.getElementById('has_rope').checked;
+                const selectedBoardTypes = new Set(
+                    Array.from(
+                        document.querySelectorAll('#boardChips input:checked')
+                    ).map(input => input.value)
+                );
+                const removed = existingGrades.filter(grade => {
+                    if (keptIds.has(grade.id)) return false;
+                    const discipline = grade.discipline || 'boulder';
+                    if (discipline === 'rope' && !ropeEnabled) return false;
+                    if (
+                        discipline === 'board' &&
+                        !selectedBoardTypes.has(grade.board_type)
+                    ) {
+                        return false;
+                    }
+                    return true;
+                });
 
                 for (const grade of removed) {
                     const res = await fetch(`${API_URL}/grades/${grade.id}`, {

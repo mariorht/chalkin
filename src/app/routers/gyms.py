@@ -183,8 +183,19 @@ def update_gym(
     for field, value in update_data.items():
         setattr(gym, field, value)
 
-    if gym.has_rope and not was_rope:
-        # Turning rope on seeds the French scale; existing grades are kept.
+    if was_rope and not gym.has_rope:
+        # Turning rope off archives its scale so it disappears from pickers but
+        # historical ascents keep their grade.
+        db.query(Grade).filter(
+            Grade.gym_id == gym.id,
+            Grade.discipline == Discipline.ROPE,
+        ).update({Grade.is_active: False}, synchronize_session=False)
+    elif gym.has_rope and not was_rope:
+        # Turning rope back on restores the scale and seeds any missing grade.
+        db.query(Grade).filter(
+            Grade.gym_id == gym.id,
+            Grade.discipline == Discipline.ROPE,
+        ).update({Grade.is_active: True}, synchronize_session=False)
         seed_default_grades(db, gym, Discipline.ROPE)
 
     db.commit()

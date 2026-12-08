@@ -671,7 +671,7 @@
                 <div class="grade-item" id="grade-${gradeId}">
                     <input type="color" class="grade-color-picker" name="grade_color_${gradeId}" value="${escapeHtml(color)}">
                     <input type="text" name="grade_label_${gradeId}" placeholder="Nombre del grado" value="${escapeHtml(label)}" required>
-                    <input type="number" class="grade-difficulty" name="grade_difficulty_${gradeId}" min="1" max="15" value="${escapeHtml(difficulty)}" placeholder="1-15" required>
+                    <input type="number" class="grade-difficulty" name="grade_difficulty_${gradeId}" min="0" max="15" step="any" value="${escapeHtml(difficulty)}" placeholder="0-15" required>
                     <button type="button" class="btn-remove-grade" onclick="removeGrade(${gradeId})"><svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px;vertical-align:middle;"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
                 </div>
             `;

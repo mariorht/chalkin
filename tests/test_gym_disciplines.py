@@ -66,6 +66,37 @@ class TestGymDisciplines:
         assert "9a" in labels
         assert all(g["discipline"] == "rope" for g in grades)
 
+    def test_turning_rope_off_archives_and_on_restores_it(
+        self, client, auth_headers
+    ):
+        gym = client.post(
+            "/api/gyms",
+            headers=auth_headers,
+            json={"name": "Rope Toggle", "has_rope": True},
+        ).json()
+
+        off = client.patch(
+            f"/api/gyms/{gym['id']}",
+            headers=auth_headers,
+            json={"has_rope": False},
+        )
+        assert off.status_code == 200
+        grades = client.get(
+            f"/api/gyms/{gym['id']}/grades?discipline=rope"
+        ).json()
+        assert grades and all(not g["is_active"] for g in grades)
+
+        on = client.patch(
+            f"/api/gyms/{gym['id']}",
+            headers=auth_headers,
+            json={"has_rope": True},
+        )
+        assert on.status_code == 200
+        grades = client.get(
+            f"/api/gyms/{gym['id']}/grades?discipline=rope"
+        ).json()
+        assert grades and all(g["is_active"] for g in grades)
+
     def test_turning_rope_on_later_seeds_scale(self, client, auth_headers, test_gym):
         response = client.patch(
             f"/api/gyms/{test_gym.id}",
