@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -200,16 +201,24 @@ fun WorkoutTimerScreen(
                 Text(
                     clock.first,
                     color = Color.White,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                     fontSize = 78.sp,
                     fontWeight = FontWeight.Light,
                     letterSpacing = (-3).sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 if (clock.second.isNotBlank()) {
                     Text(
                         clock.second,
                         color = Color.White.copy(alpha = .55f),
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Light,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
