@@ -55,10 +55,10 @@ def test_submax_template_reps_match_the_protocol(client, auth_headers):
     assert [block["name"] for block in submax["blocks"]] == [
         "Semiarqueo",
         "Extensión 3 dedos",
-        "Extensión 2 dedos",
-        "Extensión otros 2 dedos",
-        "Semiarqueo 2 dedos",
-        "Semiarqueo otros 2 dedos",
+        "Extensión índice-medio",
+        "Extensión medio-anular",
+        "Semiarqueo índice-medio",
+        "Semiarqueo medio-anular",
     ]
     assert [block["grip"] for block in submax["blocks"]] == [
         "semi_arch",
