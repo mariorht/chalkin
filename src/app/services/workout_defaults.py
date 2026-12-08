@@ -168,7 +168,7 @@ SYSTEM_WORKOUTS: List[Dict] = [
                 "work_seconds": 10,
                 "rest_seconds": 20,
                 "set_rest_seconds": 0,
-                "rest_after_seconds": 150,
+                "rest_after_seconds": 0,
             },
             {
                 "name": "Semicrimp frontal",
@@ -182,7 +182,7 @@ SYSTEM_WORKOUTS: List[Dict] = [
                 "work_seconds": 10,
                 "rest_seconds": 20,
                 "set_rest_seconds": 0,
-                "rest_after_seconds": 150,
+                "rest_after_seconds": 0,
             },
             {
                 "name": "Crimp frontal",
@@ -196,7 +196,7 @@ SYSTEM_WORKOUTS: List[Dict] = [
                 "work_seconds": 10,
                 "rest_seconds": 20,
                 "set_rest_seconds": 0,
-                "rest_after_seconds": 150,
+                "rest_after_seconds": 0,
             },
             {
                 "name": "Dos dedos frontal",
@@ -210,7 +210,7 @@ SYSTEM_WORKOUTS: List[Dict] = [
                 "work_seconds": 10,
                 "rest_seconds": 20,
                 "set_rest_seconds": 0,
-                "rest_after_seconds": 150,
+                "rest_after_seconds": 0,
             },
             {
                 "name": "Semicrimp medio",
@@ -224,7 +224,7 @@ SYSTEM_WORKOUTS: List[Dict] = [
                 "work_seconds": 10,
                 "rest_seconds": 20,
                 "set_rest_seconds": 0,
-                "rest_after_seconds": 150,
+                "rest_after_seconds": 0,
             },
             {
                 "name": "Crimp medio",

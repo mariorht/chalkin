@@ -53,6 +53,9 @@ def test_submax_template_reps_match_the_protocol(client, auth_headers):
     data = client.get("/api/workouts?scope=system", headers=auth_headers).json()
     submax = next(w for w in data if w["name"] == "Sub-max diario")
     assert [block["reps"] for block in submax["blocks"]] == [6, 6, 2, 2, 2, 2]
+    assert all(block["rest_after_seconds"] == 0 for block in submax["blocks"])
+    # 10s prep + 3m20s work + 4m40s rest between reps = 8m10s
+    assert submax["total_seconds"] == 490
 
 
 def test_create_personal_workout_and_total(client, auth_headers):
