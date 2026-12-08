@@ -58,6 +58,23 @@ FRENCH_SCALE: List[Tuple[str, float]] = [
     )
 ]
 
+# Colours for the automatically seeded rope/board scales. The order goes from
+# easy (green) to hard (black/grey), so a board or rope scale is readable at a
+# glance without forcing the gym to pick a colour for every grade.
+GRADE_PALETTE: List[str] = [
+    "#22C55E", "#10B981", "#84CC16", "#65A30D",
+    "#EAB308", "#FACC15", "#F59E0B", "#F97316",
+    "#FB923C", "#EF4444", "#DC2626", "#B91C1C",
+    "#C026D3", "#A855F7", "#7C3AED", "#1F2937",
+]
+
+
+def color_for_difficulty(relative_difficulty: float) -> str:
+    """Deterministic colour for a grade, based on its relative difficulty."""
+    index = int(round(relative_difficulty or 0))
+    return GRADE_PALETTE[max(0, min(index, len(GRADE_PALETTE) - 1))]
+
+
 
 def scale_for(
     discipline: Discipline,
@@ -111,7 +128,7 @@ def seed_default_grades(
             Grade(
                 gym_id=gym.id,
                 label=label,
-                color_hex=None,
+                color_hex=GRADE_PALETTE[index % len(GRADE_PALETTE)],
                 relative_difficulty=min(difficulty, 15),
                 order=base_order + index,
                 discipline=discipline,

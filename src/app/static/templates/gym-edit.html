@@ -1033,6 +1033,8 @@
             if (discipline !== 'board') {
                 boardType = '';
             }
+            // A missing colour would render as black in <input type="color">.
+            color = color || '#3B82F6';
 
             const gradeHTML = `
                 <div class="grade-item" id="grade-${localId}" data-grade-id="${gradeId || ''}" data-discipline="${escapeHtml(discipline)}" data-board-type="${escapeHtml(boardType)}">

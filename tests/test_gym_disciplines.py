@@ -65,6 +65,7 @@ class TestGymDisciplines:
         assert "7a+" in labels
         assert "9a" in labels
         assert all(g["discipline"] == "rope" for g in grades)
+        assert all(g["color_hex"] for g in grades)
 
     def test_turning_rope_off_archives_and_on_restores_it(
         self, client, auth_headers
@@ -135,6 +136,7 @@ class TestGymDisciplines:
         assert "6C" in labels
         assert "8A" in labels
         assert all(g["board_type"] == "shiny_wall" for g in grades)
+        assert all(g["color_hex"] for g in grades)
 
     def test_readding_board_restores_its_grades(
         self, client, auth_headers, test_gym
