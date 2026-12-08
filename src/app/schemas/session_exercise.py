@@ -20,6 +20,13 @@ class SessionExerciseBase(BaseModel):
     grip: Optional[str] = Field(None, max_length=30)  # open | half_crimp | full_crimp | pinch | mono | two_finger | other
     added_weight_kg: Optional[float] = None
     body_weight_kg: Optional[float] = Field(None, gt=0)
+    # Workout execution (optional)
+    workout_id: Optional[int] = None
+    workout_block_id: Optional[int] = None
+    workout_name: Optional[str] = Field(None, max_length=120)
+    completed_sets: Optional[int] = Field(None, ge=0)
+    completed_reps: Optional[int] = Field(None, ge=0)
+    actual_work_seconds: Optional[int] = Field(None, ge=0)
     # Client-generated idempotency key for offline-first sync.
     client_uuid: Optional[str] = Field(None, max_length=36)
 
@@ -42,6 +49,13 @@ class SessionExerciseUpdate(BaseModel):
     grip: Optional[str] = Field(None, max_length=30)
     added_weight_kg: Optional[float] = None
     body_weight_kg: Optional[float] = Field(None, gt=0)
+    # Workout execution (optional)
+    workout_id: Optional[int] = None
+    workout_block_id: Optional[int] = None
+    workout_name: Optional[str] = Field(None, max_length=120)
+    completed_sets: Optional[int] = Field(None, ge=0)
+    completed_reps: Optional[int] = Field(None, ge=0)
+    actual_work_seconds: Optional[int] = Field(None, ge=0)
     # Client-generated idempotency key for offline-first sync.
     client_uuid: Optional[str] = Field(None, max_length=36)
 
