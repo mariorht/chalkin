@@ -34,7 +34,7 @@ SYSTEM_WORKOUTS: List[Dict] = [
                 "work_seconds": 10,
                 "rest_seconds": 20,
                 "set_rest_seconds": 60,
-                "rest_after_seconds": 60,
+                "rest_after_seconds": 0,
             },
             {
                 "name": "Semicrimp suave",

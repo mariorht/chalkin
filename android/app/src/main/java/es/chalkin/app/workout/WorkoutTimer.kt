@@ -48,14 +48,12 @@ fun buildTimerSteps(workout: WorkoutDto): List<TimerStep> {
         // After the automatic pause at the end of a block, the next block
         // starts with a short preparation countdown.
         if (blockIndex > 0) {
-            val previousRest = workout.blocks[blockIndex - 1]
-                .restAfterSeconds.coerceAtLeast(0)
             result += TimerStep(
                 kind = TimerStepKind.PREP,
                 seconds = INTER_BLOCK_PREP_SECONDS,
                 blockIndex = blockIndex,
                 block = block,
-                autoPause = previousRest == 0,
+                autoPause = true,
             )
         }
         val sets = block.sets.coerceAtLeast(1)
@@ -63,9 +61,6 @@ fun buildTimerSteps(workout: WorkoutDto): List<TimerStep> {
         val work = block.workSeconds.coerceAtLeast(1)
         val rest = block.restSeconds.coerceAtLeast(0)
         val setRest = block.setRestSeconds.coerceAtLeast(0)
-        val blockRest = block.restAfterSeconds.coerceAtLeast(0)
-        val isLastBlock = blockIndex == workout.blocks.lastIndex
-        val nextBlockName = workout.blocks.getOrNull(blockIndex + 1)?.name
 
         for (setIndex in 1..sets) {
             for (repIndex in 1..reps) {
@@ -95,22 +90,6 @@ fun buildTimerSteps(workout: WorkoutDto): List<TimerStep> {
                         block = block,
                         setIndex = setIndex,
                         repIndex = repIndex,
-                    )
-                } else if (
-                    repIndex == reps &&
-                    setIndex == sets &&
-                    !isLastBlock &&
-                    blockRest > 0
-                ) {
-                    result += TimerStep(
-                        kind = TimerStepKind.BLOCK_REST,
-                        seconds = blockRest,
-                        blockIndex = blockIndex,
-                        block = block,
-                        setIndex = setIndex,
-                        repIndex = repIndex,
-                        nextBlockName = nextBlockName,
-                        autoPause = true,
                     )
                 }
             }

@@ -84,8 +84,9 @@ def test_create_personal_workout_and_total(client, auth_headers):
     assert data["is_system"] is False
     assert len(data["blocks"]) == 2
     assert data["blocks"][0]["position"] == 1
-    # 5s prep + 265s of blocks + 10s preparation before Block B
-    assert data["total_seconds"] == 275
+    # 5s prep + 230s of blocks + 10s preparation before Block B
+    # (rest_after_seconds is not counted: the pause is manual).
+    assert data["total_seconds"] == 245
 
 
 def test_workout_block_validation(client, auth_headers):

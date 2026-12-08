@@ -346,13 +346,14 @@
 
         function estimateSeconds() {
             let total = num(document.getElementById('prep_seconds').value);
+            // Every block after the first starts with a 10s preparation.
+            total += Math.max(0, blocks.length - 1) * 10;
             blocks.forEach((block) => {
                 const sets = Math.max(0, num(block.sets));
                 const reps = Math.max(0, num(block.reps));
                 total += sets * reps * Math.max(0, num(block.work_seconds));
                 total += sets * Math.max(0, reps - 1) * Math.max(0, num(block.rest_seconds));
                 total += Math.max(0, sets - 1) * Math.max(0, num(block.set_rest_seconds));
-                total += Math.max(0, num(block.rest_after_seconds));
             });
             return total;
         }
@@ -457,10 +458,6 @@
                         <div class="field">
                             <label>Descanso serie (s)</label>
                             <input type="number" data-field="set_rest_seconds" min="0" max="3600" step="1" value="${block.set_rest_seconds ?? 0}">
-                        </div>
-                        <div class="field">
-                            <label>Descanso tras bloque (s)</label>
-                            <input type="number" data-field="rest_after_seconds" min="0" max="3600" step="1" value="${block.rest_after_seconds ?? 0}">
                         </div>
                         <div class="field">
                             <label>Lastre (kg)</label>

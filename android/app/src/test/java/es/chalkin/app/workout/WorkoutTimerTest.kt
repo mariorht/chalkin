@@ -67,7 +67,7 @@ class WorkoutTimerTest {
     }
 
     @Test
-    fun `adds block rest only between blocks and skips zero rests`() {
+    fun `ignores block rest and prepares the next block`() {
         val steps = buildTimerSteps(
             workout(
                 prep = 0,
@@ -78,18 +78,16 @@ class WorkoutTimerTest {
             )
         )
 
+        assertTrue(steps.none { it.kind == TimerStepKind.BLOCK_REST })
         assertEquals(TimerStepKind.WORK, steps[0].kind)
         assertEquals(TimerStepKind.WORK, steps[1].kind)
-        assertEquals(TimerStepKind.BLOCK_REST, steps[2].kind)
-        assertEquals(120, steps[2].seconds)
+        assertEquals(TimerStepKind.PREP, steps[2].kind)
+        assertEquals(INTER_BLOCK_PREP_SECONDS, steps[2].seconds)
+        assertEquals("B", steps[2].block?.name)
         assertTrue(steps[2].autoPause)
-        assertEquals(TimerStepKind.PREP, steps[3].kind)
-        assertEquals(INTER_BLOCK_PREP_SECONDS, steps[3].seconds)
-        assertEquals("B", steps[3].block?.name)
-        assertTrue(!steps[3].autoPause)
-        assertEquals(TimerStepKind.WORK, steps[4].kind)
+        assertEquals(TimerStepKind.WORK, steps[3].kind)
         assertEquals(TimerStepKind.DONE, steps.last().kind)
-        assertEquals(154, steps.sumOf { it.seconds })
+        assertEquals(34, steps.sumOf { it.seconds })
     }
 
     @Test

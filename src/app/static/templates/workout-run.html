@@ -513,8 +513,6 @@
                 // After a block the timer pauses. Pressing play runs this
                 // short preparation before the next block starts.
                 if (blockIndex > 0) {
-                    const previous = workout.blocks[blockIndex - 1];
-                    const previousRest = Math.max(0, Number(previous.rest_after_seconds) || 0);
                     result.push({
                         kind: 'prep',
                         seconds: blockPrep,
@@ -522,7 +520,7 @@
                         blockIndex,
                         title: 'Preparación',
                         subtitle: block.name,
-                        autoPause: previousRest === 0,
+                        autoPause: true,
                     });
                 }
                 const sets = Math.max(1, Number(block.sets) || 1);
@@ -530,8 +528,6 @@
                 const work = Math.max(1, Number(block.work_seconds) || 1);
                 const rest = Math.max(0, Number(block.rest_seconds) || 0);
                 const setRest = Math.max(0, Number(block.set_rest_seconds) || 0);
-                const blockRest = Math.max(0, Number(block.rest_after_seconds) || 0);
-                const isLastBlock = blockIndex === workout.blocks.length - 1;
 
                 for (let setIndex = 1; setIndex <= sets; setIndex += 1) {
                     for (let repIndex = 1; repIndex <= reps; repIndex += 1) {
@@ -566,21 +562,6 @@
                                 setIndex,
                                 title: 'Descanso entre series',
                                 subtitle: `Siguiente serie ${setIndex + 1}/${sets}`,
-                            });
-                        } else if (
-                            repIndex === reps &&
-                            setIndex === sets &&
-                            !isLastBlock &&
-                            blockRest > 0
-                        ) {
-                            result.push({
-                                kind: 'block_rest',
-                                seconds: blockRest,
-                                block,
-                                blockIndex,
-                                title: 'Descanso entre bloques',
-                                subtitle: `Siguiente: ${workout.blocks[blockIndex + 1].name}`,
-                                autoPause: true,
                             });
                         }
                     }
@@ -729,7 +710,7 @@
 
         function cueFor(step) {
             if (!running) return;
-            if (step.kind !== 'work') return;
+            if (step.kind !== 'work' && step.kind !== 'rest' && step.kind !== 'set_rest') return;
             const seconds = remainingMs / 1000;
             const whole = Math.ceil(seconds);
             if (whole <= 3 && whole >= 1 && whole !== lastBeepSecond) {
@@ -740,8 +721,14 @@
             }
         }
 
-        function transitionCue(nextStep) {
+        function transitionCue(nextStep, phaseEnded = false) {
             if (!audioCtx) return;
+            if (phaseEnded) {
+                // Countdown reached zero: a different, longer tone.
+                beep(520, 0.5, 0.35);
+                navigator.vibrate?.([120, 60, 120]);
+                return;
+            }
             if (nextStep?.kind === 'work') beep(1320, 0.16, 0.22);
             else if (nextStep) beep(660, 0.12, 0.16);
             navigator.vibrate?.(nextStep?.kind === 'work' ? [80, 40, 80] : 70);
@@ -835,7 +822,7 @@
                 lastTick = null;
             }
             if (next.kind === 'work') startSenseCapture(next);
-            transitionCue(next);
+            transitionCue(next, natural);
             render();
 
             if (natural && step.kind === 'work' && step.repIndex === step.block.reps &&

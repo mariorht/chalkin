@@ -44,7 +44,6 @@ def total_seconds(workout: HangboardWorkout) -> int:
         total += sets * reps * max(0, block.work_seconds or 0)
         total += sets * max(0, reps - 1) * max(0, block.rest_seconds or 0)
         total += max(0, sets - 1) * max(0, block.set_rest_seconds or 0)
-        total += max(0, block.rest_after_seconds or 0)
     return total
 
 

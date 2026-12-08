@@ -269,9 +269,6 @@ private fun BlockEditor(
             NumberField("Descanso serie", block.setRestSeconds, Modifier.weight(1f)) { value ->
                 onUpdate { it.copy(setRestSeconds = value.toIntOrNull()?.coerceAtLeast(0) ?: 0) }
             }
-            NumberField("Tras bloque", block.restAfterSeconds, Modifier.weight(1f)) { value ->
-                onUpdate { it.copy(restAfterSeconds = value.toIntOrNull()?.coerceAtLeast(0) ?: 0) }
-            }
             NumberField("Canto mm", block.edgeDepthMm ?: 0, Modifier.weight(1f)) { value ->
                 onUpdate { it.copy(edgeDepthMm = value.toIntOrNull()) }
             }

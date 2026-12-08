@@ -165,7 +165,7 @@ class WorkoutTimerManager @Inject constructor(
         val next = current.steps[nextIndex]
         lastBeepSecond = -1
         if (next.isWork) startSenseCapture(next)
-        cueTransition(next)
+        cueTransition(next, false)
         _state.update {
             it.copy(
                 index = nextIndex,
@@ -275,7 +275,7 @@ class WorkoutTimerManager @Inject constructor(
         val next = current.steps[nextIndex]
         lastBeepSecond = -1
         if (next.isWork) startSenseCapture(next)
-        cueTransition(next)
+        cueTransition(next, natural)
         _state.update {
             it.copy(
                 index = nextIndex,
@@ -383,22 +383,36 @@ class WorkoutTimerManager @Inject constructor(
     private fun cueCountdown() {
         val current = _state.value
         val step = current.currentStep ?: return
-        if (!current.running || !step.isWork) return
+        if (!current.running) return
+        if (
+            step.kind != TimerStepKind.WORK &&
+            step.kind != TimerStepKind.REST &&
+            step.kind != TimerStepKind.SET_REST
+        ) {
+            return
+        }
         val seconds = current.remainingMs / 1000.0
         val whole = kotlin.math.ceil(seconds).toInt()
         if (whole in 1..3 && whole != lastBeepSecond) {
             lastBeepSecond = whole
-            beep()
+            countdownBeep()
             vibrate(40)
         }
     }
 
-    private fun cueTransition(next: TimerStep) {
+    private fun cueTransition(next: TimerStep, phaseEnded: Boolean) {
+        if (phaseEnded) {
+            // Countdown reached zero: a different, longer tone.
+            playTone(ToneGenerator.TONE_PROP_ACK, durationMs = 450, loud = true)
+            vibrate(150)
+            return
+        }
         playTone(if (next.isWork) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP)
         vibrate(if (next.isWork) 90 else 60)
     }
 
-    private fun beep() = playTone(ToneGenerator.TONE_PROP_BEEP, durationMs = 120, loud = true)
+    private fun countdownBeep() =
+        playTone(ToneGenerator.TONE_PROP_BEEP, durationMs = 120, loud = true)
 
     private fun playTone(
         toneType: Int,
@@ -427,7 +441,7 @@ class WorkoutTimerManager @Inject constructor(
 
     private fun prepareAudio() {
         runCatching { tone = ToneGenerator(AudioManager.STREAM_MUSIC, 80) }
-        runCatching { loudTone = ToneGenerator(AudioManager.STREAM_MUSIC, 100) }
+        runCatching { loudTone = ToneGenerator(AudioManager.STREAM_MUSIC, 90) }
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = context.getSystemService(VibratorManager::class.java)
             manager?.defaultVibrator

@@ -156,9 +156,9 @@ antiguos).
 ### Entrenamientos de fingerboard
 
 Chalkin incluye rutinas de hangboard reutilizables. Cada rutina tiene bloques
-con series, repeticiones, segundos de trabajo y descansos (entre reps, entre
-series y entre bloques). Hay un catálogo de plantillas del sistema de solo
-lectura y cada usuario puede duplicarlas o crear sus propias rutinas privadas.
+con series, repeticiones, segundos de trabajo y descansos entre repeticiones y
+entre series. Hay un catálogo de plantillas del sistema de solo lectura y cada
+usuario puede duplicarlas o crear sus propias rutinas privadas.
 El temporizador guiado guarda cada bloque completado como un ejercicio de la
 sesión; si Chalkin Sense ya está conectado, captura automáticamente la fuerza de
 cada intervalo de trabajo. Al terminar un bloque el temporizador se detiene y,
