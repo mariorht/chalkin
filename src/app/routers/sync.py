@@ -21,6 +21,7 @@ from app.models.session_exercise import SessionExercise
 from app.models.sense_rep import SenseRep
 from app.models.user import User
 from app.routers.sessions import _naive_utc, _validate_competition_tag
+from app.services.ascent_scope import normalize_ascent_scope
 from app.schemas.sync import (
     SyncExercise,
     SyncRequest,
@@ -99,30 +100,6 @@ def _create_session(db: Session, user: User, item: SyncSession) -> ClimbingSessi
 def _add_ascent(
     db: Session, session: ClimbingSession, item: SyncAscent
 ) -> bool:
-    if item.client_uuid:
-        existing = db.query(Ascent).filter(
-            Ascent.session_id == session.id,
-            Ascent.client_uuid == item.client_uuid,
-        ).first()
-        if existing:
-            changed = (
-                existing.status != item.status
-                or existing.attempts != item.attempts
-                or existing.notes != item.notes
-                or existing.photo_url != item.photo_url
-                or existing.competition_id != item.competition_id
-                or existing.competition_block != item.competition_block
-            )
-            if not changed:
-                return False
-            existing.status = item.status
-            existing.attempts = item.attempts
-            existing.notes = item.notes
-            existing.photo_url = item.photo_url
-            existing.competition_id = item.competition_id
-            existing.competition_block = item.competition_block
-            return True
-
     if session.gym_id is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -156,6 +133,46 @@ def _add_ascent(
             db, item.competition_id, session.gym_id, session.date
         )
 
+    scope = normalize_ascent_scope(
+        grade,
+        board_type=item.board_type,
+        climb_name=item.climb_name,
+        angle=item.angle,
+        competition_id=item.competition_id,
+    )
+
+    if item.client_uuid:
+        existing = db.query(Ascent).filter(
+            Ascent.session_id == session.id,
+            Ascent.client_uuid == item.client_uuid,
+        ).first()
+        if existing:
+            changed = (
+                existing.grade_id != item.grade_id
+                or existing.status != item.status
+                or existing.attempts != item.attempts
+                or existing.notes != item.notes
+                or existing.photo_url != item.photo_url
+                or existing.competition_id != item.competition_id
+                or existing.competition_block != item.competition_block
+                or existing.board_type != scope["board_type"]
+                or existing.climb_name != scope["climb_name"]
+                or existing.angle != scope["angle"]
+            )
+            if not changed:
+                return False
+            existing.grade_id = item.grade_id
+            existing.status = item.status
+            existing.attempts = item.attempts
+            existing.notes = item.notes
+            existing.photo_url = item.photo_url
+            existing.competition_id = item.competition_id
+            existing.competition_block = item.competition_block
+            existing.board_type = scope["board_type"]
+            existing.climb_name = scope["climb_name"]
+            existing.angle = scope["angle"]
+            return True
+
     ascent = Ascent(
         session_id=session.id,
         grade_id=item.grade_id,
@@ -166,6 +183,7 @@ def _add_ascent(
         competition_id=item.competition_id,
         competition_block=item.competition_block,
         client_uuid=item.client_uuid,
+        **scope,
     )
     db.add(ascent)
     return True

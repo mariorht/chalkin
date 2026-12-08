@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.ascent import Ascent
 from app.models.session import Session as ClimbingSession
 from app.schemas.ascent import AscentResponse, AscentUpdate
+from app.services.ascent_scope import normalize_ascent_scope
 
 router = APIRouter(prefix="/ascents", tags=["Ascents"])
 
@@ -59,6 +60,7 @@ def update_ascent(
         )
     
     # If updating grade_id, verify it belongs to the session's gym
+    target_grade = ascent.grade
     if ascent_data.grade_id:
         from app.models.grade import Grade
         grade = db.query(Grade).filter(Grade.id == ascent_data.grade_id).first()
@@ -80,8 +82,19 @@ def update_ascent(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Este grado está archivado y no admite bloques nuevos"
             )
-    
+        target_grade = grade
+
     update_data = ascent_data.model_dump(exclude_unset=True)
+
+    scope = normalize_ascent_scope(
+        target_grade,
+        board_type=update_data.get("board_type", ascent.board_type),
+        climb_name=update_data.get("climb_name", ascent.climb_name),
+        angle=update_data.get("angle", ascent.angle),
+        competition_id=update_data.get("competition_id", ascent.competition_id),
+    )
+    update_data.update(scope)
+
     for field, value in update_data.items():
         setattr(ascent, field, value)
     

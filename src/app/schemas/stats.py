@@ -3,7 +3,9 @@ Statistics schemas for user progress and analytics.
 """
 from datetime import date
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.models.board import BoardType
 
 
 class GradeDistribution(BaseModel):
@@ -15,6 +17,37 @@ class GradeDistribution(BaseModel):
     count: int
     sends: int
     flashes: int
+
+
+class BoardGradeDistribution(GradeDistribution):
+    """Distribution of board ascents, with the board family."""
+    board_type: Optional[BoardType] = None
+
+
+class DisciplineStats(BaseModel):
+    """Totals for one climbing discipline."""
+    total_ascents: int = 0
+    unique_ascents: int = 0
+    sends: int = 0
+    flashes: int = 0
+    max_grade: Optional[str] = None
+    max_relative_difficulty: Optional[float] = None
+
+
+class BoardTypeStats(BaseModel):
+    """Totals for one board family."""
+    board_type: BoardType
+    total_ascents: int = 0
+    unique_ascents: int = 0
+    sends: int = 0
+    flashes: int = 0
+    max_grade: Optional[str] = None
+    max_relative_difficulty: Optional[float] = None
+
+
+class BoardStats(DisciplineStats):
+    """Board totals, broken down by board family."""
+    by_type: List[BoardTypeStats] = Field(default_factory=list)
 
 
 class WeeklyStats(BaseModel):
@@ -73,6 +106,13 @@ class UserStats(BaseModel):
     grade_distribution: List[GradeDistribution] = []
     weekly_progress: List[WeeklyStats] = []
     gym_breakdown: List[GymStats] = []
+
+    # Totals by discipline (boulder stays in the fields above for backwards
+    # compatibility). Rope and boards each have their own scale.
+    rope_stats: DisciplineStats = Field(default_factory=DisciplineStats)
+    board_stats: BoardStats = Field(default_factory=BoardStats)
+    rope_grade_distribution: List[GradeDistribution] = []
+    board_grade_distribution: List[BoardGradeDistribution] = []
 
 
 class LeaderboardEntry(BaseModel):

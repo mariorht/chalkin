@@ -13,6 +13,7 @@ from app.models.friendship import Friendship, FriendshipStatus
 from app.services.push import send_push_notification
 from app.models.session import Session as ClimbingSession
 from app.models.ascent import Ascent, AscentStatus
+from app.models.board import Discipline
 from app.models.grade import Grade
 from app.models.gym import Gym
 from app.schemas.social import (
@@ -424,52 +425,13 @@ def get_activity_feed(
     sessions = sessions[:limit]
     
     # Build feed items
-    items = []
-    for session in sessions:
-        # Get user info
-        user = db.query(User).filter(User.id == session.user_id).first()
-        
-        # Get gym info
-        gym = db.query(Gym).filter(Gym.id == session.gym_id).first()
-        
-        # Get ascents stats
-        ascents = db.query(Ascent).filter(Ascent.session_id == session.id).all()
-        total_ascents = len(ascents)
-        flashes = len([a for a in ascents if a.status == AscentStatus.FLASH])
-        sends = len([a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH]])
-        
-        # Get max grade
-        max_grade_label = None
-        if ascents:
-            send_ascents = [a for a in ascents if a.status != AscentStatus.PROJECT]
-            if send_ascents:
-                grade_ids = [a.grade_id for a in send_ascents]
-                max_grade = db.query(Grade).filter(
-                    Grade.id.in_(grade_ids)
-                ).order_by(desc(Grade.relative_difficulty)).first()
-                if max_grade:
-                    max_grade_label = max_grade.label
-        
-        items.append(FeedItem(
-            session_id=session.id,
-            user_id=session.user_id,
-            username=user.username if user else "Usuario",
-            profile_picture=user.profile_picture if user else None,
-            activity_type=session.activity_type.value if session.activity_type else None,
-            gym_id=session.gym_id,
-            gym_name=gym.name if gym else "Entrenamiento en casa",
-            gym_location=gym.location if gym else None,
-            title=session.title,
-            subtitle=session.subtitle,
-            date=session.date,
-            started_at=session.started_at,
-            ended_at=session.ended_at,
-            total_ascents=total_ascents,
-            flashes=flashes,
-            sends=sends,
-            max_grade_label=max_grade_label,
-            is_own=session.user_id == current_user.id
-        ))
+    items = [
+        _build_feed_item(
+            db, session, db.query(User).filter(User.id == session.user_id).first(),
+            session.user_id == current_user.id,
+        )
+        for session in sessions
+    ]
     
     return FeedResponse(items=items, has_more=has_more)
 
@@ -518,9 +480,12 @@ def get_user_profile(
     max_grade_label = None
     if sessions:
         session_ids = [s.id for s in sessions]
-        ascents = db.query(Ascent).filter(
+        ascents = db.query(Ascent).join(
+            Grade, Ascent.grade_id == Grade.id
+        ).filter(
             Ascent.session_id.in_(session_ids),
-            Ascent.status.in_([AscentStatus.SEND, AscentStatus.FLASH])
+            Ascent.status.in_([AscentStatus.SEND, AscentStatus.FLASH]),
+            Grade.discipline == Discipline.BOULDER,
         ).all()
         
         # Get unique sends (by grade_id)
@@ -616,6 +581,50 @@ def _are_friends(db: Session, user_a_id: int, user_b_id: int) -> bool:
     return friendship is not None
 
 
+def _feed_breakdown(db: Session, ascents) -> dict:
+    """Count ascents by discipline and find each discipline's hardest send."""
+    result = {
+        "boulder_ascents": 0,
+        "rope_ascents": 0,
+        "board_ascents": 0,
+        "max_boulder_grade": None,
+        "max_rope_grade": None,
+        "max_board_grade": None,
+    }
+    if not ascents:
+        return result
+
+    grade_ids = {a.grade_id for a in ascents}
+    grades = {
+        g.id: g
+        for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
+    }
+    best = {Discipline.BOULDER: (None, None), Discipline.ROPE: (None, None), Discipline.BOARD: (None, None)}
+
+    for ascent in ascents:
+        grade = grades.get(ascent.grade_id)
+        if not grade:
+            continue
+        discipline = grade.discipline or Discipline.BOULDER
+        if discipline == Discipline.ROPE:
+            result["rope_ascents"] += 1
+        elif discipline == Discipline.BOARD:
+            result["board_ascents"] += 1
+        else:
+            result["boulder_ascents"] += 1
+
+        if ascent.status in (AscentStatus.PROJECT, AscentStatus.ATTEMPT):
+            continue
+        current_label, current_diff = best[discipline]
+        if current_diff is None or grade.relative_difficulty > current_diff:
+            best[discipline] = (grade.label, grade.relative_difficulty)
+
+    result["max_boulder_grade"] = best[Discipline.BOULDER][0]
+    result["max_rope_grade"] = best[Discipline.ROPE][0]
+    result["max_board_grade"] = best[Discipline.BOARD][0]
+    return result
+
+
 def _build_feed_item(
     db: Session, session: ClimbingSession, user: User, is_own: bool
 ) -> FeedItem:
@@ -626,21 +635,14 @@ def _build_feed_item(
     flashes = len([a for a in ascents if a.status == AscentStatus.FLASH])
     sends = len([a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH]])
 
-    max_grade_label = None
-    send_ascents = [a for a in ascents if a.status != AscentStatus.PROJECT]
-    if send_ascents:
-        grade_ids = [a.grade_id for a in send_ascents]
-        max_grade = db.query(Grade).filter(
-            Grade.id.in_(grade_ids)
-        ).order_by(desc(Grade.relative_difficulty)).first()
-        if max_grade:
-            max_grade_label = max_grade.label
+    breakdown = _feed_breakdown(db, ascents)
+    max_grade_label = breakdown["max_boulder_grade"]
 
     return FeedItem(
         session_id=session.id,
         user_id=session.user_id,
-        username=user.username,
-        profile_picture=user.profile_picture,
+        username=user.username if user else "Usuario",
+        profile_picture=user.profile_picture if user else None,
         activity_type=session.activity_type.value if session.activity_type else None,
         gym_id=session.gym_id,
         gym_name=gym.name if gym else "Entrenamiento en casa",
@@ -654,5 +656,6 @@ def _build_feed_item(
         flashes=flashes,
         sends=sends,
         max_grade_label=max_grade_label,
-        is_own=is_own
+        is_own=is_own,
+        **breakdown,
     )

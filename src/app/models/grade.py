@@ -3,10 +3,11 @@ Grade model - difficulty levels within a gym.
 This is the KEY model for solving the "each gym grades differently" problem.
 """
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Float, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Float, Boolean, Enum
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
+from app.models.board import BoardType, Discipline
 
 
 class Grade(Base):
@@ -30,6 +31,17 @@ class Grade(Base):
     # Display info
     label = Column(String(50), nullable=False)  # "V4", "Rojo", "6A+"
     color_hex = Column(String(7), nullable=True)  # "#FF0000" for visual display
+
+    # Which kind of climbing this grade belongs to. Boulder is the default so
+    # every existing row keeps working. Board grades also carry the board
+    # family they belong to (a Kilter scale is not the same as a MoonBoard one).
+    discipline = Column(
+        Enum(Discipline),
+        default=Discipline.BOULDER,
+        nullable=False,
+        index=True,
+    )
+    board_type = Column(Enum(BoardType), nullable=True, index=True)
     
     # Difficulty comparison - allows comparing across gyms
     # Scale: 1-15 (roughly maps to V0-V15 / 4-8C+)

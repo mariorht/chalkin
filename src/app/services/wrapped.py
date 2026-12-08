@@ -14,6 +14,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.ascent import Ascent, AscentStatus
+from app.models.board import Discipline
 from app.models.competition import Competition, CompetitionStatus
 from app.models.friendship import Friendship, FriendshipStatus
 from app.models.grade import Grade
@@ -118,7 +119,11 @@ def summary(db: Session, user: User, year: Optional[int] = None) -> dict:
     session_ids = [s.id for s in sessions]
     ascents = (
         db.query(Ascent)
-        .filter(Ascent.session_id.in_(session_ids))
+        .join(Grade, Ascent.grade_id == Grade.id)
+        .filter(
+            Ascent.session_id.in_(session_ids),
+            Grade.discipline == Discipline.BOULDER,
+        )
         .all()
         if session_ids
         else []
@@ -134,6 +139,7 @@ def summary(db: Session, user: User, year: Optional[int] = None) -> dict:
             .filter(
                 Ascent.session_id.in_(session_ids),
                 Ascent.status.in_(SEND_STATUSES),
+                Grade.discipline == Discipline.BOULDER,
             )
             .order_by(Grade.relative_difficulty.desc())
             .first()
@@ -172,7 +178,10 @@ def build(db: Session, user: User, year: Optional[int] = None) -> dict:
     rows = (
         db.query(Ascent, Grade)
         .join(Grade, Ascent.grade_id == Grade.id)
-        .filter(Ascent.session_id.in_(session_ids))
+        .filter(
+            Ascent.session_id.in_(session_ids),
+            Grade.discipline == Discipline.BOULDER,
+        )
         .all()
         if session_ids
         else []

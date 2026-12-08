@@ -38,6 +38,10 @@ class Gym(Base):
         nullable=False
     )
 
+    # Does the gym have rope climbing (top rope / lead)? Boulder-only gyms
+    # leave it false; the rope grade scale is created separately.
+    has_rope = Column(Boolean, default=False, nullable=False)
+
     # Verification: while a gym is unverified any authenticated user may fix
     # its data. Once an admin verifies it, only admins can edit it.
     is_verified = Column(Boolean, default=False, nullable=False, index=True)
@@ -50,6 +54,7 @@ class Gym(Base):
     # Relationships
     home_users = relationship("User", back_populates="home_gym")
     grades = relationship("Grade", back_populates="gym", cascade="all, delete-orphan")
+    boards = relationship("GymBoard", back_populates="gym", cascade="all, delete-orphan")
     sessions = relationship("Session", back_populates="gym", cascade="all, delete-orphan")
     competitions = relationship("Competition", back_populates="gym", cascade="all, delete-orphan")
     

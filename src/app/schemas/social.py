@@ -73,6 +73,13 @@ class FeedItem(BaseModel):
     flashes: int = 0
     sends: int = 0
     max_grade_label: Optional[str] = None
+    # Breakdown by discipline (a session can mix boulders, rope and boards).
+    boulder_ascents: int = 0
+    rope_ascents: int = 0
+    board_ascents: int = 0
+    max_boulder_grade: Optional[str] = None
+    max_rope_grade: Optional[str] = None
+    max_board_grade: Optional[str] = None
     is_own: bool = False  # True if this is the current user's session
 
     model_config = ConfigDict(from_attributes=True)

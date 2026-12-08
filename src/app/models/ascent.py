@@ -8,6 +8,7 @@ import enum
 
 
 from app.db.base import Base
+from app.models.board import BoardType
 
 
 class AscentStatus(str, enum.Enum):
@@ -35,6 +36,12 @@ class Ascent(Base):
     
     # Ascent details
     status = Column(Enum(AscentStatus), default=AscentStatus.SEND, nullable=False)
+
+    # Board ascents are entered by hand: the problem name, the board family and
+    # the wall angle. For boulder/rope ascents these stay NULL.
+    board_type = Column(Enum(BoardType), nullable=True, index=True)
+    climb_name = Column(String(200), nullable=True)
+    angle = Column(Integer, nullable=True)
     
     # Optional: number of attempts before sending
     attempts = Column(Integer, default=1)
