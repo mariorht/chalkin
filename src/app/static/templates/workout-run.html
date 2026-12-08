@@ -35,10 +35,26 @@
 
         body,
         body.has-app-shell {
-            background: var(--dark) !important;
+            background: var(--timer-bg, var(--dark)) !important;
             color: white;
             overflow: hidden;
             padding: 0 !important;
+            transition: background-color .25s ease;
+        }
+
+        body.phase-work,
+        body.has-app-shell.phase-work {
+            --timer-bg: #0e2a1a;
+        }
+
+        body.phase-rest,
+        body.has-app-shell.phase-rest {
+            --timer-bg: #0a2230;
+        }
+
+        body.phase-prep,
+        body.has-app-shell.phase-prep {
+            --timer-bg: #2a1c0c;
         }
 
         body.has-app-shell .app-header,
@@ -483,6 +499,7 @@
         function buildSteps() {
             const result = [];
             const prep = Math.max(0, Number(workout.prep_seconds) || 0);
+            const blockPrep = 10;
             if (prep > 0) {
                 result.push({
                     kind: 'prep',
@@ -493,6 +510,21 @@
             }
 
             workout.blocks.forEach((block, blockIndex) => {
+                // After a block the timer pauses. Pressing play runs this
+                // short preparation before the next block starts.
+                if (blockIndex > 0) {
+                    const previous = workout.blocks[blockIndex - 1];
+                    const previousRest = Math.max(0, Number(previous.rest_after_seconds) || 0);
+                    result.push({
+                        kind: 'prep',
+                        seconds: blockPrep,
+                        block,
+                        blockIndex,
+                        title: 'Preparación',
+                        subtitle: block.name,
+                        autoPause: previousRest === 0,
+                    });
+                }
                 const sets = Math.max(1, Number(block.sets) || 1);
                 const reps = Math.max(1, Number(block.reps) || 1);
                 const work = Math.max(1, Number(block.work_seconds) || 1);
@@ -548,6 +580,7 @@
                                 blockIndex,
                                 title: 'Descanso entre bloques',
                                 subtitle: `Siguiente: ${workout.blocks[blockIndex + 1].name}`,
+                                autoPause: true,
                             });
                         }
                     }
@@ -621,9 +654,16 @@
             phaseEl.textContent = phase.label;
             phaseEl.className = `phase-label ${phase.className}`;
 
+            document.body.classList.toggle('phase-work', step.kind === 'work');
+            document.body.classList.toggle(
+                'phase-rest',
+                step.kind === 'rest' || step.kind === 'set_rest' || step.kind === 'block_rest',
+            );
+            document.body.classList.toggle('phase-prep', step.kind === 'prep');
+
             document.getElementById('blockLabel').textContent =
                 step.kind === 'prep'
-                    ? workout.name
+                    ? (step.block ? step.block.name : workout.name)
                     : (step.block ? step.block.name : step.title);
             document.getElementById('workoutMeta').textContent =
                 `${workout.blocks.length} bloques · ${workout.name}`;
@@ -694,8 +734,9 @@
             const whole = Math.ceil(seconds);
             if (whole <= 3 && whole >= 1 && whole !== lastBeepSecond) {
                 lastBeepSecond = whole;
-                beep(880, 0.06, 0.14);
-                navigator.vibrate?.(30);
+                // The last three seconds are intentionally louder.
+                beep(1000, 0.1, 0.5);
+                navigator.vibrate?.(40);
             }
         }
 
@@ -788,6 +829,11 @@
             const next = currentStep();
             remainingMs = Math.max(0, next.seconds) * 1000;
             lastBeepSecond = null;
+            if (next.autoPause) {
+                // End of a block: stop and wait for the user to press play.
+                running = false;
+                lastTick = null;
+            }
             if (next.kind === 'work') startSenseCapture(next);
             transitionCue(next);
             render();
@@ -877,6 +923,10 @@
             const next = currentStep();
             remainingMs = Math.max(0, next.seconds) * 1000;
             lastBeepSecond = null;
+            if (next.autoPause) {
+                running = false;
+                lastTick = null;
+            }
             if (next.kind === 'work') startSenseCapture(next);
             transitionCue(next);
             render();

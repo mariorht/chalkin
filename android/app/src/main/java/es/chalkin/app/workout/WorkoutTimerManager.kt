@@ -67,6 +67,7 @@ class WorkoutTimerManager @Inject constructor(
     private var tickerJob: Job? = null
     private var statusJob: Job? = null
     private var tone: ToneGenerator? = null
+    private var loudTone: ToneGenerator? = null
     private var vibrator: Vibrator? = null
 
     private val blockStats = mutableMapOf<Int, WorkoutBlockStats>()
@@ -166,7 +167,11 @@ class WorkoutTimerManager @Inject constructor(
         if (next.isWork) startSenseCapture(next)
         cueTransition(next)
         _state.update {
-            it.copy(index = nextIndex, remainingMs = next.seconds * 1000L)
+            it.copy(
+                index = nextIndex,
+                remainingMs = next.seconds * 1000L,
+                running = if (next.autoPause) false else it.running,
+            )
         }
     }
 
@@ -217,7 +222,7 @@ class WorkoutTimerManager @Inject constructor(
 
     private fun consume(ms: Long) {
         var left = ms
-        while (left > 0 && !finishing) {
+        while (left > 0 && !finishing && _state.value.running) {
             val current = _state.value
             val step = current.currentStep ?: return
             if (step.kind == TimerStepKind.DONE) {
@@ -272,7 +277,12 @@ class WorkoutTimerManager @Inject constructor(
         if (next.isWork) startSenseCapture(next)
         cueTransition(next)
         _state.update {
-            it.copy(index = nextIndex, remainingMs = next.seconds * 1000L)
+            it.copy(
+                index = nextIndex,
+                remainingMs = next.seconds * 1000L,
+                // End of a block: stop and wait for the user to press play.
+                running = if (next.autoPause) false else it.running,
+            )
         }
         if (next.kind == TimerStepKind.DONE) {
             finish(aborted = false)
@@ -379,7 +389,7 @@ class WorkoutTimerManager @Inject constructor(
         if (whole in 1..3 && whole != lastBeepSecond) {
             lastBeepSecond = whole
             beep()
-            vibrate(30)
+            vibrate(40)
         }
     }
 
@@ -388,10 +398,17 @@ class WorkoutTimerManager @Inject constructor(
         vibrate(if (next.isWork) 90 else 60)
     }
 
-    private fun beep() = playTone(ToneGenerator.TONE_PROP_BEEP)
+    private fun beep() = playTone(ToneGenerator.TONE_PROP_BEEP, durationMs = 120, loud = true)
 
-    private fun playTone(toneType: Int) {
-        runCatching { tone?.startTone(toneType, 100) }
+    private fun playTone(
+        toneType: Int,
+        durationMs: Int = 100,
+        loud: Boolean = false,
+    ) {
+        runCatching {
+            val source = if (loud) loudTone else tone
+            source?.startTone(toneType, durationMs)
+        }
     }
 
     private fun vibrate(ms: Long) {
@@ -410,6 +427,7 @@ class WorkoutTimerManager @Inject constructor(
 
     private fun prepareAudio() {
         runCatching { tone = ToneGenerator(AudioManager.STREAM_MUSIC, 80) }
+        runCatching { loudTone = ToneGenerator(AudioManager.STREAM_MUSIC, 100) }
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val manager = context.getSystemService(VibratorManager::class.java)
             manager?.defaultVibrator
@@ -420,12 +438,14 @@ class WorkoutTimerManager @Inject constructor(
     }
 
     private fun ensureAudio() {
-        if (tone == null) prepareAudio()
+        if (tone == null || loudTone == null) prepareAudio()
     }
 
     private fun stopAudio() {
         runCatching { tone?.release() }
         tone = null
+        runCatching { loudTone?.release() }
+        loudTone = null
     }
 
     private fun stopInternal() {

@@ -161,8 +161,10 @@ series y entre bloques). Hay un catálogo de plantillas del sistema de solo
 lectura y cada usuario puede duplicarlas o crear sus propias rutinas privadas.
 El temporizador guiado guarda cada bloque completado como un ejercicio de la
 sesión; si Chalkin Sense ya está conectado, captura automáticamente la fuerza de
-cada intervalo de trabajo. Las rutinas se gestionan en `/workouts` y la API
-expone `/api/workouts` (CRUD y duplicado).
+cada intervalo de trabajo. Al terminar un bloque el temporizador se detiene y,
+al pulsar play, hace una preparación de 10 segundos antes de empezar el
+siguiente bloque. Las rutinas se gestionan en `/workouts` y la API expone
+`/api/workouts` (CRUD y duplicado).
 
 ## Android
 

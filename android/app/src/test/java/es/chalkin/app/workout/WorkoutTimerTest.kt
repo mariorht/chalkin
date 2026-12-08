@@ -82,9 +82,43 @@ class WorkoutTimerTest {
         assertEquals(TimerStepKind.WORK, steps[1].kind)
         assertEquals(TimerStepKind.BLOCK_REST, steps[2].kind)
         assertEquals(120, steps[2].seconds)
-        assertEquals(TimerStepKind.WORK, steps[3].kind)
+        assertTrue(steps[2].autoPause)
+        assertEquals(TimerStepKind.PREP, steps[3].kind)
+        assertEquals(INTER_BLOCK_PREP_SECONDS, steps[3].seconds)
+        assertEquals("B", steps[3].block?.name)
+        assertTrue(!steps[3].autoPause)
+        assertEquals(TimerStepKind.WORK, steps[4].kind)
         assertEquals(TimerStepKind.DONE, steps.last().kind)
-        assertEquals(144, steps.sumOf { it.seconds })
+        assertEquals(154, steps.sumOf { it.seconds })
+    }
+
+    @Test
+    fun `pauses before a block when there is no block rest`() {
+        val steps = buildTimerSteps(
+            workout(
+                prep = 5,
+                blocks = listOf(
+                    block(name = "A", reps = 1, work = 10),
+                    block(name = "B", reps = 1, work = 10),
+                ),
+            )
+        )
+
+        assertEquals(
+            listOf(
+                TimerStepKind.PREP,
+                TimerStepKind.WORK,
+                TimerStepKind.PREP,
+                TimerStepKind.WORK,
+                TimerStepKind.DONE,
+            ),
+            steps.map { it.kind },
+        )
+        assertEquals(5, steps[0].seconds)
+        assertTrue(!steps[0].autoPause)
+        assertEquals(INTER_BLOCK_PREP_SECONDS, steps[2].seconds)
+        assertEquals("B", steps[2].block?.name)
+        assertTrue(steps[2].autoPause)
     }
 
     @Test

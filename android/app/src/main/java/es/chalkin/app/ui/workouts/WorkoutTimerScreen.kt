@@ -134,7 +134,7 @@ fun WorkoutTimerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ChalkinInk),
+            .background(timerBackground(state.currentStep?.kind)),
     ) {
         Column(
             modifier = Modifier
@@ -185,7 +185,7 @@ fun WorkoutTimerScreen(
             Spacer(Modifier.height(6.dp))
             Text(
                 if (step?.kind == TimerStepKind.PREP) {
-                    state.workout?.name ?: "Preparación"
+                    step.block?.name ?: state.workout?.name ?: "Preparación"
                 } else {
                     step?.title() ?: "—"
                 },
@@ -324,6 +324,16 @@ fun WorkoutTimerScreen(
             },
         )
     }
+}
+
+private fun timerBackground(kind: TimerStepKind?): Color = when (kind) {
+    TimerStepKind.WORK -> Color(0xFF0E2A1A)
+    TimerStepKind.REST,
+    TimerStepKind.SET_REST,
+    TimerStepKind.BLOCK_REST,
+    -> Color(0xFF0A2230)
+    TimerStepKind.PREP -> Color(0xFF2A1C0C)
+    else -> ChalkinInk
 }
 
 @Composable

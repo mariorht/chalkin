@@ -21,9 +21,12 @@ data class TimerStep(
     val setIndex: Int = 0,
     val repIndex: Int = 0,
     val nextBlockName: String? = null,
+    val autoPause: Boolean = false,
 ) {
     val isWork: Boolean get() = kind == TimerStepKind.WORK
 }
+
+const val INTER_BLOCK_PREP_SECONDS = 10
 
 data class WorkoutBlockStats(
     var completedSets: Int = 0,
@@ -42,6 +45,19 @@ fun buildTimerSteps(workout: WorkoutDto): List<TimerStep> {
     }
 
     workout.blocks.forEachIndexed { blockIndex, block ->
+        // After the automatic pause at the end of a block, the next block
+        // starts with a short preparation countdown.
+        if (blockIndex > 0) {
+            val previousRest = workout.blocks[blockIndex - 1]
+                .restAfterSeconds.coerceAtLeast(0)
+            result += TimerStep(
+                kind = TimerStepKind.PREP,
+                seconds = INTER_BLOCK_PREP_SECONDS,
+                blockIndex = blockIndex,
+                block = block,
+                autoPause = previousRest == 0,
+            )
+        }
         val sets = block.sets.coerceAtLeast(1)
         val reps = block.reps.coerceAtLeast(1)
         val work = block.workSeconds.coerceAtLeast(1)
@@ -94,6 +110,7 @@ fun buildTimerSteps(workout: WorkoutDto): List<TimerStep> {
                         setIndex = setIndex,
                         repIndex = repIndex,
                         nextBlockName = nextBlockName,
+                        autoPause = true,
                     )
                 }
             }

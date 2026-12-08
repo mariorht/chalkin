@@ -70,8 +70,8 @@ def test_submax_template_reps_match_the_protocol(client, auth_headers):
     ]
     assert [block["reps"] for block in submax["blocks"]] == [6, 6, 2, 2, 2, 2]
     assert all(block["rest_after_seconds"] == 0 for block in submax["blocks"])
-    # 10s prep + 3m20s work + 4m40s rest between reps = 8m10s
-    assert submax["total_seconds"] == 490
+    # 10s prep + 3m20s work + 4m40s rest between reps + 5 x 10s block prep
+    assert submax["total_seconds"] == 540
 
 
 def test_create_personal_workout_and_total(client, auth_headers):
@@ -84,7 +84,8 @@ def test_create_personal_workout_and_total(client, auth_headers):
     assert data["is_system"] is False
     assert len(data["blocks"]) == 2
     assert data["blocks"][0]["position"] == 1
-    assert data["total_seconds"] == 265
+    # 5s prep + 265s of blocks + 10s preparation before Block B
+    assert data["total_seconds"] == 275
 
 
 def test_workout_block_validation(client, auth_headers):

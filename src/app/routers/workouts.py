@@ -33,7 +33,12 @@ def _block_payload(block: WorkoutBlockCreate) -> dict:
 def total_seconds(workout: HangboardWorkout) -> int:
     """Estimated duration of a workout, including rests."""
     total = max(0, workout.prep_seconds or 0)
-    for block in workout.blocks:
+    # Every block after the first starts with a short preparation countdown
+    # after the automatic pause at the end of the previous block.
+    blocks = list(workout.blocks)
+    if len(blocks) > 1:
+        total += 10 * (len(blocks) - 1)
+    for block in blocks:
         sets = max(0, block.sets or 0)
         reps = max(0, block.reps or 0)
         total += sets * reps * max(0, block.work_seconds or 0)
