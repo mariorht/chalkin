@@ -108,7 +108,7 @@ fun SessionScreen(
     val active = session?.session?.endedAt == null
     var selectedGrade by remember { mutableStateOf<Int?>(null) }
     var selectedStatus by remember { mutableStateOf(AscentStatus.SEND) }
-    var comingSoon by remember { mutableStateOf<String?>(null) }
+    var stravaMessage by remember { mutableStateOf<String?>(null) }
     var showRename by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var renameValue by remember { mutableStateOf("") }
@@ -417,7 +417,7 @@ fun SessionScreen(
                             onStrava = {
                                 val serverId = session.session.serverId
                                 if (serverId == null) {
-                                    comingSoon = "Sincroniza la sesión antes de subirla a Strava."
+                                    stravaMessage = "Sincroniza la sesión antes de subirla a Strava."
                                 } else {
                                     viewModel.uploadToStrava(serverId) { result ->
                                         result.onSuccess { url ->
@@ -425,7 +425,7 @@ fun SessionScreen(
                                                 Intent(Intent.ACTION_VIEW, Uri.parse(url))
                                             )
                                         }.onFailure { error ->
-                                            comingSoon = error.apiMessage(
+                                            stravaMessage = error.apiMessage(
                                                 "No se pudo subir la sesión a Strava."
                                             )
                                         }
@@ -440,7 +440,6 @@ fun SessionScreen(
                                     grades = state.grades,
                                 )
                             },
-                            onComingSoon = { comingSoon = it },
                         )
                         Spacer(Modifier.height(22.dp))
                         SectionHeader("Bloques registrados")
@@ -720,13 +719,13 @@ fun SessionScreen(
         )
     }
 
-    comingSoon?.let { message ->
+    stravaMessage?.let { message ->
         AlertDialog(
-            onDismissRequest = { comingSoon = null },
-            title = { Text("Próximamente") },
+            onDismissRequest = { stravaMessage = null },
+            title = { Text("Strava") },
             text = { Text(message) },
             confirmButton = {
-                TextButton(onClick = { comingSoon = null }) { Text("Entendido") }
+                TextButton(onClick = { stravaMessage = null }) { Text("Entendido") }
             },
         )
     }
@@ -847,7 +846,6 @@ private fun CompletedActions(
     onDelete: () -> Unit,
     onStrava: () -> Unit,
     onShare: () -> Unit,
-    onComingSoon: (String) -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton("Compartir\nactividad", Icons.Default.Share, ChalkinTeal, Modifier.weight(1f), onShare)

@@ -634,7 +634,8 @@ data class GradeBreakdownDto(
 
 @Serializable
 data class StravaUploadDto(
-    @SerialName("strava_activity_id") val stravaActivityId: Int? = null,
+    // Strava activity ids are 64-bit and can exceed Int (e.g. 21273537716).
+    @SerialName("strava_activity_id") val stravaActivityId: Long? = null,
     @SerialName("strava_url") val stravaUrl: String? = null,
     val detail: String? = null,
 )
