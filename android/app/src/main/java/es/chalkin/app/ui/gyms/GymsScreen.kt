@@ -150,6 +150,7 @@ fun GymsScreen(
                     GymSection(
                         gym = gym,
                         gradesFlow = viewModel.grades(gym.id),
+                        boardsFlow = viewModel.boards(gym.id),
                         onStart = { viewModel.startSession(gym.id) },
                         onEdit = { onEditGym(gym.id) },
                     )
@@ -165,10 +166,12 @@ fun GymsScreen(
 private fun GymSection(
     gym: GymEntity,
     gradesFlow: kotlinx.coroutines.flow.Flow<List<GradeEntity>>,
+    boardsFlow: kotlinx.coroutines.flow.Flow<List<es.chalkin.app.data.local.GymBoardEntity>>,
     onStart: () -> Unit,
     onEdit: () -> Unit,
 ) {
     val grades by gradesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val boards by boardsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
         Surface(
@@ -234,6 +237,33 @@ private fun GymSection(
             Spacer(Modifier.height(10.dp))
         }
 
+        val facilities = buildList {
+            if (gym.hasRope) add("Cuerda")
+            boards.forEach { add(boardLabel(it.boardType)) }
+        }
+        if (facilities.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                facilities.forEach { facility ->
+                    Surface(
+                        color = Color(0xFFF3F4F6),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            facility,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ChalkinInk,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Default.Verified,
@@ -274,4 +304,12 @@ private fun GymSection(
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = ChalkinBorder, thickness = 6.dp)
     }
+}
+
+private fun boardLabel(boardType: String): String = when (boardType) {
+    "kilter" -> "Kilter Board"
+    "moonboard" -> "MoonBoard"
+    "tension" -> "Tension"
+    "shiny_wall" -> "Shiny Wall"
+    else -> "Otra placa"
 }

@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.CatalogRepository
 import es.chalkin.app.data.SessionRepository
 import es.chalkin.app.data.local.GradeEntity
+import es.chalkin.app.data.local.GymBoardEntity
 import es.chalkin.app.data.local.GymEntity
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -30,7 +32,13 @@ class GymsViewModel @Inject constructor(
         initialValue = emptyList(),
     )
 
-    fun grades(gymId: Int): Flow<List<GradeEntity>> = catalog.grades(gymId)
+    fun grades(gymId: Int): Flow<List<GradeEntity>> = catalog.grades(gymId).map { grades ->
+        // The gym list shows the boulder scale only; rope and board scales are
+        // visible in the gym detail/editor and in their own activity pickers.
+        grades.filter { (it.discipline.ifBlank { "boulder" }) == "boulder" }
+    }
+
+    fun boards(gymId: Int): Flow<List<GymBoardEntity>> = catalog.boards(gymId)
 
     fun refresh() {
         viewModelScope.launch { catalog.refresh() }
