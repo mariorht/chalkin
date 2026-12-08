@@ -387,7 +387,8 @@ class WorkoutTimerManager @Inject constructor(
         if (
             step.kind != TimerStepKind.WORK &&
             step.kind != TimerStepKind.REST &&
-            step.kind != TimerStepKind.SET_REST
+            step.kind != TimerStepKind.SET_REST &&
+            step.kind != TimerStepKind.PREP
         ) {
             return
         }
@@ -402,8 +403,13 @@ class WorkoutTimerManager @Inject constructor(
 
     private fun cueTransition(next: TimerStep, phaseEnded: Boolean) {
         if (phaseEnded) {
-            // Countdown reached zero: a different, longer tone.
-            playTone(ToneGenerator.TONE_PROP_ACK, durationMs = 450, loud = true)
+            // Countdown reached zero: two standard beeps, the second one
+            // longer, so it is clearly audible on every device.
+            playTone(ToneGenerator.TONE_PROP_BEEP, durationMs = 220, loud = true)
+            scope.launch {
+                delay(260)
+                playTone(ToneGenerator.TONE_PROP_BEEP, durationMs = 450, loud = true)
+            }
             vibrate(150)
             return
         }
@@ -418,12 +424,10 @@ class WorkoutTimerManager @Inject constructor(
         toneType: Int,
         durationMs: Int = 100,
         loud: Boolean = false,
-    ) {
-        runCatching {
-            val source = if (loud) loudTone else tone
-            source?.startTone(toneType, durationMs)
-        }
-    }
+    ): Boolean = runCatching {
+        val source = if (loud) loudTone else tone
+        source?.startTone(toneType, durationMs) == true
+    }.getOrDefault(false)
 
     private fun vibrate(ms: Long) {
         if (vibrator?.hasVibrator() != true) return
