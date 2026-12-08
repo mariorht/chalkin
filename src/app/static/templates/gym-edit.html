@@ -1133,7 +1133,16 @@
                 // Load active grades into the form (archived ones are read-only)
                 existingGrades = (gym.grades || []).filter(g => g.is_active !== false);
                 if (existingGrades.length > 0) {
-                    existingGrades.sort((a, b) => a.order - b.order);
+                    const disciplineRank = { boulder: 0, rope: 1, board: 2 };
+                    existingGrades.sort((a, b) => {
+                        const da = disciplineRank[a.discipline || 'boulder'] ?? 3;
+                        const db = disciplineRank[b.discipline || 'boulder'] ?? 3;
+                        if (da !== db) return da - db;
+                        const ba = a.board_type || '';
+                        const bb = b.board_type || '';
+                        if (ba !== bb) return ba.localeCompare(bb);
+                        return a.order - b.order;
+                    });
                     existingGrades.forEach(grade => {
                         addGrade(
                             grade.color_hex,
