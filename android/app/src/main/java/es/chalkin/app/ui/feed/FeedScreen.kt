@@ -300,10 +300,21 @@ fun FeedRow(
 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            FeedStat(item.totalAscents.toString(), "BLOQUES")
+            FeedStat(
+                item.totalAscents.toString(),
+                if (item.ropeAscents + item.boardAscents > 0) "REGISTROS" else "BLOQUES",
+            )
             FeedStat(item.flashes.toString(), "FLASHES")
             FeedStat(item.sends.toString(), "SENDS")
             FeedStat(item.maxGradeLabel ?: "—", "MÁX.\nGRADO")
+        }
+        if (item.ropeAscents + item.boardAscents > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "${item.boulderAscents} bloques · ${item.ropeAscents} vías · ${item.boardAscents} placas",
+                style = MaterialTheme.typography.bodySmall,
+                color = ChalkinMuted,
+            )
         }
         Spacer(Modifier.height(14.dp))
         Hairline()

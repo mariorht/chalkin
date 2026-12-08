@@ -32,7 +32,11 @@ object AppModule {
     @Singleton
     fun database(@ApplicationContext context: Context): ChalkinDatabase =
         Room.databaseBuilder(context, ChalkinDatabase::class.java, ChalkinDatabase.NAME)
-            .addMigrations(ChalkinDatabase.MIGRATION_1_2, ChalkinDatabase.MIGRATION_2_3)
+            .addMigrations(
+                ChalkinDatabase.MIGRATION_1_2,
+                ChalkinDatabase.MIGRATION_2_3,
+                ChalkinDatabase.MIGRATION_3_4,
+            )
             .fallbackToDestructiveMigration()
             .build()
 

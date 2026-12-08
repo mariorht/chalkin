@@ -2,6 +2,7 @@ package es.chalkin.app.data
 
 import es.chalkin.app.data.local.CatalogDao
 import es.chalkin.app.data.local.GradeEntity
+import es.chalkin.app.data.local.GymBoardEntity
 import es.chalkin.app.data.local.GymEntity
 import es.chalkin.app.data.remote.ChalkinApi
 import javax.inject.Inject
@@ -21,6 +22,8 @@ class CatalogRepository @Inject constructor(
 
     fun allGrades(gymId: Int): Flow<List<GradeEntity>> = dao.observeAllGrades(gymId)
 
+    fun boards(gymId: Int): Flow<List<GymBoardEntity>> = dao.observeBoards(gymId)
+
     suspend fun refresh(): Result<Int> = withContext(Dispatchers.IO) {
         try {
             val remoteGyms = api.gyms()
@@ -32,6 +35,7 @@ class CatalogRepository @Inject constructor(
                         location = it.location,
                         gradingSystemType = it.gradingSystemType,
                         isVerified = it.isVerified,
+                        hasRope = it.hasRope,
                     )
                 }
             )
@@ -39,7 +43,7 @@ class CatalogRepository @Inject constructor(
             var withGrades = 0
             remoteGyms.forEach { gym ->
                 try {
-                    val detail = api.gym(gym.id)
+                    val detail = api.gym(gym.id, "all")
                     dao.upsertGrades(
                         detail.grades.map {
                             GradeEntity(
@@ -49,6 +53,20 @@ class CatalogRepository @Inject constructor(
                                 colorHex = it.colorHex,
                                 relativeDifficulty = it.relativeDifficulty,
                                 order = it.order,
+                                isActive = it.isActive,
+                                discipline = it.discipline,
+                                boardType = it.boardType,
+                            )
+                        }
+                    )
+                    dao.clearBoards(gym.id)
+                    dao.upsertBoards(
+                        detail.boards.map {
+                            GymBoardEntity(
+                                id = it.id,
+                                gymId = it.gymId,
+                                boardType = it.boardType,
+                                gradingSystem = it.gradingSystem,
                                 isActive = it.isActive,
                             )
                         }
@@ -67,6 +85,8 @@ class CatalogRepository @Inject constructor(
     suspend fun gym(id: Int): GymEntity? = dao.gym(id)
 
     suspend fun gradesOnce(gymId: Int): List<GradeEntity> = dao.gradesOnce(gymId)
+
+    suspend fun boardsOnce(gymId: Int): List<GymBoardEntity> = dao.boardsOnce(gymId)
 
     suspend fun grade(id: Int): GradeEntity? = dao.grade(id)
 

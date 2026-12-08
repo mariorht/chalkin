@@ -48,6 +48,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,6 +99,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SessionScreen(
     onBack: () -> Unit = {},
@@ -126,6 +128,10 @@ fun SessionScreen(
     var showReopen by remember { mutableStateOf(false) }
     var leagueTagged by remember { mutableStateOf(false) }
     var leagueBlock by remember { mutableStateOf("") }
+    var selectedDiscipline by remember { mutableStateOf("boulder") }
+    var selectedBoard by remember { mutableStateOf<String?>(null) }
+    var climbName by remember { mutableStateOf("") }
+    var angleText by remember { mutableStateOf("") }
     val league by viewModel.league.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -264,15 +270,42 @@ fun SessionScreen(
                     val sends = session.ascents.count {
                         it.status in setOf(AscentStatus.FLASH, AscentStatus.SEND, AscentStatus.REPEAT)
                     }
-                    val maxGrade = session.ascents
-                        .mapNotNull { ascent -> state.grades.firstOrNull { it.id == ascent.gradeId } }
+                    val gradeById = state.grades.associateBy { it.id }
+                    fun disciplineOf(grade: GradeEntity?): String =
+                        grade?.discipline?.takeIf { it.isNotBlank() } ?: "boulder"
+                    val boulderAscents = session.ascents.filter {
+                        disciplineOf(gradeById[it.gradeId]) == "boulder"
+                    }
+                    val ropeCount = session.ascents.count {
+                        disciplineOf(gradeById[it.gradeId]) == "rope"
+                    }
+                    val boardCount = session.ascents.count {
+                        disciplineOf(gradeById[it.gradeId]) == "board"
+                    }
+                    val mixed = ropeCount + boardCount > 0
+                    val maxGrade = boulderAscents
+                        .mapNotNull { gradeById[it.gradeId] }
                         .maxByOrNull { it.relativeDifficulty }
                         ?.label ?: "—"
                     Row(Modifier.fillMaxWidth()) {
-                        SessionStat(session.ascents.size.toString(), "Bloques", Modifier.weight(1f))
+                        SessionStat(
+                            session.ascents.size.toString(),
+                            if (mixed) "Registros" else "Bloques",
+                            Modifier.weight(1f),
+                        )
                         SessionStat(flashes.toString(), "Flashes", Modifier.weight(1f))
                         SessionStat(sends.toString(), "Sends", Modifier.weight(1f))
-                        SessionStat(maxGrade, "Máx grado", Modifier.weight(1f))
+                        SessionStat(maxGrade, "Máx bloque", Modifier.weight(1f))
+                    }
+                    if (mixed) {
+                        Text(
+                            buildString {
+                                append("$boardCount placas · $ropeCount vías")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinMuted,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                     Spacer(Modifier.height(22.dp))
                 }
@@ -280,12 +313,44 @@ fun SessionScreen(
                 if (active) {
                     item {
                         Text(
-                            "Registrar bloque",
+                            "Registrar actividad",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(14.dp))
                         val activeGrades = state.grades.filter { it.isActive }
+                        val ropeAvailable = state.gymHasRope && activeGrades.any {
+                            (it.discipline.ifBlank { "boulder" }) == "rope"
+                        }
+                        val boardTypes = activeGrades
+                            .filter { it.discipline == "board" }
+                            .mapNotNull { it.boardType }
+                            .distinct()
+                        val boardAvailable = boardTypes.isNotEmpty()
+
+                        fun selectDiscipline(value: String) {
+                            selectedDiscipline = value
+                            selectedGrade = null
+                            if (value != "boulder") {
+                                leagueTagged = false
+                                leagueBlock = ""
+                            }
+                            if (value == "board") {
+                                selectedBoard = selectedBoard
+                                    ?.takeIf { it in boardTypes }
+                                    ?: boardTypes.firstOrNull()
+                            }
+                        }
+
+                        LaunchedEffect(boardTypes, selectedDiscipline) {
+                            if (selectedDiscipline == "board" &&
+                                selectedBoard !in boardTypes
+                            ) {
+                                selectedBoard = boardTypes.firstOrNull()
+                                selectedGrade = null
+                            }
+                        }
+
                         if (activeGrades.isEmpty()) {
                             Text(
                                 "No hay grados activos para este gimnasio.",
@@ -293,11 +358,84 @@ fun SessionScreen(
                                 color = ChalkinMuted,
                             )
                         } else {
-                            GradeGrid(
-                                grades = activeGrades,
-                                selected = selectedGrade,
-                                onSelect = { selectedGrade = it },
-                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = selectedDiscipline == "boulder",
+                                    onClick = { selectDiscipline("boulder") },
+                                    label = { Text("Bloque") },
+                                )
+                                if (ropeAvailable) {
+                                    FilterChip(
+                                        selected = selectedDiscipline == "rope",
+                                        onClick = { selectDiscipline("rope") },
+                                        label = { Text("Cuerda") },
+                                    )
+                                }
+                                if (boardAvailable) {
+                                    FilterChip(
+                                        selected = selectedDiscipline == "board",
+                                        onClick = { selectDiscipline("board") },
+                                        label = { Text("Placa") },
+                                    )
+                                }
+                            }
+
+                            if (selectedDiscipline == "board") {
+                                Spacer(Modifier.height(10.dp))
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    boardTypes.forEach { type ->
+                                        FilterChip(
+                                            selected = selectedBoard == type,
+                                            onClick = {
+                                                selectedBoard = type
+                                                selectedGrade = null
+                                            },
+                                            label = { Text(boardLabel(type)) },
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = climbName,
+                                    onValueChange = { climbName = it },
+                                    label = { Text("Nombre del bloque") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = angleText,
+                                    onValueChange = { value ->
+                                        angleText = value.filter {
+                                            char -> char.isDigit() || char == '-'
+                                        }
+                                    },
+                                    label = { Text("Ángulo de la pared (opcional)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+
+                            val selectableGrades = activeGrades.filter { grade ->
+                                val discipline = grade.discipline.ifBlank { "boulder" }
+                                discipline == selectedDiscipline &&
+                                    (selectedDiscipline != "board" ||
+                                        grade.boardType == selectedBoard)
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            if (selectableGrades.isEmpty()) {
+                                Text(
+                                    "No hay grados configurados para esta disciplina.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ChalkinMuted,
+                                )
+                            } else {
+                                GradeGrid(
+                                    grades = selectableGrades,
+                                    selected = selectedGrade,
+                                    onSelect = { selectedGrade = it },
+                                )
+                            }
                             Spacer(Modifier.height(14.dp))
                             StatusSelector(
                                 selected = selectedStatus,
@@ -313,7 +451,9 @@ fun SessionScreen(
                                 if (number != null && number in 1..competition.totalWeeks) number else null
                             }
                             val restWeek = week != null && week in (league?.weekOffsets ?: emptyList())
-                            if (league != null && week != null && !restWeek) {
+                            if (league != null && week != null && !restWeek &&
+                                selectedDiscipline == "boulder"
+                            ) {
                                 Spacer(Modifier.height(12.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -350,57 +490,93 @@ fun SessionScreen(
                                 }
                             }
                             Spacer(Modifier.height(14.dp))
+                            val boardReady = selectedDiscipline != "board" ||
+                                climbName.isNotBlank()
                             Button(
                                 onClick = {
                                     selectedGrade?.let { gradeId ->
                                         val block = leagueBlock.toIntOrNull()
+                                        val isBoard = selectedDiscipline == "board"
                                         viewModel.addAscent(
                                             gradeId = gradeId,
                                             status = selectedStatus,
                                             attempts = 1,
                                             notes = null,
+                                            boardType = if (isBoard) selectedBoard else null,
+                                            climbName = if (isBoard) climbName.trim() else null,
+                                            angle = if (isBoard) angleText.toIntOrNull() else null,
                                             competitionId = if (leagueTagged) league?.id else null,
                                             competitionBlock = if (leagueTagged) block else null,
                                         )
                                         selectedGrade = null
+                                        if (isBoard) {
+                                            climbName = ""
+                                            angleText = ""
+                                        }
                                         leagueBlock = ""
                                         leagueTagged = false
                                     }
                                 },
-                                enabled = selectedGrade != null &&
+                                enabled = selectedGrade != null && boardReady &&
                                     (!leagueTagged || (leagueBlock.toIntOrNull() ?: 0) > 0),
                                 modifier = Modifier.fillMaxWidth().height(54.dp),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
                             ) {
-                                Text("+ Añadir bloque", fontWeight = FontWeight.Bold)
+                                Text("+ Añadir", fontWeight = FontWeight.Bold)
                             }
                         }
                         Spacer(Modifier.height(22.dp))
-                        SectionHeader("Bloques registrados")
+                        SectionHeader("Actividad registrada")
                         Spacer(Modifier.height(10.dp))
                     }
                 } else {
                     item {
-                        SectionHeader("Resumen por grado", Icons.Default.BarChart)
+                        SectionHeader("Resumen por disciplina", Icons.Default.BarChart)
                         Spacer(Modifier.height(10.dp))
                         val grouped = session.ascents
-                            .groupBy { it.gradeId }
-                            .mapNotNull { (gradeId, ascents) ->
-                                state.grades.firstOrNull { it.id == gradeId }?.let { grade -> grade to ascents.size }
+                            .groupBy { ascent ->
+                                val grade = state.grades.firstOrNull { it.id == ascent.gradeId }
+                                if (grade?.discipline == "board") {
+                                    "board-${ascent.gradeId}-${ascent.climbName}-${ascent.angle}"
+                                } else {
+                                    "grade-${ascent.gradeId}"
+                                }
                             }
-                            .sortedBy { it.first.relativeDifficulty }
+                            .mapNotNull { (_, ascents) ->
+                                val ascent = ascents.first()
+                                val grade = state.grades.firstOrNull { it.id == ascent.gradeId }
+                                    ?: return@mapNotNull null
+                                val label = buildString {
+                                    when (grade.discipline) {
+                                        "rope" -> append("Cuerda · ")
+                                        "board" -> {
+                                            append(boardLabel(ascent.boardType ?: grade.boardType))
+                                            ascent.climbName?.takeIf { it.isNotBlank() }?.let {
+                                                append(" · “$it”")
+                                            }
+                                            append(" · ")
+                                        }
+                                    }
+                                    append(grade.label)
+                                    if (grade.discipline == "board" && ascent.angle != null) {
+                                        append(" · ${ascent.angle}°")
+                                    }
+                                }
+                                Triple(label, grade.relativeDifficulty, ascents.size)
+                            }
+                            .sortedBy { it.second }
                         if (grouped.isEmpty()) {
-                            Text("Sin bloques todavía.", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+                            Text("Sin actividad todavía.", style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
                         } else {
-                            grouped.forEach { (grade, count) ->
+                            grouped.forEach { (label, _, count) ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(grade.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                    Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                                     Text(
-                                        "$count bloque${if (count == 1) "" else "s"}",
+                                        "$count registro${if (count == 1) "" else "s"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ChalkinMuted,
                                     )
@@ -442,7 +618,7 @@ fun SessionScreen(
                             },
                         )
                         Spacer(Modifier.height(22.dp))
-                        SectionHeader("Bloques registrados")
+                        SectionHeader("Actividad registrada")
                         Spacer(Modifier.height(10.dp))
                     }
                 }
@@ -888,6 +1064,29 @@ private fun BlockRow(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
+            val discipline = grade?.discipline ?: "boulder"
+            if (discipline == "rope") {
+                Text(
+                    "Cuerda · ${grade?.label ?: "Grado"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinTeal,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else if (discipline == "board") {
+                Text(
+                    buildString {
+                        append(boardLabel(ascent.boardType ?: grade?.boardType))
+                        ascent.climbName?.takeIf { it.isNotBlank() }?.let {
+                            append(" · “$it”")
+                        }
+                        append(" · ${grade?.label ?: "Grado"}")
+                        ascent.angle?.let { append(" · $it°") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinTeal,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             if (ascent.competitionId != null) {
                 Text(
                     "Liga #${ascent.competitionBlock ?: ""}",
@@ -958,6 +1157,14 @@ private fun parseColor(hex: String?): Color =
 
 private fun textColor(background: Color): Color =
     if (background.luminance() > 0.6f) ChalkinInk else Color.White
+
+private fun boardLabel(boardType: String?): String = when (boardType) {
+    "kilter" -> "Kilter Board"
+    "moonboard" -> "MoonBoard"
+    "tension" -> "Tension"
+    "shiny_wall" -> "Shiny Wall"
+    else -> "Otra placa"
+}
 
 private fun statusLabel(status: String): String = when (status) {
     AscentStatus.FLASH -> "Flash"

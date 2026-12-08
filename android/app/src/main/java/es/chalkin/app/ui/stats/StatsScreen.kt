@@ -249,6 +249,52 @@ private fun TotalStats(state: StatsUiState) {
         }
     }
 
+    val rope = stats?.ropeStats
+    if (rope != null && rope.totalAscents > 0) {
+        SectionHeader("Cuerda", Icons.Default.TrendingUp, tint = ChalkinTeal)
+        Spacer(Modifier.height(12.dp))
+        StatGrid(
+            left = "Vías" to rope.totalAscents.toString(),
+            right = "Encadenadas" to rope.sends.toString(),
+            left2 = "Flashes" to rope.flashes.toString(),
+            right2 = "Máx. grado" to (rope.maxGrade ?: "—"),
+        )
+        Spacer(Modifier.height(22.dp))
+    }
+
+    val boards = stats?.boardStats
+    if (boards != null && boards.totalAscents > 0) {
+        SectionHeader("Placas", Icons.Default.Home, tint = ChalkinOrange)
+        Spacer(Modifier.height(12.dp))
+        StatGrid(
+            left = "Bloques" to boards.totalAscents.toString(),
+            right = "Encadenados" to boards.sends.toString(),
+            left2 = "Flashes" to boards.flashes.toString(),
+            right2 = "Máx. grado" to (boards.maxGrade ?: "—"),
+        )
+        Spacer(Modifier.height(12.dp))
+        boards.byType.forEach { type ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    boardLabel(type.boardType),
+                    modifier = Modifier.weight(1f),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                )
+                Text(
+                    "${type.totalAscents} · máx. ${type.maxGrade ?: "—"}",
+                    color = ChalkinMuted,
+                    fontSize = 12.5.sp,
+                )
+            }
+            Hairline()
+        }
+        Spacer(Modifier.height(22.dp))
+    }
+
     SectionHeader("Por gimnasio", Icons.Default.Home, tint = ChalkinTeal)
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth()) {
@@ -758,6 +804,14 @@ private fun FriendsGymCard(gym: FriendsGymDto) {
             }
         }
     }
+}
+
+private fun boardLabel(boardType: String): String = when (boardType) {
+    "kilter" -> "Kilter Board"
+    "moonboard" -> "MoonBoard"
+    "tension" -> "Tension"
+    "shiny_wall" -> "Shiny Wall"
+    else -> "Otra placa"
 }
 
 private fun gradeColor(hex: String?): Color = runCatching {

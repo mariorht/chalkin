@@ -29,13 +29,28 @@ interface ChalkinApi {
     suspend fun gyms(): List<GymDto>
 
     @GET("api/gyms/{id}")
-    suspend fun gym(@Path("id") id: Int): GymWithGradesDto
+    suspend fun gym(
+        @Path("id") id: Int,
+        @Query("discipline") discipline: String = "all",
+    ): GymWithGradesDto
 
     @POST("api/gyms")
     suspend fun createGym(@Body body: GymCreateDto): GymDto
 
     @PATCH("api/gyms/{id}")
     suspend fun updateGym(@Path("id") id: Int, @Body body: GymUpdateDto): GymDto
+
+    @POST("api/gyms/{id}/boards")
+    suspend fun createGymBoard(
+        @Path("id") gymId: Int,
+        @Body body: GymBoardCreateDto,
+    ): GymBoardDto
+
+    @DELETE("api/gyms/{id}/boards/{boardId}")
+    suspend fun deleteGymBoard(
+        @Path("id") gymId: Int,
+        @Path("boardId") boardId: Int,
+    )
 
     @POST("api/grades")
     suspend fun createGrade(@Body body: GradeCreateDto): GradeDto

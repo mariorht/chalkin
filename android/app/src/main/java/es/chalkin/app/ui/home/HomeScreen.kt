@@ -184,6 +184,19 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+            if (state.ropeTotal + state.boardTotal > 0) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    buildString {
+                        append("${state.boardTotal} placas")
+                        append(" · ${state.ropeTotal} vías")
+                        state.summary?.boardStats?.maxGrade?.let { append(" · máx. placa $it") }
+                        state.summary?.ropeStats?.maxGrade?.let { append(" · máx. cuerda $it") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = es.chalkin.app.ui.theme.ChalkinMuted,
+                )
+            }
             Spacer(Modifier.height(24.dp))
             Hairline()
             Spacer(Modifier.height(24.dp))

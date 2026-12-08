@@ -30,7 +30,9 @@ import kotlinx.coroutines.launch
 data class SessionUiState(
     val session: SessionWithAscents? = null,
     val grades: List<GradeEntity> = emptyList(),
+    val boards: List<es.chalkin.app.data.local.GymBoardEntity> = emptyList(),
     val gymName: String = "",
+    val gymHasRope: Boolean = false,
 )
 
 data class SenseCaptureState(
@@ -70,8 +72,19 @@ class SessionViewModel @Inject constructor(
         initialValue = emptyList(),
     )
 
+    private val boardsFlow = sessionFlow.flatMapLatest { item ->
+        val gymId = item?.session?.gymId
+        if (gymId == null) flowOf(emptyList()) else catalog.boards(gymId)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
+
     private val _gymName = MutableStateFlow("")
     val gymName = _gymName.asStateFlow()
+
+    private val _gymHasRope = MutableStateFlow(false)
 
     private val _league = MutableStateFlow<es.chalkin.app.data.remote.CompetitionDto?>(null)
     val league = _league.asStateFlow()
@@ -83,9 +96,17 @@ class SessionViewModel @Inject constructor(
     val ui: StateFlow<SessionUiState> = kotlinx.coroutines.flow.combine(
         sessionFlow,
         gradesFlow,
+        boardsFlow,
         _gymName,
-    ) { session, grades, gymName ->
-        SessionUiState(session = session, grades = grades, gymName = gymName)
+        _gymHasRope,
+    ) { session, grades, boards, gymName, gymHasRope ->
+        SessionUiState(
+            session = session,
+            grades = grades,
+            boards = boards,
+            gymName = gymName,
+            gymHasRope = gymHasRope,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -101,6 +122,7 @@ class SessionViewModel @Inject constructor(
                 } else {
                     catalog.gym(gymId)?.name ?: "Gimnasio"
                 }
+                _gymHasRope.value = gymId?.let { catalog.gym(it)?.hasRope } ?: false
                 if (gymId != null && item?.session?.endedAt == null) {
                     _league.value = runCatching { api.runningCompetition(gymId) }.getOrNull()
                 } else {
@@ -176,6 +198,9 @@ class SessionViewModel @Inject constructor(
         status: String,
         attempts: Int,
         notes: String?,
+        boardType: String? = null,
+        climbName: String? = null,
+        angle: Int? = null,
         competitionId: Int? = null,
         competitionBlock: Int? = null,
     ) {
@@ -186,6 +211,9 @@ class SessionViewModel @Inject constructor(
                 status = status,
                 attempts = attempts,
                 notes = notes?.takeIf { it.isNotBlank() },
+                boardType = boardType,
+                climbName = climbName,
+                angle = angle,
                 competitionId = competitionId,
                 competitionBlock = competitionBlock,
             )

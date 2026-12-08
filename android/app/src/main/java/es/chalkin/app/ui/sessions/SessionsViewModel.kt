@@ -72,8 +72,17 @@ class SessionsViewModel @Inject constructor(
     private suspend fun toDto(item: SessionWithAscents): FeedItemDto {
         val session = item.session
         val gym = session.gymId?.let { catalog.gym(it) }
-        val grades = item.ascents.mapNotNull { catalog.grade(it.gradeId) }
-        val maxGrade = grades.maxByOrNull { it.relativeDifficulty }
+        val gradeById = item.ascents.mapNotNull { ascent ->
+            catalog.grade(ascent.gradeId)?.let { ascent.gradeId to it }
+        }.toMap()
+        fun disciplineOf(gradeId: Int): String =
+            gradeById[gradeId]?.discipline?.takeIf { it.isNotBlank() } ?: "boulder"
+        val boulder = item.ascents.filter { disciplineOf(it.gradeId) == "boulder" }
+        val ropeCount = item.ascents.count { disciplineOf(it.gradeId) == "rope" }
+        val boardCount = item.ascents.count { disciplineOf(it.gradeId) == "board" }
+        val maxBoulder = boulder
+            .mapNotNull { gradeById[it.gradeId] }
+            .maxByOrNull { it.relativeDifficulty }
         val zone = ZoneId.systemDefault()
         val startedAt = Instant.ofEpochMilli(session.startedAt).atZone(zone).toLocalDateTime().toString()
         val endedAt = session.endedAt?.let {
@@ -96,7 +105,11 @@ class SessionsViewModel @Inject constructor(
                     it.status == AscentStatus.SEND ||
                     it.status == AscentStatus.REPEAT
             },
-            maxGradeLabel = maxGrade?.label,
+            maxGradeLabel = maxBoulder?.label,
+            boulderAscents = boulder.size,
+            ropeAscents = ropeCount,
+            boardAscents = boardCount,
+            maxBoulderGrade = maxBoulder?.label,
             isOwn = true,
         )
     }

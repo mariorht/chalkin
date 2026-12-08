@@ -13,6 +13,12 @@ interface CatalogDao {
     @Query("SELECT * FROM gyms ORDER BY id")
     fun observeGyms(): Flow<List<GymEntity>>
 
+    @Query("SELECT * FROM gym_boards WHERE gymId = :gymId AND isActive = 1 ORDER BY id")
+    fun observeBoards(gymId: Int): Flow<List<GymBoardEntity>>
+
+    @Query("SELECT * FROM gym_boards WHERE gymId = :gymId AND isActive = 1 ORDER BY id")
+    suspend fun boardsOnce(gymId: Int): List<GymBoardEntity>
+
     @Query("SELECT * FROM grades WHERE gymId = :gymId AND isActive = 1 ORDER BY `order`, relativeDifficulty")
     fun observeGrades(gymId: Int): Flow<List<GradeEntity>>
 
@@ -30,6 +36,12 @@ interface CatalogDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGyms(gyms: List<GymEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBoards(boards: List<GymBoardEntity>)
+
+    @Query("DELETE FROM gym_boards WHERE gymId = :gymId")
+    suspend fun clearBoards(gymId: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGrades(grades: List<GradeEntity>)
@@ -233,13 +245,14 @@ interface SessionDao {
 @androidx.room.Database(
     entities = [
         GymEntity::class,
+        GymBoardEntity::class,
         GradeEntity::class,
         LocalSessionEntity::class,
         LocalAscentEntity::class,
         LocalExerciseEntity::class,
         LocalSenseRepEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
@@ -248,6 +261,45 @@ abstract class ChalkinDatabase : androidx.room.RoomDatabase() {
 
     companion object {
         const val NAME = "chalkin.db"
+
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE gyms ADD COLUMN hasRope INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE grades ADD COLUMN discipline TEXT NOT NULL DEFAULT 'boulder'"
+                )
+                db.execSQL("ALTER TABLE grades ADD COLUMN boardType TEXT")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_grades_discipline ON grades (discipline)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_grades_boardType ON grades (boardType)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS gym_boards (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        gymId INTEGER NOT NULL,
+                        boardType TEXT NOT NULL,
+                        gradingSystem TEXT NOT NULL,
+                        isActive INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_gym_boards_gymId ON gym_boards (gymId)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_gym_boards_gymId_boardType " +
+                        "ON gym_boards (gymId, boardType)"
+                )
+                db.execSQL("ALTER TABLE local_ascents ADD COLUMN boardType TEXT")
+                db.execSQL("ALTER TABLE local_ascents ADD COLUMN climbName TEXT")
+                db.execSQL("ALTER TABLE local_ascents ADD COLUMN angle INTEGER")
+            }
+        }
 
         val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
