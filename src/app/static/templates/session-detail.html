@@ -857,6 +857,92 @@
             background: #25A89D;
         }
 
+        .workout-picker {
+            background: #F9FAFB;
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border: 1px solid var(--gray-light);
+        }
+
+        .workout-picker-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: .75rem;
+            margin-bottom: .75rem;
+        }
+
+        .workout-picker-header h3 {
+            color: var(--dark);
+            font-size: 1rem;
+        }
+
+        .workout-picker-header button {
+            border: 1px solid var(--gray-light);
+            background: white;
+            border-radius: 8px;
+            padding: .35rem .7rem;
+            font-size: .8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .workout-picker-list {
+            display: flex;
+            flex-direction: column;
+            gap: .55rem;
+        }
+
+        .workout-pick-item {
+            background: white;
+            border: 1px solid var(--gray-light);
+            border-radius: 10px;
+            padding: .75rem .85rem;
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+        }
+
+        .workout-pick-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .workout-pick-info strong {
+            display: block;
+            color: var(--dark);
+            font-size: .92rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .workout-pick-info span {
+            display: block;
+            color: var(--gray);
+            font-size: .78rem;
+            margin-top: .15rem;
+        }
+
+        .workout-pick-item button {
+            border: none;
+            background: var(--primary);
+            color: white;
+            border-radius: 8px;
+            padding: .5rem .8rem;
+            font-size: .82rem;
+            font-weight: 700;
+            cursor: pointer;
+            flex: 0 0 auto;
+        }
+
+        .workout-picker-empty {
+            color: var(--gray);
+            font-size: .85rem;
+            padding: .5rem 0;
+        }
+
         .exercise-form {
             background: #F9FAFB;
             border-radius: 12px;
@@ -990,6 +1076,35 @@
             padding: 2rem 1rem;
             color: var(--gray);
             font-size: 0.9rem;
+        }
+
+        .workout-group {
+            margin-bottom: 1rem;
+            border: 1px solid var(--gray-light);
+            border-radius: 12px;
+            padding: .75rem;
+            background: #FCFCFD;
+        }
+
+        .workout-group-header {
+            display: flex;
+            justify-content: space-between;
+            gap: .75rem;
+            align-items: center;
+            padding: 0 .25rem .6rem;
+            border-bottom: 1px solid var(--gray-light);
+            margin-bottom: .35rem;
+        }
+
+        .workout-group-header strong {
+            color: var(--dark);
+            font-size: .92rem;
+        }
+
+        .workout-group-header span {
+            color: var(--gray);
+            font-size: .75rem;
+            white-space: nowrap;
         }
 
         .exercise-item {
@@ -1266,6 +1381,20 @@
                     <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
                     Agregar
                 </button>
+                <button class="add-exercise-btn" id="startWorkoutBtn" style="display:none;" onclick="toggleWorkoutPicker()">
+                    <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M8 5v14l11-7z"/></svg>
+                    Entrenamientos
+                </button>
+            </div>
+
+            <div id="workoutPicker" class="workout-picker" style="display:none;">
+                <div class="workout-picker-header">
+                    <h3>Entrenamientos de fingerboard</h3>
+                    <button type="button" onclick="toggleWorkoutPicker(false)">Cerrar</button>
+                </div>
+                <div id="workoutPickerList" class="workout-picker-list">
+                    <div class="workout-picker-empty">Cargando…</div>
+                </div>
             </div>
             
             <!-- Exercise form (hidden by default) -->
@@ -1679,6 +1808,7 @@
                 updateAscentsList();
                 // Show add exercise button
                 document.getElementById('addExerciseBtn').style.display = 'inline-flex';
+                document.getElementById('startWorkoutBtn').style.display = 'inline-flex';
                 // Reload exercises to show delete buttons
                 renderExercises();
             } else {
@@ -1692,6 +1822,7 @@
                 updateAscentsList();
                 // Hide add exercise button
                 document.getElementById('addExerciseBtn').style.display = 'none';
+                document.getElementById('startWorkoutBtn').style.display = 'none';
                 // Reload exercises to hide delete buttons
                 renderExercises();
             }
@@ -2596,6 +2727,53 @@
         // ========== EXERCISES MANAGEMENT ==========
         let exercises = [];
         let selectedExerciseType = null;
+        let workoutPickerLoaded = false;
+
+        function workoutDurationLabel(seconds) {
+            const minutes = Math.max(0, Math.round((seconds || 0) / 60));
+            return `${minutes} min`;
+        }
+
+        async function toggleWorkoutPicker(force) {
+            const panel = document.getElementById('workoutPicker');
+            const show = typeof force === 'boolean'
+                ? force
+                : panel.style.display === 'none';
+            panel.style.display = show ? '' : 'none';
+            if (show && !workoutPickerLoaded) {
+                await loadWorkoutPicker();
+            }
+        }
+
+        async function loadWorkoutPicker() {
+            const list = document.getElementById('workoutPickerList');
+            list.innerHTML = '<div class="workout-picker-empty">Cargando…</div>';
+            try {
+                const response = await fetchWithAuth(`${API_URL}/workouts`);
+                if (!response.ok) throw new Error('No se pudieron cargar los entrenamientos');
+                const workouts = await response.json();
+                workoutPickerLoaded = true;
+                if (!workouts.length) {
+                    list.innerHTML = '<div class="workout-picker-empty">No hay entrenamientos disponibles.</div>';
+                    return;
+                }
+                list.innerHTML = workouts.map(workout => `
+                    <div class="workout-pick-item">
+                        <div class="workout-pick-info">
+                            <strong>${escapeHtml(workout.name)}</strong>
+                            <span>${workout.is_system ? 'Plantilla Chalkin' : 'Personal'} · ${workout.blocks.length} bloques · ${workoutDurationLabel(workout.total_seconds)}</span>
+                        </div>
+                        <button type="button" onclick="startWorkoutInSession(${workout.id})">Empezar</button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                list.innerHTML = '<div class="workout-picker-empty">No se pudieron cargar los entrenamientos.</div>';
+            }
+        }
+
+        function startWorkoutInSession(workoutId) {
+            window.location.href = `/workouts/run?workout=${workoutId}&session=${sessionId}`;
+        }
 
         // Load exercises for the session
         async function loadExercises() {
@@ -2612,6 +2790,10 @@
                 
                 if ((!isSessionEnded || isEditMode) && isOwnSession) {
                     document.getElementById('addExerciseBtn').style.display = 'inline-flex';
+                    document.getElementById('startWorkoutBtn').style.display = 'inline-flex';
+                } else {
+                    document.getElementById('addExerciseBtn').style.display = 'none';
+                    document.getElementById('startWorkoutBtn').style.display = 'none';
                 }
             } catch (error) {
                 console.error('Error loading exercises:', error);
@@ -2634,7 +2816,7 @@
                 'block': '<svg viewBox="0 0 24 24" fill="#4A5568" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>'
             };
             
-            container.innerHTML = exercises.map(ex => {
+            function itemHtml(ex) {
                 const icon = exerciseIcons[ex.exercise_type] || '<svg viewBox="0 0 24 24" fill="#4A5568" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></svg>';
                 const typeName = {
                     'pullups': 'Dominadas',
@@ -2644,8 +2826,14 @@
                 }[ex.exercise_type] || ex.exercise_type;
                 
                 let details = [];
-                if (ex.sets) details.push(`${ex.sets} series`);
-                if (ex.reps) details.push(`${ex.reps} reps`);
+                if (ex.workout_id) {
+                    if (ex.completed_sets != null) details.push(`${ex.completed_sets}/${ex.sets} series`);
+                    if (ex.completed_reps != null) details.push(`${ex.completed_reps}/${ex.reps} reps`);
+                    if (ex.actual_work_seconds) details.push(`${ex.actual_work_seconds}s trabajo`);
+                } else {
+                    if (ex.sets) details.push(`${ex.sets} series`);
+                    if (ex.reps) details.push(`${ex.reps} reps`);
+                }
                 if (ex.weight) details.push(`${ex.weight} kg`);
                 if (ex.protocol) details.push(ex.protocol);
                 if (ex.edge_depth_mm) details.push(`${ex.edge_depth_mm} mm`);
@@ -2695,6 +2883,27 @@
                         ` : ''}
                     </div>
                 `;
+            }
+
+            const groups = new Map();
+            exercises.forEach((ex) => {
+                const key = ex.workout_name || '';
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(ex);
+            });
+
+            container.innerHTML = [...groups.entries()].map(([name, items]) => {
+                const cards = items.map(itemHtml).join('');
+                if (!name) return cards;
+                return `
+                    <div class="workout-group">
+                        <div class="workout-group-header">
+                            <strong>${escapeHtml(name)}</strong>
+                            <span>${items.length} bloque${items.length === 1 ? '' : 's'}</span>
+                        </div>
+                        ${cards}
+                    </div>
+                `;
             }).join('');
         }
 
@@ -2702,6 +2911,7 @@
         document.getElementById('addExerciseBtn')?.addEventListener('click', () => {
             document.getElementById('exerciseForm').style.display = 'block';
             document.getElementById('addExerciseBtn').style.display = 'none';
+            document.getElementById('startWorkoutBtn').style.display = 'none';
         });
 
         // Exercise type selection
@@ -2743,6 +2953,7 @@
             document.getElementById('exerciseForm').style.display = 'none';
             document.getElementById('exerciseDetails').style.display = 'none';
             document.getElementById('addExerciseBtn').style.display = 'inline-flex';
+            document.getElementById('startWorkoutBtn').style.display = 'inline-flex';
             
             // Reset form
             document.querySelectorAll('.exercise-type-btn').forEach(b => b.classList.remove('selected'));
