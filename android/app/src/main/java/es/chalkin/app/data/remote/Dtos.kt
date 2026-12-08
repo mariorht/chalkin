@@ -135,6 +135,12 @@ data class SyncExerciseDto(
     val grip: String? = null,
     @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
     @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
+    @SerialName("workout_id") val workoutId: Int? = null,
+    @SerialName("workout_block_id") val workoutBlockId: Int? = null,
+    @SerialName("workout_name") val workoutName: String? = null,
+    @SerialName("completed_sets") val completedSets: Int? = null,
+    @SerialName("completed_reps") val completedReps: Int? = null,
+    @SerialName("actual_work_seconds") val actualWorkSeconds: Int? = null,
     @SerialName("sense_reps") val senseReps: List<SyncSenseRepDto> = emptyList(),
 )
 
@@ -560,6 +566,12 @@ data class ExerciseDetailDto(
     val grip: String? = null,
     @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
     @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
+    @SerialName("workout_id") val workoutId: Int? = null,
+    @SerialName("workout_block_id") val workoutBlockId: Int? = null,
+    @SerialName("workout_name") val workoutName: String? = null,
+    @SerialName("completed_sets") val completedSets: Int? = null,
+    @SerialName("completed_reps") val completedReps: Int? = null,
+    @SerialName("actual_work_seconds") val actualWorkSeconds: Int? = null,
     @SerialName("sense_reps") val senseReps: List<SenseRepDetailDto> = emptyList(),
 )
 
@@ -690,6 +702,70 @@ data class GradeUpdateDto(
     val order: Int = 0,
     val discipline: String = "boulder",
     @SerialName("board_type") val boardType: String? = null,
+)
+
+@Serializable
+data class WorkoutBlockDto(
+    val id: Int = 0,
+    val position: Int = 0,
+    val name: String,
+    @SerialName("exercise_type") val exerciseType: String = "fingerboard",
+    val notes: String? = null,
+    @SerialName("edge_depth_mm") val edgeDepthMm: Int? = null,
+    val hand: String? = null,
+    val grip: String? = null,
+    @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
+    @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
+    val sets: Int = 1,
+    val reps: Int = 1,
+    @SerialName("work_seconds") val workSeconds: Int = 10,
+    @SerialName("rest_seconds") val restSeconds: Int = 20,
+    @SerialName("set_rest_seconds") val setRestSeconds: Int = 0,
+    @SerialName("rest_after_seconds") val restAfterSeconds: Int = 0,
+    @SerialName("media_url") val mediaUrl: String? = null,
+)
+
+@Serializable
+data class WorkoutDto(
+    val id: Int,
+    val name: String,
+    val description: String? = null,
+    @SerialName("prep_seconds") val prepSeconds: Int = 10,
+    @SerialName("is_system") val isSystem: Boolean = false,
+    @SerialName("is_archived") val isArchived: Boolean = false,
+    @SerialName("source_workout_id") val sourceWorkoutId: Int? = null,
+    @SerialName("total_seconds") val totalSeconds: Int = 0,
+    val blocks: List<WorkoutBlockDto> = emptyList(),
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+@Serializable
+data class WorkoutBlockCreateDto(
+    val id: Int? = null,
+    val name: String,
+    @SerialName("exercise_type") val exerciseType: String = "fingerboard",
+    val notes: String? = null,
+    @SerialName("edge_depth_mm") val edgeDepthMm: Int? = null,
+    val hand: String? = null,
+    val grip: String? = null,
+    @SerialName("added_weight_kg") val addedWeightKg: Double? = null,
+    @SerialName("body_weight_kg") val bodyWeightKg: Double? = null,
+    val sets: Int = 1,
+    val reps: Int = 1,
+    @SerialName("work_seconds") val workSeconds: Int = 10,
+    @SerialName("rest_seconds") val restSeconds: Int = 20,
+    @SerialName("set_rest_seconds") val setRestSeconds: Int = 0,
+    @SerialName("rest_after_seconds") val restAfterSeconds: Int = 0,
+    @SerialName("media_url") val mediaUrl: String? = null,
+)
+
+@Serializable
+data class WorkoutCreateDto(
+    val name: String,
+    val description: String? = null,
+    @SerialName("prep_seconds") val prepSeconds: Int = 10,
+    val blocks: List<WorkoutBlockCreateDto> = emptyList(),
 )
 
 @Serializable

@@ -112,6 +112,7 @@ fun HomeScreen(
     onOpenCompetitions: () -> Unit,
     onOpenWrapped: (Int?) -> Unit,
     onOpenSense: () -> Unit,
+    onOpenWorkouts: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -259,6 +260,33 @@ fun HomeScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenWorkouts)
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "ENTRENAMIENTOS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ChalkinOrange,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Fingerboard y hangboard con temporizador",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Text("→", style = MaterialTheme.typography.titleMedium, color = ChalkinMuted)
+            }
+            Hairline()
+            Spacer(Modifier.height(18.dp))
         }
 
         val wrapped = state.wrapped

@@ -54,6 +54,9 @@ import es.chalkin.app.ui.session.SessionScreen
 import es.chalkin.app.ui.sessions.SessionsScreen
 import es.chalkin.app.ui.stats.StatsScreen
 import es.chalkin.app.ui.wrapped.WrappedScreen
+import es.chalkin.app.ui.workouts.WorkoutEditScreen
+import es.chalkin.app.ui.workouts.WorkoutTimerScreen
+import es.chalkin.app.ui.workouts.WorkoutsScreen
 import es.chalkin.app.ui.theme.ChalkinBackground
 import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.update.UpdateViewModel
@@ -86,7 +89,7 @@ private fun MainNavigation(
     val update by updateViewModel.ui.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
-    val fullScreen = route == "wrapped"
+    val fullScreen = route == "wrapped" || route?.startsWith("workout-run/") == true
     var homeRefreshKey by remember { mutableIntStateOf(0) }
     var newSessionKey by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -151,6 +154,7 @@ private fun MainNavigation(
                         )
                     },
                     onOpenSense = { navController.navigate("sense") },
+                    onOpenWorkouts = { navController.navigate("workouts") },
                 )
             }
             composable("me") {
@@ -233,8 +237,16 @@ private fun MainNavigation(
             composable(
                 route = "session/{localId}",
                 arguments = listOf(navArgument("localId") { type = NavType.LongType }),
-            ) {
-                SessionScreen(onBack = { navController.popBackStack() })
+            ) { entry ->
+                val sessionLocalId = entry.arguments?.getLong("localId") ?: 0L
+                SessionScreen(
+                    onBack = { navController.popBackStack() },
+                    onStartWorkout = { workoutId ->
+                        navController.navigate(
+                            "workout-run/$workoutId/$sessionLocalId/false"
+                        )
+                    },
+                )
             }
             composable(
                 route = "gym-edit/{gymId}",
@@ -243,6 +255,49 @@ private fun MainNavigation(
                 GymEditScreen(
                     onBack = { navController.popBackStack() },
                     onSaved = { navController.popBackStack() },
+                )
+            }
+            composable("workouts") {
+                WorkoutsScreen(
+                    onBack = { navController.popBackStack() },
+                    onNewWorkout = { navController.navigate("workout-edit/-1") },
+                    onEditWorkout = { id -> navController.navigate("workout-edit/$id") },
+                    onOpenTimer = { workoutId, sessionLocalId, standalone ->
+                        navController.navigate(
+                            "workout-run/$workoutId/$sessionLocalId/$standalone"
+                        )
+                    },
+                )
+            }
+            composable(
+                route = "workout-edit/{workoutId}",
+                arguments = listOf(navArgument("workoutId") { type = NavType.IntType }),
+            ) {
+                WorkoutEditScreen(
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                    onOpenWorkout = { id ->
+                        navController.popBackStack()
+                        navController.navigate("workout-edit/$id")
+                    },
+                )
+            }
+            composable(
+                route = "workout-run/{workoutId}/{sessionLocalId}/{standalone}",
+                arguments = listOf(
+                    navArgument("workoutId") { type = NavType.IntType },
+                    navArgument("sessionLocalId") { type = NavType.LongType },
+                    navArgument("standalone") { type = NavType.BoolType },
+                ),
+            ) {
+                WorkoutTimerScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSession = { localId ->
+                        navController.popBackStack()
+                        navController.navigate("session/$localId") {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable("sense") {

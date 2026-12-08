@@ -135,6 +135,12 @@ class SessionRepository @Inject constructor(
         grip: String? = null,
         addedWeightKg: Double? = null,
         bodyWeightKg: Double? = null,
+        workoutId: Int? = null,
+        workoutBlockId: Int? = null,
+        workoutName: String? = null,
+        completedSets: Int? = null,
+        completedReps: Int? = null,
+        actualWorkSeconds: Int? = null,
     ): Long {
         val id = dao.insertExercise(
             LocalExerciseEntity(
@@ -151,6 +157,12 @@ class SessionRepository @Inject constructor(
                 grip = grip,
                 addedWeightKg = addedWeightKg,
                 bodyWeightKg = bodyWeightKg,
+                workoutId = workoutId,
+                workoutBlockId = workoutBlockId,
+                workoutName = workoutName,
+                completedSets = completedSets,
+                completedReps = completedReps,
+                actualWorkSeconds = actualWorkSeconds,
                 syncState = SyncState.PENDING,
             )
         )

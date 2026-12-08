@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -89,6 +90,7 @@ import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.theme.ChalkinOrange
 import es.chalkin.app.ui.theme.ChalkinSuccess
 import es.chalkin.app.ui.theme.ChalkinTeal
+import es.chalkin.app.ui.workouts.WorkoutPickerDialog
 import kotlinx.coroutines.delay
 import androidx.compose.material3.Switch
 import java.time.Instant
@@ -103,6 +105,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SessionScreen(
     onBack: () -> Unit = {},
+    onStartWorkout: (Int) -> Unit = {},
     viewModel: SessionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -116,6 +119,7 @@ fun SessionScreen(
     var renameValue by remember { mutableStateOf("") }
     var renameSubtitle by remember { mutableStateOf("") }
     var showExerciseDialog by remember { mutableStateOf(false) }
+    var showWorkoutPicker by remember { mutableStateOf(false) }
     val sense by viewModel.senseState.collectAsStateWithLifecycle()
     var editingAscent by remember { mutableStateOf<LocalAscentEntity?>(null) }
     var editingExercise by remember { mutableStateOf<es.chalkin.app.data.local.LocalExerciseEntity?>(null) }
@@ -654,8 +658,13 @@ fun SessionScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
-                        TextButton(onClick = { showExerciseDialog = true }) {
-                            Text("+ Añadir", color = ChalkinOrange)
+                        Row {
+                            TextButton(onClick = { showWorkoutPicker = true }) {
+                                Text("Entrenamientos", color = ChalkinTeal)
+                            }
+                            TextButton(onClick = { showExerciseDialog = true }) {
+                                Text("+ Añadir", color = ChalkinOrange)
+                            }
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -669,7 +678,23 @@ fun SessionScreen(
                         )
                     }
                 } else {
-                    items(session.exercises, key = { "exercise-${it.localId}" }) { exercise ->
+                    itemsIndexed(
+                        session.exercises,
+                        key = { _, exercise -> "exercise-${exercise.localId}" },
+                    ) { index, exercise ->
+                        val previousWorkout = session.exercises.getOrNull(index - 1)?.workoutName
+                        if (
+                            exercise.workoutName != null &&
+                            exercise.workoutName != previousWorkout
+                        ) {
+                            Text(
+                                "Entrenamiento: ${exercise.workoutName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ChalkinTeal,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -680,20 +705,29 @@ fun SessionScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
-                                val detail = listOfNotNull(
-                                    exercise.sets?.let { "$it series" },
-                                    exercise.reps?.takeIf { it.isNotBlank() }?.let { "$it reps" },
-                                    exercise.weight?.let { "$it kg" },
-                                    exercise.protocol?.takeIf { it.isNotBlank() },
-                                    exercise.edgeDepthMm?.let { "canto $it mm" },
-                                    exercise.hand?.let {
-                                        when (it) { "left" -> "izq."; "right" -> "der."; else -> "ambas" }
-                                    },
-                                    exercise.grip?.let { gripLabel(it) },
-
-                                    exercise.addedWeightKg?.let { "+$it kg" },
-                                    exercise.notes?.takeIf { it.isNotBlank() },
-                                ).joinToString(" · ")
+                                val detailParts = mutableListOf<String>()
+                                if (exercise.workoutId != null) {
+                                    exercise.completedSets?.let { detailParts += "$it/${exercise.sets} series" }
+                                    exercise.completedReps?.let { detailParts += "$it/${exercise.reps} reps" }
+                                    exercise.actualWorkSeconds?.let { detailParts += "${it}s trabajo" }
+                                } else {
+                                    exercise.sets?.let { detailParts += "$it series" }
+                                    exercise.reps?.takeIf { it.isNotBlank() }?.let { detailParts += "$it reps" }
+                                }
+                                exercise.weight?.let { detailParts += "$it kg" }
+                                exercise.protocol?.takeIf { it.isNotBlank() }?.let { detailParts += it }
+                                exercise.edgeDepthMm?.let { detailParts += "canto $it mm" }
+                                exercise.hand?.let {
+                                    detailParts += when (it) {
+                                        "left" -> "izq."
+                                        "right" -> "der."
+                                        else -> "ambas"
+                                    }
+                                }
+                                exercise.grip?.let { detailParts += gripLabel(it) }
+                                exercise.addedWeightKg?.let { detailParts += "+$it kg" }
+                                exercise.notes?.takeIf { it.isNotBlank() }?.let { detailParts += it }
+                                val detail = detailParts.joinToString(" · ")
                                 if (detail.isNotBlank()) {
                                     Text(
                                         detail,
@@ -814,6 +848,16 @@ fun SessionScreen(
                     type, sets, reps, weight, notes, protocol, edge, hand, grip, added, body,
                 )
                 showExerciseDialog = false
+            },
+        )
+    }
+
+    if (showWorkoutPicker) {
+        WorkoutPickerDialog(
+            onDismiss = { showWorkoutPicker = false },
+            onStart = { workout ->
+                showWorkoutPicker = false
+                onStartWorkout(workout.id)
             },
         )
     }
