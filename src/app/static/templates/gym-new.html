@@ -458,6 +458,43 @@
         .search-result-item:last-child {
             border-bottom: none;
         }
+
+        .board-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.45rem 0.7rem;
+            border: 1px solid #E5E7EB;
+            border-radius: 999px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .board-chip input {
+            width: auto;
+            padding: 0;
+            border: none;
+            box-shadow: none;
+            accent-color: var(--primary);
+        }
+
+        .form-group input[type="checkbox"] {
+            width: auto;
+            padding: 0;
+            border: none;
+            box-shadow: none;
+            accent-color: var(--primary);
+        }
+
+        .grade-scope {
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--gray);
+            white-space: nowrap;
+        }
     </style>
     <link rel="stylesheet" href="/static/css/flat.css">
 </head>
@@ -484,11 +521,31 @@
                         <label for="grading_system_type">Sistema de grados *</label>
                         <select id="grading_system_type" name="grading_system_type" required>
                             <option value="colors">Colores</option>
-                            <option value="v_scale">V-Scale (V0-V17)</option>
-                            <option value="font">Font (4-9A)</option>
+                            <option value="v-scale">V-Scale (V0-V17)</option>
+                            <option value="font-scale">Font (4-9A)</option>
                             <option value="circuit">Circuitos numerados</option>
                             <option value="custom">Personalizado</option>
                         </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:.6rem;">
+                            <input type="checkbox" id="has_rope" name="has_rope" style="width:auto;">
+                            Tiene cuerda (top rope / lead)
+                        </label>
+                        <p class="hint" style="margin-top:.35rem;">Al activarlo se crea una escala francesa (4a–9a) editable.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Placas</label>
+                        <div id="boardChips" style="display:flex;flex-wrap:wrap;gap:.5rem;">
+                            <label class="board-chip"><input type="checkbox" value="kilter"> Kilter</label>
+                            <label class="board-chip"><input type="checkbox" value="moonboard"> MoonBoard</label>
+                            <label class="board-chip"><input type="checkbox" value="tension"> Tension</label>
+                            <label class="board-chip"><input type="checkbox" value="shiny_wall"> Shiny Wall</label>
+                            <label class="board-chip"><input type="checkbox" value="other"> Otra</label>
+                        </div>
+                        <p class="hint" style="margin-top:.35rem;">Solo informativo: Chalkin no se conecta a la placa. Al añadirla se crea su escala por defecto.</p>
                     </div>
 
                     <div class="form-group">
@@ -705,7 +762,8 @@
                 location: document.getElementById('location').value || null,
                 latitude: document.getElementById('latitude').value ? parseFloat(document.getElementById('latitude').value) : null,
                 longitude: document.getElementById('longitude').value ? parseFloat(document.getElementById('longitude').value) : null,
-                grading_system_type: document.getElementById('grading_system_type').value
+                grading_system_type: document.getElementById('grading_system_type').value,
+                has_rope: document.getElementById('has_rope').checked
             };
 
             try {
@@ -726,7 +784,28 @@
 
                 const gym = await gymResponse.json();
 
-                // Create grades
+                // Boards are information only: the backend seeds each board's
+                // default grade scale (V-Scale or Font).
+                const selectedBoards = Array.from(
+                    document.querySelectorAll('#boardChips input:checked')
+                ).map((input) => input.value);
+
+                for (const boardType of selectedBoards) {
+                    const boardResponse = await fetch(`${API_URL}/gyms/${gym.id}/boards`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ board_type: boardType })
+                    });
+                    if (!boardResponse.ok) {
+                        const error = await boardResponse.json();
+                        throw new Error(error.detail || 'Error al añadir la placa');
+                    }
+                }
+
+                // Create the boulder grades configured in the form.
                 const gradesResponse = await fetch(`${API_URL}/grades/bulk`, {
                     method: 'POST',
                     headers: {
