@@ -648,17 +648,17 @@ fun SessionScreen(
                 }
                 item {
                     Spacer(Modifier.height(22.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Column(Modifier.fillMaxWidth()) {
                         Text(
                             "Entrenamiento complementario",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
-                        Row {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             TextButton(onClick = { showWorkoutPicker = true }) {
                                 Text("Entrenamientos", color = ChalkinTeal)
                             }

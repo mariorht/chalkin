@@ -828,14 +828,25 @@
 
         .exercises-header {
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
+            gap: 0.5rem;
             margin-bottom: 1rem;
         }
 
         .exercises-header h2 {
             color: var(--dark);
             font-size: 1.1rem;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .exercises-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-left: auto;
         }
 
         .add-exercise-btn {
@@ -1377,14 +1388,16 @@
         <section class="exercises-section">
             <div class="exercises-header">
                 <h2>Entrenamiento complementario</h2>
-                <button class="add-exercise-btn" id="addExerciseBtn" style="display:none;">
-                    <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    Agregar
-                </button>
-                <button class="add-exercise-btn" id="startWorkoutBtn" style="display:none;" onclick="toggleWorkoutPicker()">
-                    <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M8 5v14l11-7z"/></svg>
-                    Entrenamientos
-                </button>
+                <div class="exercises-actions">
+                    <button class="add-exercise-btn" id="addExerciseBtn" style="display:none;">
+                        <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        Agregar
+                    </button>
+                    <button class="add-exercise-btn" id="startWorkoutBtn" style="display:none;" onclick="toggleWorkoutPicker()">
+                        <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M8 5v14l11-7z"/></svg>
+                        Entrenamientos
+                    </button>
+                </div>
             </div>
 
             <div id="workoutPicker" class="workout-picker" style="display:none;">
