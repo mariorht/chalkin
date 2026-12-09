@@ -16,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +63,11 @@ import es.chalkin.app.ui.theme.ChalkinMuted
 import es.chalkin.app.ui.update.UpdateViewModel
 
 @Composable
-fun ChalkinApp(viewModel: AppViewModel = hiltViewModel()) {
+fun ChalkinApp(
+    deepLinkSessionId: Int? = null,
+    onDeepLinkConsumed: () -> Unit = {},
+    viewModel: AppViewModel = hiltViewModel(),
+) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     if (!state.loggedIn) {
         LoginScreen(onLoggedIn = viewModel::onLoggedIn)
@@ -72,6 +77,8 @@ fun ChalkinApp(viewModel: AppViewModel = hiltViewModel()) {
             profilePicture = state.profilePicture,
             onRefreshHeader = viewModel::refreshHeader,
             onLogout = viewModel::logout,
+            deepLinkSessionId = deepLinkSessionId,
+            onDeepLinkConsumed = onDeepLinkConsumed,
         )
     }
 }
@@ -82,6 +89,8 @@ private fun MainNavigation(
     profilePicture: String?,
     onRefreshHeader: () -> Unit,
     onLogout: () -> Unit,
+    deepLinkSessionId: Int? = null,
+    onDeepLinkConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -95,6 +104,16 @@ private fun MainNavigation(
     LifecycleResumeEffect(Unit) {
         onRefreshHeader()
         onPauseOrDispose {}
+    }
+
+    LaunchedEffect(deepLinkSessionId) {
+        val id = deepLinkSessionId ?: return@LaunchedEffect
+        navController.navigate("remote-session/$id") {
+            // App Links can arrive while another remote session is open.
+            // Pop the previous one so the new session id is applied.
+            popUpTo("remote-session/{sessionId}") { inclusive = true }
+        }
+        onDeepLinkConsumed()
     }
 
     fun goTop(target: String) {

@@ -4,7 +4,7 @@ Track your climbing sessions, log ascents, and monitor progress.
 """
 import os
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -114,6 +114,30 @@ app.mount("/static", CachedStaticFiles(directory=static_dir, cache_max_age=86400
 async def serve_manifest():
     manifest_path = os.path.join(static_dir, "manifest.json")
     return FileResponse(manifest_path, media_type="application/manifest+json")
+
+# Android App Links verification.
+# The fingerprint is the release signing certificate used for es.chalkin.app.
+ANDROID_APP_PACKAGE = "es.chalkin.app"
+ANDROID_APP_SHA256 = (
+    "57:76:C3:B6:D0:7B:8D:5C:70:AF:07:09:36:61:58:C0:"
+    "A4:3D:B2:4E:A5:C7:2B:BB:34:1F:70:DC:8E:8E:52:E3"
+)
+
+@app.get("/.well-known/assetlinks.json", include_in_schema=False)
+async def serve_assetlinks():
+    return JSONResponse(
+        [
+            {
+                "relation": ["delegate_permission/common.handle_all_urls"],
+                "target": {
+                    "namespace": "android_app",
+                    "package_name": ANDROID_APP_PACKAGE,
+                    "sha256_cert_fingerprints": [ANDROID_APP_SHA256],
+                },
+            }
+        ],
+        media_type="application/json",
+    )
 
 # Serve service worker at root scope
 # DESACTIVADO: notificaciones push no se usan de momento.
