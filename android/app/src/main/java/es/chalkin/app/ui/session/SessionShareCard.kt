@@ -128,8 +128,9 @@ private fun buildSessionCard(
         }
     }
 
+    val watermark = (session.session.serverId?.toLong() ?: session.session.localId) % 100L
     canvas.drawText(
-        (session.session.localId % 100).toString(),
+        watermark.toString(),
         700f,
         2070f,
         paint(620f, 0x14F6F1E7.toInt(), sansBlack).apply {
