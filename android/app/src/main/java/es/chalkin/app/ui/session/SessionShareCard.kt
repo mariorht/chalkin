@@ -42,9 +42,21 @@ fun shareSessionCard(
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val isWorkout = isWorkoutSession(session)
     val title = session.session.title?.takeIf { it.isNotBlank() } ?: gymName
+    val workoutGroups = if (isWorkout) {
+        session.exercises.groupBy { exercise ->
+            exercise.workoutName?.takeIf { it.isNotBlank() } ?: "Entrenamiento"
+        }
+    } else {
+        emptyMap()
+    }
     val summary = if (isWorkout) {
         val work = session.exercises.sumOf { it.actualWorkSeconds ?: 0 }
-        "${session.exercises.size} bloques · ${formatWorkSeconds(work)} de trabajo"
+        if (workoutGroups.size > 1) {
+            "${workoutGroups.size} entrenamientos · ${session.exercises.size} bloques · " +
+                "${formatWorkSeconds(work)} de trabajo"
+        } else {
+            "${session.exercises.size} bloques · ${formatWorkSeconds(work)} de trabajo"
+        }
     } else {
         "${session.ascents.size} bloques registrados"
     }
@@ -152,19 +164,37 @@ private fun buildSessionCard(
     val line = paint(2f, 0x1FF6F1E7).apply { strokeWidth = 2f }
     canvas.drawLine(88f, 168f, 992f, 168f, line)
 
-    tracked("SESIÓN · $gymName", 88f, 260f, 5f, paint(26f, ORANGE, sansBold))
+    tracked(
+        fitText("SESIÓN · $gymName", 850f, paint(26f, ORANGE, sansBold)),
+        88f,
+        260f,
+        5f,
+        paint(26f, ORANGE, sansBold),
+    )
 
     val title = session.session.title?.takeIf { it.isNotBlank() } ?: gymName
     val titleSize = if (title.length > 18) 52f else 68f
-    canvas.drawText(title, 78f, 380f, paint(titleSize, CREAM, sansBlack))
+    val titlePaint = paint(titleSize, CREAM, sansBlack)
+    canvas.drawText(fitText(title, 900f, titlePaint), 78f, 380f, titlePaint)
     session.session.subtitle?.takeIf { it.isNotBlank() }?.let {
-        canvas.drawText(it, 88f, 440f, paint(28f, MUTED))
+        val subtitlePaint = paint(28f, MUTED)
+        canvas.drawText(fitText(it, 900f, subtitlePaint), 88f, 440f, subtitlePaint)
     }
 
     val isWorkout = isWorkoutSession(session)
+    val workoutGroups = if (isWorkout) {
+        session.exercises.groupBy { exercise ->
+            exercise.workoutName?.takeIf { it.isNotBlank() } ?: "Entrenamiento"
+        }
+    } else {
+        emptyMap()
+    }
+    val multipleWorkouts = isWorkout && workoutGroups.size > 1
     val blocks = if (isWorkout) session.exercises.size else session.ascents.size
-    canvas.drawText(blocks.toString(), 78f, 750f, paint(280f, CREAM, sansBlack))
-    canvas.drawText("bloques", 88f, 850f, paint(70f, CREAM, sansBlack))
+    val bigNumber = if (multipleWorkouts) workoutGroups.size else blocks
+    val bigLabel = if (multipleWorkouts) "entrenamientos" else "bloques"
+    canvas.drawText(bigNumber.toString(), 78f, 750f, paint(280f, CREAM, sansBlack))
+    canvas.drawText(bigLabel, 88f, 850f, paint(70f, CREAM, sansBlack))
     canvas.drawText("en vertical.", 88f, 940f, paint(64f, CREAM, serifItalic))
 
     val flashes = session.ascents.count { it.status == AscentStatus.FLASH }
@@ -206,7 +236,11 @@ private fun buildSessionCard(
 
     canvas.drawLine(88f, 1190f, 992f, 1190f, line)
     tracked(
-        if (isWorkout) "BLOQUES DEL ENTRENAMIENTO" else "BLOQUES POR GRADO",
+        when {
+            multipleWorkouts -> "ENTRENAMIENTOS"
+            isWorkout -> "BLOQUES DEL ENTRENAMIENTO"
+            else -> "BLOQUES POR GRADO"
+        },
         88f,
         1250f,
         4f,
@@ -214,7 +248,27 @@ private fun buildSessionCard(
     )
 
     var y = 1300f
-    if (isWorkout) {
+    if (multipleWorkouts) {
+        val entries = workoutGroups.entries.toList()
+        val shown = if (entries.size > 6) entries.take(5) else entries.take(6)
+        shown.forEach { (name, groupExercises) ->
+            val namePaint = paint(26f, CREAM, sansBold)
+            canvas.drawText(fitText(name, 800f, namePaint), 88f, y, namePaint)
+            val work = groupExercises.sumOf { it.actualWorkSeconds ?: 0 }
+            val summary = "${groupExercises.size} bloques · ${formatWorkSeconds(work)}"
+            val summaryPaint = paint(20f, MUTED, sansBold)
+            canvas.drawText(fitText(summary, 800f, summaryPaint), 88f, y + 26f, summaryPaint)
+            y += 70f
+        }
+        if (entries.size > shown.size) {
+            canvas.drawText(
+                "+${entries.size - shown.size} entrenamientos más",
+                88f,
+                y,
+                paint(22f, MUTED, sansBold),
+            )
+        }
+    } else if (isWorkout) {
         val labelPaint = paint(24f, CREAM, sansBold)
         session.exercises.take(6).forEach { exercise ->
             val totalReps = (exercise.sets ?: 1) *

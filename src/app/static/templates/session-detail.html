@@ -2596,16 +2596,21 @@
                 ctx.lineTo(992, 168);
                 ctx.stroke();
 
-                tracked('SESIÓN · ' + gymName, 88, 260, 5, 'bold 26px sans-serif', ORANGE);
+                tracked(
+                    fitCanvasText('SESIÓN · ' + gymName, 850, 'bold 26px sans-serif'),
+                    88, 260, 5, 'bold 26px sans-serif', ORANGE,
+                );
 
                 const titleSize = title.length > 18 ? 52 : 68;
-                ctx.font = '900 ' + titleSize + 'px sans-serif';
+                const titleFont = '900 ' + titleSize + 'px sans-serif';
+                ctx.font = titleFont;
                 ctx.fillStyle = CREAM;
-                ctx.fillText(title, 78, 380);
+                ctx.fillText(fitCanvasText(title, 900, titleFont), 78, 380);
                 if (session.subtitle) {
-                    ctx.font = '28px sans-serif';
+                    const subtitleFont = '28px sans-serif';
+                    ctx.font = subtitleFont;
                     ctx.fillStyle = MUTED;
-                    ctx.fillText(session.subtitle, 88, 440);
+                    ctx.fillText(fitCanvasText(session.subtitle, 900, subtitleFont), 88, 440);
                 }
 
                 const workoutExercises = (exercises || []).filter(
@@ -2615,12 +2620,23 @@
                 );
                 const isWorkout = workoutExercises.length > 0 && ascents.length === 0;
                 const blocks = isWorkout ? workoutExercises.length : ascents.length;
+                const workoutGroups = new Map();
+                if (isWorkout) {
+                    workoutExercises.forEach((exercise) => {
+                        const name = (exercise.workout_name || '').trim() || 'Entrenamiento';
+                        if (!workoutGroups.has(name)) workoutGroups.set(name, []);
+                        workoutGroups.get(name).push(exercise);
+                    });
+                }
+                const multipleWorkouts = isWorkout && workoutGroups.size > 1;
+                const bigNumber = multipleWorkouts ? workoutGroups.size : blocks;
+                const bigLabel = multipleWorkouts ? 'entrenamientos' : 'bloques';
 
                 ctx.font = '900 280px sans-serif';
                 ctx.fillStyle = CREAM;
-                ctx.fillText(String(blocks), 78, 750);
+                ctx.fillText(String(bigNumber), 78, 750);
                 ctx.font = '900 70px sans-serif';
-                ctx.fillText('bloques', 88, 850);
+                ctx.fillText(bigLabel, 88, 850);
                 ctx.font = 'italic 64px serif';
                 ctx.fillText('en vertical.', 88, 940);
 
@@ -2677,7 +2693,9 @@
                 ctx.stroke();
 
                 tracked(
-                    isWorkout ? 'BLOQUES DEL ENTRENAMIENTO' : 'BLOQUES POR GRADO',
+                    multipleWorkouts
+                        ? 'ENTRENAMIENTOS'
+                        : (isWorkout ? 'BLOQUES DEL ENTRENAMIENTO' : 'BLOQUES POR GRADO'),
                     88,
                     1250,
                     4,
@@ -2686,7 +2704,35 @@
                 );
 
                 let rowY = 1300;
-                if (isWorkout) {
+                if (multipleWorkouts) {
+                    const entries = Array.from(workoutGroups.entries());
+                    const shown = entries.length > 6 ? entries.slice(0, 5) : entries.slice(0, 6);
+                    shown.forEach(([name, groupExercises]) => {
+                        const nameFont = 'bold 26px sans-serif';
+                        ctx.font = nameFont;
+                        ctx.fillStyle = CREAM;
+                        ctx.fillText(fitCanvasText(name, 800, nameFont), 88, rowY);
+                        const work = groupExercises.reduce(
+                            (sum, exercise) => sum + (exercise.actual_work_seconds || 0),
+                            0,
+                        );
+                        const summary = groupExercises.length + ' bloques · ' + formatWorkSeconds(work);
+                        const summaryFont = '20px sans-serif';
+                        ctx.font = summaryFont;
+                        ctx.fillStyle = MUTED;
+                        ctx.fillText(fitCanvasText(summary, 800, summaryFont), 88, rowY + 26);
+                        rowY += 70;
+                    });
+                    if (entries.length > shown.length) {
+                        ctx.font = 'bold 22px sans-serif';
+                        ctx.fillStyle = MUTED;
+                        ctx.fillText(
+                            '+' + (entries.length - shown.length) + ' entrenamientos más',
+                            88,
+                            rowY,
+                        );
+                    }
+                } else if (isWorkout) {
                     workoutExercises.slice(0, 6).forEach((exercise) => {
                         const font = 'bold 24px sans-serif';
                         const label = fitCanvasText(shareExerciseLabel(exercise), 180, font);
@@ -2755,7 +2801,10 @@
                     const file = new File([blob], 'chalkin-session.png', { type: 'image/png' });
                     const sessionUrl = window.location.href.split('#')[0];
                     const summary = isWorkout
-                        ? blocks + ' bloques · ' + formatWorkSeconds(totalWork) + ' de trabajo'
+                        ? (multipleWorkouts
+                            ? workoutGroups.size + ' entrenamientos · ' + blocks +
+                                ' bloques · ' + formatWorkSeconds(totalWork) + ' de trabajo'
+                            : blocks + ' bloques · ' + formatWorkSeconds(totalWork) + ' de trabajo')
                         : blocks + ' bloques registrados';
                     const shareText = title + ' - ' + summary + '\n\nVer sesión: ' + sessionUrl;
 
