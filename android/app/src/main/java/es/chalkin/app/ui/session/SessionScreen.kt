@@ -2,6 +2,7 @@ package es.chalkin.app.ui.session
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,7 +71,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -138,6 +141,7 @@ fun SessionScreen(
     var angleText by remember { mutableStateOf("") }
     val league by viewModel.league.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(active) {
@@ -620,6 +624,23 @@ fun SessionScreen(
                                     grades = state.grades,
                                 )
                             },
+                            onCopyLink = {
+                                val link = sessionShareLink(session)
+                                if (link == null) {
+                                    Toast.makeText(
+                                        context,
+                                        "Sincroniza la sesión para copiar el enlace",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    clipboard.setText(AnnotatedString(link))
+                                    Toast.makeText(
+                                        context,
+                                        "Enlace copiado",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
                         )
                         Spacer(Modifier.height(22.dp))
                         SectionHeader("Actividad registrada")
@@ -1078,6 +1099,7 @@ private fun CompletedActions(
     onDelete: () -> Unit,
     onStrava: () -> Unit,
     onShare: () -> Unit,
+    onCopyLink: () -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton("Compartir\nactividad", Icons.Default.Share, ChalkinTeal, Modifier.weight(1f), onShare)
@@ -1087,6 +1109,16 @@ private fun CompletedActions(
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton("Editar\nactividad", Icons.Default.Edit, ChalkinTeal, Modifier.weight(1f), onEdit)
         ActionButton("Eliminar\nsesión", Icons.Default.Delete, Color(0xFFEF4444), Modifier.weight(1f), onDelete)
+    }
+    TextButton(
+        onClick = onCopyLink,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            "Copiar enlace de la actividad",
+            color = ChalkinTeal,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

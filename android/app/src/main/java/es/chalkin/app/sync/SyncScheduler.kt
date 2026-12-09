@@ -16,7 +16,7 @@ import javax.inject.Singleton
 class SyncScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    fun enqueue() = enqueue(ExistingWorkPolicy.KEEP)
+    fun enqueue() = enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
 
     fun enqueueNow() = enqueue(ExistingWorkPolicy.REPLACE)
 
