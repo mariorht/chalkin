@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.data.local.WorkoutEntity
+import es.chalkin.app.data.remote.WorkoutBlockDto
 import es.chalkin.app.ui.components.SectionKicker
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
@@ -64,6 +66,7 @@ fun WorkoutsScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val started by viewModel.started.collectAsStateWithLifecycle()
     var pendingArchive by remember { androidx.compose.runtime.mutableStateOf<WorkoutEntity?>(null) }
+    var previewWorkout by remember { androidx.compose.runtime.mutableStateOf<WorkoutEntity?>(null) }
 
     LaunchedEffect(started) {
         started?.let {
@@ -117,6 +120,7 @@ fun WorkoutsScreen(
                         workout = workout,
                         blockCount = viewModel.blockCount(workout),
                         onStart = { viewModel.start(workout) },
+                        onPreview = { previewWorkout = workout },
                         onDuplicate = { viewModel.duplicate(workout) },
                         onEdit = null,
                         onArchive = null,
@@ -140,6 +144,7 @@ fun WorkoutsScreen(
                         workout = workout,
                         blockCount = viewModel.blockCount(workout),
                         onStart = { viewModel.start(workout) },
+                        onPreview = { previewWorkout = workout },
                         onDuplicate = { viewModel.duplicate(workout) },
                         onEdit = { onEditWorkout(workout.id) },
                         onArchive = { pendingArchive = workout },
@@ -148,6 +153,18 @@ fun WorkoutsScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    previewWorkout?.let { workout ->
+        WorkoutPreviewDialog(
+            workout = workout,
+            blocks = viewModel.blocks(workout),
+            onDismiss = { previewWorkout = null },
+            onStart = {
+                previewWorkout = null
+                viewModel.start(workout)
+            },
+        )
     }
 
     pendingArchive?.let { workout ->
@@ -184,6 +201,7 @@ private fun WorkoutCard(
     workout: WorkoutEntity,
     blockCount: Int,
     onStart: () -> Unit,
+    onPreview: () -> Unit,
     onDuplicate: () -> Unit,
     onEdit: (() -> Unit)?,
     onArchive: (() -> Unit)?,
@@ -236,6 +254,11 @@ private fun WorkoutCard(
                 Text("Empezar", fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
+                onClick = onPreview,
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
+            ) { Text("Ver", color = ChalkinInk) }
+            OutlinedButton(
                 onClick = onDuplicate,
                 shape = RoundedCornerShape(8.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, ChalkinBorder),
@@ -279,4 +302,121 @@ private fun minutesLabel(seconds: Int): String {
     val minutes = ((seconds.coerceAtLeast(0) + 30) / 60)
     return if (minutes < 60) "$minutes min"
     else "${minutes / 60} h ${minutes % 60} min"
+}
+
+@Composable
+private fun WorkoutPreviewDialog(
+    workout: WorkoutEntity,
+    blocks: List<WorkoutBlockDto>,
+    onDismiss: () -> Unit,
+    onStart: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                workout.name,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                workout.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = ChalkinMuted)
+                    Spacer(Modifier.height(10.dp))
+                }
+                Text(
+                    "${blocks.size} bloques · ${minutesLabel(workout.totalSeconds)} · " +
+                        "preparación ${workout.prepSeconds}s",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ChalkinMuted,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(12.dp))
+                blocks.forEachIndexed { index, block ->
+                    Text(
+                        "${index + 1}. ${block.name}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        blockTiming(block),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ChalkinMuted,
+                    )
+                    blockDetails(block).takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinMuted,
+                        )
+                    }
+                    block.notes?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            "“$it”",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinMuted,
+                        )
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    if (index < blocks.lastIndex) {
+                        HorizontalDivider(color = ChalkinBorder)
+                        Spacer(Modifier.height(9.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onStart) {
+                Text("Empezar", color = ChalkinOrange, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cerrar") }
+        },
+    )
+}
+
+private fun blockTiming(block: WorkoutBlockDto): String {
+    val base = "${block.sets}×${block.reps} · ${block.workSeconds}s trabajo / ${block.restSeconds}s descanso"
+    return if (block.setRestSeconds > 0) {
+        "$base · ${block.setRestSeconds}s entre series"
+    } else {
+        base
+    }
+}
+
+private fun blockDetails(block: WorkoutBlockDto): String {
+    val parts = mutableListOf<String>()
+    block.edgeDepthMm?.let { parts += "canto $it mm" }
+    block.hand?.let {
+        parts += when (it) {
+            "left" -> "izquierda"
+            "right" -> "derecha"
+            else -> "ambas manos"
+        }
+    }
+    block.grip?.let {
+        val label = when (it) {
+            "semi_arch" -> "semiarqueo"
+            "extension" -> "extensión"
+            "open" -> "abierta"
+            "half_crimp" -> "semicrimp"
+            "full_crimp" -> "crimp"
+            "two_finger" -> "2 dedos"
+            "pinch" -> "pinza"
+            "mono" -> "mono"
+            else -> it
+        }
+        parts += "agarre $label"
+    }
+    block.addedWeightKg?.takeIf { it != 0.0 }?.let { parts += "+$it kg" }
+    block.bodyWeightKg?.takeIf { it > 0 }?.let { parts += "peso corporal $it kg" }
+    return parts.joinToString(" · ")
 }

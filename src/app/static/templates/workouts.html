@@ -214,6 +214,95 @@
 
         .alert.show { display: block; }
 
+        .workout-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background: rgba(15, 23, 42, .55);
+        }
+
+        .workout-modal.show { display: flex; }
+
+        .workout-modal-card {
+            width: min(680px, 100%);
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            border-radius: 18px;
+            padding: 1.25rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+        }
+
+        .workout-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+
+        .workout-modal-header h2 {
+            color: var(--dark);
+            font-size: 1.35rem;
+            line-height: 1.25;
+        }
+
+        .workout-modal-close {
+            border: none;
+            background: transparent;
+            color: var(--gray);
+            font-size: 1.6rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .workout-modal-meta {
+            color: var(--gray);
+            font-size: .84rem;
+            font-weight: 600;
+            margin-top: .3rem;
+        }
+
+        .workout-modal-body {
+            overflow-y: auto;
+            margin-top: .75rem;
+            padding-right: .3rem;
+        }
+
+        .preview-block {
+            border-top: 1px solid var(--border);
+            padding: .8rem 0;
+        }
+
+        .preview-block h4 {
+            color: var(--dark);
+            font-size: .96rem;
+            margin-bottom: .2rem;
+        }
+
+        .preview-block p {
+            color: var(--gray);
+            font-size: .83rem;
+            line-height: 1.45;
+        }
+
+        .preview-block .preview-notes {
+            font-style: italic;
+            margin-top: .25rem;
+        }
+
+        .preview-actions {
+            display: flex;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: .5rem;
+            margin-top: .75rem;
+        }
+
         @media (max-width: 640px) {
             .main-container { padding: 1.25rem 1rem 5rem; }
             .page-header { flex-direction: column; }
@@ -252,6 +341,23 @@
         </div>
     </main>
 
+    <div class="workout-modal" id="workoutPreview" onclick="if(event.target===this) closeWorkoutPreview()">
+        <div class="workout-modal-card" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+            <div class="workout-modal-header">
+                <div>
+                    <h2 id="previewTitle"></h2>
+                    <div class="workout-modal-meta" id="previewMeta"></div>
+                </div>
+                <button class="workout-modal-close" type="button" onclick="closeWorkoutPreview()" aria-label="Cerrar">×</button>
+            </div>
+            <div class="workout-modal-body" id="previewBody"></div>
+            <div class="preview-actions">
+                <button class="btn-primary" id="previewStartBtn" type="button">Empezar entrenamiento</button>
+                <button class="btn-small" type="button" onclick="closeWorkoutPreview()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
     <script src="/static/js/icons.js"></script>
     <script src="/static/js/app-shell.js"></script>
     <script>
@@ -286,6 +392,77 @@
             return `${block.sets}×${block.reps} · ${timing}`;
         }
 
+        function handLabel(hand) {
+            return { left: 'izquierda', right: 'derecha', both: 'ambas manos' }[hand] || hand;
+        }
+
+        function gripLabel(value) {
+            return {
+                semi_arch: 'semiarqueo',
+                extension: 'extensión',
+                open: 'abierta',
+                half_crimp: 'semicrimp',
+                full_crimp: 'crimp',
+                two_finger: '2 dedos',
+                pinch: 'pinza',
+                mono: 'mono',
+                other: 'otra',
+            }[value] || value;
+        }
+
+        function openWorkoutPreview(workoutId) {
+            const workout = workouts.find((item) => item.id === workoutId);
+            if (!workout) return;
+
+            document.getElementById('previewTitle').textContent = workout.name;
+            document.getElementById('previewMeta').textContent =
+                `${workout.blocks.length} bloques · ${formatDuration(workout.total_seconds)} · ` +
+                `preparación ${workout.prep_seconds || 0}s`;
+
+            const blocks = workout.blocks || [];
+            document.getElementById('previewBody').innerHTML = blocks.length
+                ? blocks.map((block, index) => {
+                    const details = [];
+                    if (block.edge_depth_mm != null) details.push(`canto ${block.edge_depth_mm} mm`);
+                    if (block.hand) details.push(handLabel(block.hand));
+                    if (block.grip) details.push(`agarre ${gripLabel(block.grip)}`);
+                    if (block.added_weight_kg) details.push(`+${block.added_weight_kg} kg`);
+                    if (block.body_weight_kg) details.push(`peso corporal ${block.body_weight_kg} kg`);
+                    if (block.set_rest_seconds) details.push(`${block.set_rest_seconds}s entre series`);
+                    const detailText = details.length
+                        ? ` · ${escapeHtml(details.join(' · '))}`
+                        : '';
+                    const notes = block.notes
+                        ? `<p class="preview-notes">“${escapeHtml(block.notes)}”</p>`
+                        : '';
+                    return `
+                        <div class="preview-block">
+                            <h4>${index + 1}. ${escapeHtml(block.name)}</h4>
+                            <p>${escapeHtml(blockSummary(block))}${detailText}</p>
+                            ${notes}
+                        </div>
+                    `;
+                }).join('')
+                : '<p class="preview-block">Este entrenamiento no tiene bloques.</p>';
+
+            const startBtn = document.getElementById('previewStartBtn');
+            startBtn.onclick = () => {
+                closeWorkoutPreview();
+                startWorkout(workout.id, startBtn);
+            };
+            document.getElementById('workoutPreview').classList.add('show');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeWorkoutPreview() {
+            document.getElementById('workoutPreview').classList.remove('show');
+            document.body.style.overflow = '';
+        }
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeWorkoutPreview();
+        });
+
         function cardHtml(workout) {
             const badge = workout.is_system
                 ? '<span class="workout-badge system">Sistema</span>'
@@ -317,6 +494,7 @@
                     </div>
                     <div class="workout-actions">
                         <button type="button" class="btn-small primary" onclick="startWorkout(${workout.id}, this)">Empezar</button>
+                        <button type="button" class="btn-small" onclick="openWorkoutPreview(${workout.id})">Ver</button>
                         <button type="button" class="btn-small" onclick="duplicateWorkout(${workout.id}, this)">Duplicar</button>
                         ${edit}
                         ${archive}

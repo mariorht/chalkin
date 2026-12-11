@@ -179,13 +179,9 @@ class WorkoutTimerManager @Inject constructor(
         if (finishing) return
         finishing = true
         stopSenseCapture()
-        val snapshot = _state.value
         scope.launch {
             _state.update { it.copy(running = false, saving = true) }
             saveAllBlocks()
-            if (snapshot.standalone) {
-                snapshot.sessionLocalId?.let { sessions.finishSession(it) }
-            }
             _state.update {
                 it.copy(
                     running = false,
