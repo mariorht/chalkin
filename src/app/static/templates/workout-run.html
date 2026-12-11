@@ -1007,17 +1007,6 @@
             await Promise.allSettled(pending);
         }
 
-        async function endStandaloneSession() {
-            if (!standalone || !sessionId) return;
-            try {
-                await AppShell.fetchWithAuth(`${API_URL}/sessions/${sessionId}/end`, {
-                    method: 'POST',
-                });
-            } catch (_) {
-                // The summary is still useful.
-            }
-        }
-
         function summary() {
             let blocksDone = 0;
             let workSeconds = 0;
@@ -1044,7 +1033,6 @@
 
             try {
                 await saveAllBlocks();
-                await endStandaloneSession();
             } catch (error) {
                 showError(error.message);
             }
@@ -1053,7 +1041,7 @@
             document.getElementById('summaryTitle').textContent =
                 aborted ? 'Entrenamiento interrumpido' : 'Entrenamiento completado';
             document.getElementById('summarySubtitle').textContent =
-                `${workout.name} · ${standalone ? 'sesión guardada' : 'añadido a tu sesión'}`;
+                `${workout.name} · ${standalone ? 'sesión guardada; sigue abierta' : 'añadido a tu sesión'}`;
             const view = document.getElementById('viewSessionBtn');
             view.href = sessionId ? `/sessions/${sessionId}` : '/sessions';
             document.getElementById('summaryOverlay').classList.add('show');

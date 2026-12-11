@@ -402,9 +402,14 @@ private fun WorkoutSummary(
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            if (state.saving) "Guardando la sesión…" else "Sesión guardada en Chalkin.",
+            if (state.saving) {
+                "Guardando la sesión…"
+            } else {
+                "Sesión guardada. Sigue abierta para que la cierres cuando quieras."
+            },
             color = Color.White.copy(alpha = .55f),
             fontSize = 13.sp,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
         Button(

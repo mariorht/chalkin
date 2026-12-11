@@ -54,6 +54,9 @@ class WorkoutsViewModel @Inject constructor(
 
     fun blockCount(workout: WorkoutEntity): Int = repository.blocks(workout).size
 
+    fun blocks(workout: WorkoutEntity): List<es.chalkin.app.data.remote.WorkoutBlockDto> =
+        repository.blocks(workout)
+
     fun consumeStarted() {
         _started.value = null
     }
