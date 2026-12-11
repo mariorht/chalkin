@@ -39,6 +39,7 @@ import es.chalkin.app.data.remote.GradeDto
 import es.chalkin.app.data.remote.SessionDetailDto
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionHeader
+import es.chalkin.app.ui.components.formatDurationMinutes
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
@@ -337,5 +338,5 @@ private fun durationLabel(session: SessionDetailDto): String? {
     val end = session.endedAt?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
     if (start == null || end == null) return null
     val minutes = Duration.between(start, end).toMinutes().coerceAtLeast(0)
-    return "$minutes minutos"
+    return formatDurationMinutes(minutes)
 }

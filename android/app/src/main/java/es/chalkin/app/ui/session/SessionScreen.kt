@@ -85,6 +85,8 @@ import es.chalkin.app.data.local.AscentStatus
 import es.chalkin.app.data.local.GradeEntity
 import es.chalkin.app.data.local.LocalAscentEntity
 import es.chalkin.app.ui.components.GradeDot
+import es.chalkin.app.ui.components.formatDurationSince
+import es.chalkin.app.ui.components.formatElapsedTimer
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionHeader
 import es.chalkin.app.ui.theme.ChalkinBorder
@@ -193,12 +195,7 @@ fun SessionScreen(
                             Spacer(Modifier.width(4.dp))
                             val elapsedSeconds = ((now - session.session.startedAt) / 1000).coerceAtLeast(0)
                             Text(
-                                text = String.format(
-                                    java.util.Locale.US,
-                                    "%02d:%02d",
-                                    elapsedSeconds / 60,
-                                    elapsedSeconds % 60,
-                                ),
+                                text = formatElapsedTimer(elapsedSeconds),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = ChalkinTeal,
                                 fontWeight = FontWeight.Bold,
@@ -265,7 +262,10 @@ fun SessionScreen(
                     }
                     if (!active) {
                         Text(
-                            text = "Duración: ${durationMinutes(session.session.startedAt, session.session.endedAt!!)} minutos",
+                            text = "Duración: ${formatDurationSince(
+                                session.session.startedAt,
+                                session.session.endedAt!!,
+                            )}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = ChalkinMuted,
                         )
@@ -1267,10 +1267,6 @@ private fun longDate(epochMs: Long): String =
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es")))
         .replaceFirstChar { it.lowercase() }
-
-private fun durationMinutes(start: Long, end: Long): Long =
-    ((end - start) / 60_000).coerceAtLeast(0)
-
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
