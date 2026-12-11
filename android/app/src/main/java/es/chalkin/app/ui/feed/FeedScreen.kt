@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.chalkin.app.data.remote.FeedItemDto
 import es.chalkin.app.ui.components.ProfileAvatar
+import es.chalkin.app.ui.components.formatCompactDurationMinutes
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.theme.ChalkinInk
 import es.chalkin.app.ui.theme.ChalkinMuted
@@ -359,5 +360,5 @@ private fun durationLabel(item: FeedItemDto): String {
     val end = item.endedAt?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
     if (start == null || end == null) return "—"
     val minutes = Duration.between(start, end).toMinutes().coerceAtLeast(0)
-    return "$minutes min"
+    return formatCompactDurationMinutes(minutes)
 }
