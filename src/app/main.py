@@ -27,12 +27,15 @@ from app.routers.competitions import router as competitions_router
 from app.routers.workouts import router as workouts_router
 
 # Create FastAPI app
+# La documentacion interactiva (Swagger/ReDoc/esquema OpenAPI) solo se expone
+# en desarrollo. En produccion (DEBUG=false) no se publica el esquema de la API.
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="API for tracking boulder climbing sessions and progress",
-    docs_url="/docs",
-    redoc_url="/redoc"
+    docs_url="/docs" if settings.debug else None,
+    redoc_url="/redoc" if settings.debug else None,
+    openapi_url="/openapi.json" if settings.debug else None,
 )
 
 # CORS middleware for frontend
