@@ -32,6 +32,11 @@ services:
     volumes:
       - chalkin_data:/app/data
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     # No exponemos puertos directamente, nginx hace de proxy
     expose:
       - "8001"
@@ -50,6 +55,11 @@ services:
     depends_on:
       - api
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - chalkin_network
 
