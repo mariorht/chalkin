@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +109,9 @@ fun GymsScreen(
 ) {
     val gyms by viewModel.gyms.collectAsStateWithLifecycle()
     val started by viewModel.startedSession.collectAsStateWithLifecycle()
+    val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
+    val updatingGymId by viewModel.updatingGymId.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
 
 
     LaunchedEffect(started) {
@@ -153,12 +158,25 @@ fun GymsScreen(
                         boardsFlow = viewModel.boards(gym.id),
                         onStart = { viewModel.startSession(gym.id) },
                         onEdit = { onEditGym(gym.id) },
+                        isAdmin = isAdmin,
+                        updating = updatingGymId == gym.id,
+                        onToggleVerification = { viewModel.toggleVerification(gym) },
                     )
                 }
             }
         }
     }
 
+    error?.let {
+        AlertDialog(
+            onDismissRequest = viewModel::clearError,
+            title = { Text("Verificación") },
+            text = { Text(it) },
+            confirmButton = {
+                TextButton(onClick = viewModel::clearError) { Text("Entendido") }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -169,6 +187,9 @@ private fun GymSection(
     boardsFlow: kotlinx.coroutines.flow.Flow<List<es.chalkin.app.data.local.GymBoardEntity>>,
     onStart: () -> Unit,
     onEdit: () -> Unit,
+    isAdmin: Boolean,
+    updating: Boolean,
+    onToggleVerification: () -> Unit,
 ) {
     val grades by gradesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val boards by boardsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -299,6 +320,30 @@ private fun GymSection(
                 Icon(Icons.Default.Edit, contentDescription = null, tint = ChalkinInk)
                 Spacer(Modifier.width(5.dp))
                 Text("Editar", color = ChalkinInk)
+            }
+        }
+        if (isAdmin) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onToggleVerification,
+                enabled = !updating,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (gym.isVerified) Color(0xFFEF4444).copy(alpha = .4f) else ChalkinBorder,
+                ),
+            ) {
+                Icon(
+                    Icons.Default.Verified,
+                    contentDescription = null,
+                    tint = if (gym.isVerified) Color(0xFFEF4444) else ChalkinMuted,
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    if (gym.isVerified) "Quitar verificado" else "Verificar gimnasio",
+                    color = if (gym.isVerified) Color(0xFFEF4444) else ChalkinInk,
+                )
             }
         }
         Spacer(Modifier.height(12.dp))
