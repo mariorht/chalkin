@@ -113,6 +113,9 @@ jobs:
             # Reconstruir y migrar
             cd ~/chalkin
             docker compose -f docker-compose.prod.yml up -d --build
+            # rsync reemplaza nginx.conf (nuevo inodo) y el contenedor en marcha
+            # seguiria leyendo el fichero viejo: lo recreamos para aplicar cambios.
+            docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate nginx
             docker compose -f docker-compose.prod.yml exec -T api alembic upgrade head
             echo "✅ Deployed at $(date)"
           EOF
