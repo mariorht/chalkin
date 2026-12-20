@@ -141,247 +141,250 @@ fun HomeScreen(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = 18.dp,
-            bottom = 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
-        item {
-            SectionKicker("Resumen")
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                StatCard(
-                    icon = Icons.Default.LocalFireDepartment,
-                    label = "ENCADENADOS ESTA SEMANA",
-                    value = state.sendsThisWeek.toString(),
-                    highlight = true,
-                    modifier = Modifier.weight(1f),
-                )
-                StatCard(
-                    icon = Icons.Default.Bolt,
-                    label = "FLASHES",
-                    value = state.flashesThisWeek.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(22.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                StatCard(
-                    icon = Icons.Default.CalendarMonth,
-                    label = "SESIONES TOTALES",
-                    value = state.totalSessions.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-                StatCard(
-                    icon = Icons.Default.EmojiEvents,
-                    label = "GRADO MÁXIMO",
-                    value = state.maxGrade,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (state.ropeTotal + state.boardTotal > 0) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 18.dp,
+                bottom = 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            item {
+                SectionKicker("Resumen")
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    buildString {
-                        append("${state.boardTotal} placas")
-                        append(" · ${state.ropeTotal} vías")
-                        state.summary?.boardStats?.maxGrade?.let { append(" · máx. placa $it") }
-                        state.summary?.ropeStats?.maxGrade?.let { append(" · máx. cuerda $it") }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = es.chalkin.app.ui.theme.ChalkinMuted,
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-            Hairline()
-            Spacer(Modifier.height(24.dp))
-        }
-
-        if (state.friendRequests.isNotEmpty()) {
-            item {
-                FriendRequestsCard(
-                    requests = state.friendRequests,
-                    onOpenAll = onOpenFriends,
-                    onAccept = viewModel::acceptRequest,
-                    onReject = viewModel::rejectRequest,
-                )
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-
-        item {
-            val active = state.active
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (active != null) {
-                    Button(
-                        onClick = { onOpenSession(active.session.localId) },
-                        modifier = Modifier
-                            .weight(2f)
-                            .height(56.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ChalkinSuccess),
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.home_continue), fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    Button(
-                        onClick = { showStart = true },
-                        modifier = Modifier
-                            .weight(2f)
-                            .height(56.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.home_start), fontWeight = FontWeight.Bold)
-                    }
-                }
-                OutlinedButton(
-                    onClick = onOpenFriends,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB)),
-                ) {
-                    Icon(Icons.Default.People, contentDescription = "Amigos")
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-        }
-
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenWorkouts)
-                    .padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "ENTRENAMIENTOS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ChalkinOrange,
-                        fontWeight = FontWeight.Bold,
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    StatCard(
+                        icon = Icons.Default.LocalFireDepartment,
+                        label = "ENCADENADOS ESTA SEMANA",
+                        value = state.sendsThisWeek.toString(),
+                        highlight = true,
+                        modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        "Fingerboard y hangboard con temporizador",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                    StatCard(
+                        icon = Icons.Default.Bolt,
+                        label = "FLASHES",
+                        value = state.flashesThisWeek.toString(),
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                Text("→", style = MaterialTheme.typography.titleMedium, color = ChalkinMuted)
-            }
-            Hairline()
-            Spacer(Modifier.height(18.dp))
-        }
-
-        val wrapped = state.wrapped
-        if (wrapped != null && wrapped.available) {
-            item {
+                Spacer(Modifier.height(22.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    StatCard(
+                        icon = Icons.Default.CalendarMonth,
+                        label = "SESIONES TOTALES",
+                        value = state.totalSessions.toString(),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatCard(
+                        icon = Icons.Default.EmojiEvents,
+                        label = "GRADO MÁXIMO",
+                        value = state.maxGrade,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (state.ropeTotal + state.boardTotal > 0) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        buildString {
+                            append("${state.boardTotal} placas")
+                            append(" · ${state.ropeTotal} vías")
+                            state.summary?.boardStats?.maxGrade?.let { append(" · máx. placa $it") }
+                            state.summary?.ropeStats?.maxGrade?.let { append(" · máx. cuerda $it") }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = es.chalkin.app.ui.theme.ChalkinMuted,
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
                 Hairline()
+                Spacer(Modifier.height(24.dp))
+            }
+
+            if (state.friendRequests.isNotEmpty()) {
+                item {
+                    FriendRequestsCard(
+                        requests = state.friendRequests,
+                        onOpenAll = onOpenFriends,
+                        onAccept = viewModel::acceptRequest,
+                        onReject = viewModel::rejectRequest,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
+
+            item {
+                val active = state.active
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (active != null) {
+                        Button(
+                            onClick = { onOpenSession(active.session.localId) },
+                            modifier = Modifier
+                                .weight(2f)
+                                .height(56.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ChalkinSuccess),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.home_continue), fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Button(
+                            onClick = { showStart = true },
+                            modifier = Modifier
+                                .weight(2f)
+                                .height(56.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.home_start), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenFriends,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                    ) {
+                        Icon(Icons.Default.People, contentDescription = "Amigos")
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+
+            item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onOpenWrapped(wrapped.year) }
+                        .clickable(onClick = onOpenWorkouts)
                         .padding(vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "CHALKIN WRAPPED ${wrapped.year}",
+                            "ENTRENAMIENTOS",
                             style = MaterialTheme.typography.labelSmall,
                             color = ChalkinOrange,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "Vuelve a ver tu año en vertical",
+                            "Fingerboard y hangboard con temporizador",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                    Text(
-                        "→",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = ChalkinMuted,
-                    )
+                    Text("→", style = MaterialTheme.typography.titleMedium, color = ChalkinMuted)
                 }
                 Hairline()
                 Spacer(Modifier.height(18.dp))
             }
-        }
 
-        if (state.pending > 0) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.sync_pending, state.pending),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ChalkinWarning,
-                    )
-                    TextButton(onClick = viewModel::syncNow) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.sync_now))
+            val wrapped = state.wrapped
+            if (wrapped != null && wrapped.available) {
+                item {
+                    Hairline()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenWrapped(wrapped.year) }
+                            .padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "CHALKIN WRAPPED ${wrapped.year}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ChalkinOrange,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "Vuelve a ver tu año en vertical",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(
+                            "→",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ChalkinMuted,
+                        )
                     }
+                    Hairline()
+                    Spacer(Modifier.height(18.dp))
                 }
-                Spacer(Modifier.height(8.dp))
             }
-        }
 
-        if (state.competitions.isNotEmpty()) {
+            if (state.pending > 0) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sync_pending, state.pending),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChalkinWarning,
+                        )
+                        TextButton(onClick = viewModel::syncNow) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.sync_now))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
+            if (state.competitions.isNotEmpty()) {
+                item {
+                    CompetitionCard(
+                        competitions = state.competitions,
+                        onOpenAll = onOpenCompetitions,
+                    )
+                    Spacer(Modifier.height(32.dp))
+                }
+            }
+
             item {
-                CompetitionCard(
-                    competitions = state.competitions,
-                    onOpenAll = onOpenCompetitions,
+                CalendarSection(
+                    counts = state.calendarCounts,
+                    year = state.calendarYear,
+                    monthNumber = state.calendarMonth,
+                    streak = state.calendarStreak,
+                    onMonthChange = viewModel::loadCalendar,
                 )
                 Spacer(Modifier.height(32.dp))
             }
-        }
 
-        item {
-            CalendarSection(
-                counts = state.calendarCounts,
-                year = state.calendarYear,
-                monthNumber = state.calendarMonth,
-                streak = state.calendarStreak,
-                onMonthChange = viewModel::loadCalendar,
-            )
-            Spacer(Modifier.height(32.dp))
-        }
-
-        item {
-            WeeklyActivityChart(
-                weeks = state.weeklyActivity,
-                hasSessions = state.weeklyActivity.any { it.sessions > 0 } ||
-                    (state.summary?.totalSessions ?: state.sessions.size) > 0,
-            )
-            Spacer(Modifier.height(32.dp))
-        }
-
-        if (state.isAdmin) {
             item {
-                AdminLabCard(onOpen = onOpenSense)
-                Spacer(Modifier.height(22.dp))
+                WeeklyActivityChart(
+                    weeks = state.weeklyActivity,
+                    hasSessions = state.weeklyActivity.any { it.sessions > 0 } ||
+                        (state.summary?.totalSessions ?: state.sessions.size) > 0,
+                )
+                Spacer(Modifier.height(32.dp))
+            }
+
+            if (state.isAdmin) {
+                item {
+                    AdminLabCard(onOpen = onOpenSense)
+                    Spacer(Modifier.height(22.dp))
+                }
             }
         }
+        ChristmasOverlay(modifier = Modifier.fillMaxSize())
     }
 
     if (showStart) {
