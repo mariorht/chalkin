@@ -302,17 +302,29 @@ const AppShell = {
                 height: 100%;
                 opacity: 0;
                 will-change: transform, opacity;
-                animation: ch-sleigh-fly 18s linear -5s infinite;
+                animation: ch-sleigh-fly 14s linear -3.4s infinite;
             }
             @keyframes ch-sleigh-fly {
                 0% {
-                    transform: translate3d(-42vw, 86vh, 0);
+                    transform: translate3d(-38%, calc(50vh + 24vw), 0);
                     opacity: 0;
                 }
-                8% { opacity: 1; }
-                90% { opacity: 1; }
+                7% { opacity: 1; }
+                22% {
+                    transform: translate3d(-2%, calc(50vh + 13.2vw), 0);
+                }
+                45% {
+                    transform: translate3d(38%, calc(50vh + 1.2vw), 0);
+                }
+                68% {
+                    transform: translate3d(78%, calc(50vh - 10.8vw), 0);
+                }
+                88% {
+                    transform: translate3d(108%, calc(50vh - 19.8vw), 0);
+                }
+                93% { opacity: 1; }
                 100% {
-                    transform: translate3d(120vw, -28vh, 0);
+                    transform: translate3d(122%, calc(50vh - 24vw), 0);
                     opacity: 0;
                 }
             }
@@ -323,13 +335,14 @@ const AppShell = {
                 width: clamp(260px, 38vw, 540px);
                 aspect-ratio: 2601 / 734;
                 transform-origin: 50% 50%;
-                animation: ch-sleigh-bob 1.8s ease-in-out infinite alternate;
+                animation: ch-sleigh-bob 1.5s ease-in-out infinite alternate;
                 filter: drop-shadow(0 5px 4px rgba(15, 23, 42, .34))
                         drop-shadow(0 0 12px rgba(255, 200, 110, .55));
             }
             @keyframes ch-sleigh-bob {
-                from { transform: translateY(-5px) rotate(-12deg); }
-                to   { transform: translateY(5px) rotate(-8deg); }
+                0% { transform: translateY(-4px) rotate(-10deg) scale(.98); }
+                50% { transform: translateY(0) rotate(-7deg) scale(1.02); }
+                100% { transform: translateY(4px) rotate(-4deg) scale(.99); }
             }
             #christmas-overlay .ch-sleigh {
                 position: absolute;
