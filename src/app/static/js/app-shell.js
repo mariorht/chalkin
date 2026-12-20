@@ -335,14 +335,14 @@ const AppShell = {
                 width: clamp(260px, 38vw, 540px);
                 aspect-ratio: 2601 / 734;
                 transform-origin: 50% 50%;
-                animation: ch-sleigh-bob 1.5s ease-in-out infinite alternate;
+                animation: ch-sleigh-bob 2s ease-in-out infinite alternate;
+                will-change: transform;
                 filter: drop-shadow(0 5px 4px rgba(15, 23, 42, .34))
                         drop-shadow(0 0 12px rgba(255, 200, 110, .55));
             }
             @keyframes ch-sleigh-bob {
-                0% { transform: translateY(-4px) rotate(-10deg) scale(.98); }
-                50% { transform: translateY(0) rotate(-7deg) scale(1.02); }
-                100% { transform: translateY(4px) rotate(-4deg) scale(.99); }
+                from { transform: translateY(-4px) rotate(-9deg); }
+                to   { transform: translateY(4px) rotate(-4deg); }
             }
             #christmas-overlay .ch-sleigh {
                 position: absolute;
