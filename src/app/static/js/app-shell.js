@@ -70,6 +70,8 @@ const AppShell = {
         // Decoración de Halloween (29-31 de octubre), cada vez que se abre
         // el dashboard.
         this.startHalloween(options.activePage || '');
+        // Nieve y Papá Noel en trineo durante Navidad (20 de diciembre - 6 de enero).
+        this.startChristmas(options.activePage || '');
 
         return true;
     },
@@ -230,6 +232,196 @@ const AppShell = {
         document.body.appendChild(layer);
         // Limpieza por si alguna animación no termina
         setTimeout(() => layer.remove(), 8000);
+    },
+
+    // Nieve y Papá Noel en trineo para Navidad (20 de diciembre - 6 de enero).
+    // La animación es decorativa, no bloquea clics y respeta reduced-motion.
+    startChristmas: function(activePage) {
+        if (activePage !== 'dashboard') return;
+
+        const now = new Date();
+        const month = now.getMonth();
+        const day = now.getDate();
+        const isChristmas = (month === 11 && day >= 20) || (month === 0 && day <= 6);
+        if (!isChristmas) return;
+
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return;
+        }
+        if (document.getElementById('christmas-overlay')) return;
+
+        const style = document.createElement('style');
+        style.id = 'christmas-style';
+        style.textContent = `
+            #christmas-overlay {
+                position: fixed;
+                inset: 0;
+                overflow: hidden;
+                pointer-events: none;
+                z-index: 9000;
+            }
+            #christmas-overlay .ch-snowflake,
+            #christmas-overlay .ch-snowdot {
+                position: absolute;
+                top: 0;
+                left: var(--left);
+                will-change: transform;
+                animation: ch-snow-fall var(--dur) linear var(--delay) infinite;
+            }
+            #christmas-overlay .ch-snowflake {
+                color: rgba(132, 178, 236, .72);
+                text-shadow: 0 0 7px rgba(255, 255, 255, .95);
+                font-family: Arial, sans-serif;
+                font-size: var(--size);
+                line-height: 1;
+            }
+            #christmas-overlay .ch-snowdot {
+                width: var(--size);
+                height: var(--size);
+                border-radius: 50%;
+                background: rgba(150, 195, 245, .8);
+                box-shadow: 0 0 6px rgba(255, 255, 255, .95);
+            }
+            @keyframes ch-snow-fall {
+                0% {
+                    transform: translate3d(0, -6vh, 0) rotate(0deg);
+                    opacity: 0;
+                }
+                8% { opacity: var(--o); }
+                92% { opacity: var(--o); }
+                100% {
+                    transform: translate3d(var(--drift), 106vh, 0) rotate(360deg);
+                    opacity: 0;
+                }
+            }
+            #christmas-overlay .ch-sleigh-fly {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                opacity: 0;
+                will-change: transform, opacity;
+                animation: ch-sleigh-fly 18s linear -5s infinite;
+            }
+            @keyframes ch-sleigh-fly {
+                0% {
+                    transform: translate3d(-42vw, 86vh, 0);
+                    opacity: 0;
+                }
+                8% { opacity: 1; }
+                90% { opacity: 1; }
+                100% {
+                    transform: translate3d(120vw, -28vh, 0);
+                    opacity: 0;
+                }
+            }
+            #christmas-overlay .ch-sleigh-bob {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: clamp(260px, 38vw, 540px);
+                aspect-ratio: 2601 / 734;
+                transform-origin: 50% 50%;
+                animation: ch-sleigh-bob 1.8s ease-in-out infinite alternate;
+                filter: drop-shadow(0 5px 4px rgba(15, 23, 42, .34))
+                        drop-shadow(0 0 12px rgba(255, 200, 110, .55));
+            }
+            @keyframes ch-sleigh-bob {
+                from { transform: translateY(-5px) rotate(-12deg); }
+                to   { transform: translateY(5px) rotate(-8deg); }
+            }
+            #christmas-overlay .ch-sleigh {
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(
+                    132deg,
+                    #FFF3CC 0%,
+                    #FFD06A 32%,
+                    #F4A033 66%,
+                    #C56A10 100%
+                );
+                -webkit-mask: url('/static/img/santa-sleigh.svg') center / contain no-repeat;
+                mask: url('/static/img/santa-sleigh.svg') center / contain no-repeat;
+            }
+            #christmas-overlay .ch-sparkle,
+            #christmas-overlay .ch-star {
+                position: absolute;
+                animation: ch-twinkle var(--dur) ease-in-out var(--delay) infinite alternate;
+            }
+            #christmas-overlay .ch-sparkle {
+                border-radius: 50%;
+                background: #FFE4A7;
+                box-shadow: 0 0 7px rgba(255, 210, 120, .95);
+            }
+            #christmas-overlay .ch-star {
+                color: #FFE4A7;
+                font-size: 12px;
+                line-height: 1;
+                text-shadow: 0 0 8px rgba(255, 205, 120, .95);
+            }
+            @keyframes ch-twinkle {
+                from { opacity: .25; transform: scale(.75); }
+                to { opacity: 1; transform: scale(1.15); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        const layer = document.createElement('div');
+        layer.id = 'christmas-overlay';
+        layer.setAttribute('aria-hidden', 'true');
+
+        // Nieve: copos y puntos en proporciones variables.
+        const flakeCount = window.innerWidth < 600 ? 34 : 64;
+        for (let i = 0; i < flakeCount; i++) {
+            const el = document.createElement('span');
+            const isFlake = i % 4 === 0;
+            el.className = isFlake ? 'ch-snowflake' : 'ch-snowdot';
+            const duration = 9 + Math.random() * 8;
+            el.style.setProperty('--left', `${(Math.random() * 100).toFixed(2)}%`);
+            el.style.setProperty('--dur', `${duration.toFixed(2)}s`);
+            el.style.setProperty('--delay', `${(-Math.random() * duration).toFixed(2)}s`);
+            el.style.setProperty('--drift', `${(Math.random() * 70 - 35).toFixed(1)}px`);
+            el.style.setProperty('--o', (0.35 + Math.random() * 0.5).toFixed(2));
+            if (isFlake) {
+                el.textContent = '❄';
+                el.style.setProperty('--size', `${(10 + Math.random() * 12).toFixed(1)}px`);
+            } else {
+                el.style.setProperty('--size', `${(2.5 + Math.random() * 4.5).toFixed(1)}px`);
+            }
+            layer.appendChild(el);
+        }
+
+        // Papá Noel con trineo y renos, cruzando la pantalla en diagonal.
+        const sleigh = document.createElement('div');
+        sleigh.className = 'ch-sleigh-fly';
+        const sparkles = [];
+        for (let i = 0; i < 12; i++) {
+            const left = -30 + Math.random() * 32;
+            const top = 24 + Math.random() * 62;
+            const duration = 1.3 + Math.random() * 1.8;
+            const delay = -Math.random() * 2.2;
+            if (i % 3 === 0) {
+                sparkles.push(
+                    `<span class="ch-star" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%;` +
+                    `--dur:${duration.toFixed(2)}s;--delay:${delay.toFixed(2)}s">✦</span>`
+                );
+            } else {
+                const size = 2.5 + Math.random() * 4.5;
+                sparkles.push(
+                    `<span class="ch-sparkle" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%;` +
+                    `width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;` +
+                    `--dur:${duration.toFixed(2)}s;--delay:${delay.toFixed(2)}s"></span>`
+                );
+            }
+        }
+        sleigh.innerHTML =
+            `<div class="ch-sleigh-bob">` +
+            `<div class="ch-sleigh"></div>${sparkles.join('')}` +
+            `</div>`;
+        layer.appendChild(sleigh);
+
+        document.body.appendChild(layer);
     },
 
     // Registrar service worker y suscribir push
