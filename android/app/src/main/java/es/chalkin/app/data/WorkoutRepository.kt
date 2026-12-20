@@ -1,5 +1,9 @@
 package es.chalkin.app.data
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import dagger.hilt.android.qualifiers.ApplicationContext
 import es.chalkin.app.data.local.WorkoutDao
 import es.chalkin.app.data.local.WorkoutEntity
 import es.chalkin.app.data.remote.ChalkinApi
@@ -12,6 +16,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -21,6 +26,7 @@ class WorkoutRepository @Inject constructor(
     private val api: ChalkinApi,
     private val dao: WorkoutDao,
     private val json: Json,
+    @ApplicationContext private val context: Context,
 ) {
     val workouts: Flow<List<WorkoutEntity>> = dao.observeWorkouts()
 
@@ -31,6 +37,10 @@ class WorkoutRepository @Inject constructor(
     fun blocks(entity: WorkoutEntity): List<WorkoutBlockDto> = runCatching {
         json.decodeFromString<List<WorkoutBlockDto>>(entity.blocksJson)
     }.getOrDefault(emptyList())
+
+    suspend fun hasLocalWorkouts(): Boolean = withContext(Dispatchers.IO) {
+        dao.workoutsOnce().isNotEmpty()
+    }
 
     suspend fun refresh(): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
@@ -46,7 +56,25 @@ class WorkoutRepository @Inject constructor(
     }
 
     suspend fun dto(id: Int): WorkoutDto? = withContext(Dispatchers.IO) {
-        remote(id) ?: entity(id)?.let { toDto(it) }
+        val local = entity(id)?.let { toDto(it) }
+        if (hasInternet()) {
+            // When online, use the server copy (latest template), but do not
+            // block the timer for long if the connection is flaky.
+            val fresh = withTimeoutOrNull(2_500) { remote(id) }
+            if (fresh != null) {
+                dao.upsert(listOf(fresh.toEntity()))
+                return@withContext fresh
+            }
+        }
+        local ?: withTimeoutOrNull(5_000) { remote(id) }
+    }
+
+    private fun hasInternet(): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     fun toDto(entity: WorkoutEntity): WorkoutDto = WorkoutDto(
