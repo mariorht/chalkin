@@ -43,8 +43,16 @@ class WorkoutsViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            repository.refresh()
-                .onFailure { _error.value = it.message ?: "No se pudieron cargar los entrenamientos." }
+            val result = repository.refresh()
+            if (result.isFailure) {
+                // Offline is fine as long as the local cache can be used.
+                if (!repository.hasLocalWorkouts()) {
+                    _error.value = result.exceptionOrNull()?.message
+                        ?: "No se pudieron cargar los entrenamientos."
+                }
+            } else {
+                _error.value = null
+            }
         }
     }
 

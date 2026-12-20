@@ -28,8 +28,10 @@ class WorkoutPickerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.refresh().onFailure {
-                _error.value = it.message ?: "No se pudieron cargar los entrenamientos."
+            val result = repository.refresh()
+            if (result.isFailure && !repository.hasLocalWorkouts()) {
+                _error.value = result.exceptionOrNull()?.message
+                    ?: "No se pudieron cargar los entrenamientos."
             }
         }
     }

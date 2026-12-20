@@ -32,6 +32,10 @@ class WorkoutRepository @Inject constructor(
         json.decodeFromString<List<WorkoutBlockDto>>(entity.blocksJson)
     }.getOrDefault(emptyList())
 
+    suspend fun hasLocalWorkouts(): Boolean = withContext(Dispatchers.IO) {
+        dao.workoutsOnce().isNotEmpty()
+    }
+
     suspend fun refresh(): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val remote = api.workouts()
@@ -46,7 +50,9 @@ class WorkoutRepository @Inject constructor(
     }
 
     suspend fun dto(id: Int): WorkoutDto? = withContext(Dispatchers.IO) {
-        remote(id) ?: entity(id)?.let { toDto(it) }
+        // Prefer the Room copy so starting a workout never waits for (or
+        // depends on) the network. Refresh keeps the cache up to date.
+        entity(id)?.let { toDto(it) } ?: remote(id)
     }
 
     fun toDto(entity: WorkoutEntity): WorkoutDto = WorkoutDto(
