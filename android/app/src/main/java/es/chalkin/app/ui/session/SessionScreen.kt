@@ -302,7 +302,7 @@ fun SessionScreen(
                             Modifier.weight(1f),
                         )
                         SessionStat(flashes.toString(), "Flashes", Modifier.weight(1f))
-                        SessionStat(sends.toString(), "Sends", Modifier.weight(1f))
+                        SessionStat(sends.toString(), "Encadenados", Modifier.weight(1f))
                         SessionStat(maxGrade, "Máx bloque", Modifier.weight(1f))
                     }
                     if (mixed) {
@@ -1035,7 +1035,7 @@ private fun StatusSelector(
     ) {
         listOf(
             Triple(AscentStatus.FLASH, "Flash", Icons.Default.Bolt),
-            Triple(AscentStatus.SEND, "Send", Icons.Default.Check),
+            Triple(AscentStatus.SEND, "Encadenado", Icons.Default.Check),
             Triple(AscentStatus.REPEAT, "Repetición", Icons.Default.Refresh),
             Triple(AscentStatus.PROJECT, "Proyecto", Icons.Default.Flag),
         ).forEach { (status, label, icon) ->
@@ -1256,7 +1256,7 @@ private fun boardLabel(boardType: String?): String = when (boardType) {
 
 private fun statusLabel(status: String): String = when (status) {
     AscentStatus.FLASH -> "Flash"
-    AscentStatus.SEND -> "Send"
+    AscentStatus.SEND -> "Encadenado"
     AscentStatus.REPEAT -> "Repetición"
     AscentStatus.PROJECT -> "Proyecto"
     else -> "Intento"

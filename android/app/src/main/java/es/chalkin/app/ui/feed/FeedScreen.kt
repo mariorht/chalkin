@@ -306,7 +306,7 @@ fun FeedRow(
                 if (item.ropeAscents + item.boardAscents > 0) "REGISTROS" else "BLOQUES",
             )
             FeedStat(item.flashes.toString(), "FLASHES")
-            FeedStat(item.sends.toString(), "SENDS")
+            FeedStat(item.sends.toString(), "ENCADENADOS")
             FeedStat(item.maxGradeLabel ?: "—", "MÁX.\nGRADO")
         }
         if (item.ropeAscents + item.boardAscents > 0) {

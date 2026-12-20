@@ -719,7 +719,7 @@ private fun StylePage(data: WrappedDto) {
                 ) {
                     LegendDot(ChalkinOrange, "${status.flash} flash")
                     Spacer(Modifier.width(14.dp))
-                    LegendDot(ChalkinSuccess, "${status.send} send")
+                    LegendDot(ChalkinSuccess, "${status.send} encadenados")
                     Spacer(Modifier.width(14.dp))
                     LegendDot(ChalkinTeal, "${status.repeat} rep")
                     Spacer(Modifier.width(14.dp))

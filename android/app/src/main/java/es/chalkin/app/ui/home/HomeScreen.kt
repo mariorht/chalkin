@@ -158,7 +158,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 StatCard(
                     icon = Icons.Default.LocalFireDepartment,
-                    label = "SENDS ESTA SEMANA",
+                    label = "ENCADENADOS ESTA SEMANA",
                     value = state.sendsThisWeek.toString(),
                     highlight = true,
                     modifier = Modifier.weight(1f),

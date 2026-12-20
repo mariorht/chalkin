@@ -115,7 +115,7 @@ fun LoginScreen(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Inicia sesión para trackear tus sends",
+                    text = "Inicia sesión para registrar tus encadenados",
                     style = MaterialTheme.typography.bodyMedium,
                     color = ChalkinMuted,
                     textAlign = TextAlign.Center,

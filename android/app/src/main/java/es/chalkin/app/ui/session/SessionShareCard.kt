@@ -223,7 +223,7 @@ private fun buildSessionCard(
         listOf(
             "BLOQUES" to blocks.toString(),
             "FLASHES" to flashes.toString(),
-            "SENDS" to sends.toString(),
+            "ENCADENADOS" to sends.toString(),
             "MÁX." to maxGrade,
         )
     }

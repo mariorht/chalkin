@@ -163,7 +163,7 @@ fun RemoteSessionScreen(
         Row(Modifier.fillMaxWidth()) {
             RemoteStat(session.ascents.size.toString(), "Bloques", Modifier.weight(1f))
             RemoteStat(flashes.toString(), "Flashes", Modifier.weight(1f))
-            RemoteStat(sends.toString(), "Sends", Modifier.weight(1f))
+            RemoteStat(sends.toString(), "Encadenados", Modifier.weight(1f))
             RemoteStat(maxGrade, "Máx grado", Modifier.weight(1f))
         }
         Spacer(Modifier.height(22.dp))
@@ -317,7 +317,7 @@ private fun BlockRowRemote(ascent: AscentDetailDto, grade: GradeDto?) {
 
 private fun statusLabel(status: String): String = when (status) {
     "flash" -> "Flash"
-    "send" -> "Send"
+    "send" -> "Encadenado"
     "repeat" -> "Repetición"
     "project" -> "Proyecto"
     else -> "Intento"
