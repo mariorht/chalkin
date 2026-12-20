@@ -338,7 +338,7 @@ const AppShell = {
                 animation: ch-sleigh-bob 2s ease-in-out infinite alternate;
                 will-change: transform;
                 filter: drop-shadow(0 5px 4px rgba(15, 23, 42, .34))
-                        drop-shadow(0 0 12px rgba(255, 200, 110, .55));
+                        drop-shadow(0 0 12px rgba(255, 140, 70, .58));
             }
             @keyframes ch-sleigh-bob {
                 from { transform: translateY(-4px) rotate(-9deg); }
@@ -349,10 +349,10 @@ const AppShell = {
                 inset: 0;
                 background: linear-gradient(
                     132deg,
-                    #FFF3CC 0%,
-                    #FFD06A 32%,
-                    #F4A033 66%,
-                    #C56A10 100%
+                    #FFBE7A 0%,
+                    #FF8B3D 32%,
+                    #FF6B35 66%,
+                    #BD4510 100%
                 );
                 -webkit-mask: url('/static/img/santa-sleigh.svg') center / contain no-repeat;
                 mask: url('/static/img/santa-sleigh.svg') center / contain no-repeat;
@@ -364,14 +364,14 @@ const AppShell = {
             }
             #christmas-overlay .ch-sparkle {
                 border-radius: 50%;
-                background: #FFE4A7;
-                box-shadow: 0 0 7px rgba(255, 210, 120, .95);
+                background: #FFD08A;
+                box-shadow: 0 0 7px rgba(255, 140, 60, .95);
             }
             #christmas-overlay .ch-star {
-                color: #FFE4A7;
+                color: #FFD08A;
                 font-size: 12px;
                 line-height: 1;
-                text-shadow: 0 0 8px rgba(255, 205, 120, .95);
+                text-shadow: 0 0 8px rgba(255, 140, 60, .95);
             }
             @keyframes ch-twinkle {
                 from { opacity: .25; transform: scale(.75); }
