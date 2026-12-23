@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logros - Chalkin</title>
+
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/logoChalkin_invertido_16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/logoChalkin_invertido_32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/logoChalkin_invertido_180.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#FF6B35">
+
+    <link rel="stylesheet" href="/static/css/app-shell.css">
+    <link rel="stylesheet" href="/static/css/cards.css">
+    <style>
+        .ach-container {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 1.25rem 1.25rem 2.5rem;
+        }
+        .ach-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+        }
+        .ach-back:hover { color: var(--primary); }
+        .ach-hero {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: var(--hairline);
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .ach-hero h1 {
+            font-size: 1.65rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            color: var(--ink);
+            margin: 0;
+        }
+        .ach-hero-sub {
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-top: 0.2rem;
+        }
+        .ach-counter {
+            text-align: right;
+        }
+        .ach-counter-num {
+            font-size: 2rem;
+            font-weight: 800;
+            line-height: 1;
+            color: var(--ink);
+            letter-spacing: -0.03em;
+        }
+        .ach-counter-num span {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--muted);
+        }
+        .ach-counter-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+            font-weight: 700;
+            margin-top: 0.25rem;
+        }
+        .ach-bar-track {
+            height: 6px;
+            background: #F0F0F0;
+            margin-bottom: 1.25rem;
+            overflow: hidden;
+        }
+        .ach-bar-fill {
+            height: 100%;
+            background: var(--primary);
+            transition: width 0.3s ease;
+        }
+        .ach-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+        .ach-status-tabs {
+            display: flex;
+            gap: 1.25rem;
+            border-bottom: var(--hairline);
+        }
+        .ach-status-btn {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 0.5rem 0;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--muted);
+            cursor: pointer;
+        }
+        .ach-status-btn.active {
+            color: var(--ink);
+            border-bottom-color: var(--primary);
+        }
+        .ach-cat-strip {
+            display: flex;
+            gap: 0.5rem;
+            overflow-x: auto;
+            padding-bottom: 0.25rem;
+            scrollbar-width: none;
+        }
+        .ach-cat-strip::-webkit-scrollbar { display: none; }
+        .ach-cat-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.4rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .ach-cat-chip.active {
+            border-color: var(--ink);
+            color: var(--ink);
+            background: #F7F7F7;
+        }
+        .ach-cat-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex: 0 0 auto;
+        }
+        .ach-group {
+            margin-bottom: 2rem;
+        }
+        .ach-group-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+            border-bottom: var(--hairline);
+        }
+        .ach-group-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: var(--ink);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .ach-group-count {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--muted);
+        }
+        .ach-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+            gap: 1.25rem 0.85rem;
+        }
+        .ach-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            background: transparent;
+            border: none;
+            padding: 0.25rem;
+            cursor: pointer;
+            color: inherit;
+            font-family: inherit;
+            transition: transform 0.15s ease;
+        }
+        .ach-item:hover { transform: translateY(-2px); }
+        .ach-item-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--ink);
+            margin-top: 0.45rem;
+            line-height: 1.2;
+        }
+        .ach-item.is-locked .ach-item-title {
+            color: var(--muted);
+        }
+        .ach-item-meta {
+            font-size: 0.7rem;
+            color: var(--muted);
+            margin-top: 0.2rem;
+            line-height: 1.25;
+        }
+        /* Detail modal */
+        .ach-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 11, 18, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 1rem;
+        }
+        .ach-modal-backdrop.open { display: flex; }
+        .ach-modal {
+            width: 100%;
+            max-width: 400px;
+            background: #FFFFFF;
+            border-radius: 14px;
+            padding: 1.5rem;
+            max-height: 88vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        .ach-modal-close {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 1.4rem;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .ach-modal-close:hover { background: #F3F4F6; color: var(--ink); }
+        .ach-modal-top {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 0.4rem;
+            padding-bottom: 1rem;
+            border-bottom: var(--hairline);
+        }
+        .ach-modal-cat {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+        }
+        .ach-modal-title {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--ink);
+            margin-top: 0.2rem;
+        }
+        .ach-modal-desc {
+            font-size: 0.86rem;
+            color: var(--muted);
+            line-height: 1.4;
+        }
+        .ach-modal-progress {
+            margin: 1rem 0;
+        }
+        .ach-modal-progress-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 0.35rem;
+        }
+        .ach-tiers-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            margin-top: 0.75rem;
+        }
+        .ach-tier-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: var(--hairline);
+            font-size: 0.82rem;
+        }
+        .ach-tier-row:last-child { border-bottom: none; }
+        .ach-tier-name {
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .ach-tier-row.locked .ach-tier-name { color: var(--muted); font-weight: 600; }
+        .ach-tier-date {
+            font-size: 0.76rem;
+            color: var(--muted);
+            font-weight: 600;
+        }
+        .ach-tier-row.unlocked .ach-tier-date { color: var(--primary); }
+    </style>
+    <link rel="stylesheet" href="/static/css/flat.css">
+</head>
+<body class="has-app-shell">
+    <div class="ach-container">
+        <a id="backLink" class="ach-back" href="/dashboard">← Volver al perfil</a>
+        <div id="achRoot">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <p>Cargando logros...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="achModalBackdrop" class="ach-modal-backdrop" role="dialog" aria-modal="true">
+        <div class="ach-modal">
+            <button type="button" class="ach-modal-close" id="achModalClose" aria-label="Cerrar">×</button>
+            <div id="achModalBody"></div>
+        </div>
+    </div>
+
+    <script src="/static/js/app-shell.js"></script>
+    <script src="/static/js/medals.js"></script>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const requestedUserId = params.get('user_id');
+        const requestedKey = params.get('key');
+
+        let payload = null;
+        let statusFilter = 'all'; // all | unlocked | locked
+        let categoryFilter = 'all';
+
+        (async function () {
+            const ok = await AppShell.init({ activePage: 'profile' });
+            if (!ok) return;
+
+            const selfId = AppShell.user && AppShell.user.id;
+            const targetId = requestedUserId ? Number(requestedUserId) : selfId;
+            const isOwn = !requestedUserId || (selfId && Number(requestedUserId) === selfId);
+
+            const backLink = document.getElementById('backLink');
+            if (targetId) {
+                backLink.href = `/users?id=${targetId}`;
+            }
+
+            const endpoint = isOwn
+                ? '/api/achievements/me'
+                : `/api/achievements/users/${encodeURIComponent(requestedUserId)}`;
+
+            try {
+                const res = await fetch(endpoint);
+                if (res.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                if (res.status === 403) {
+                    document.getElementById('achRoot').innerHTML = `
+                        <div class="empty-state">
+                            <h2>Logros privados</h2>
+                            <p>Solo los amigos pueden ver los logros de este perfil.</p>
+                        </div>`;
+                    return;
+                }
+                if (!res.ok) throw new Error('Error al cargar los logros');
+                payload = await res.json();
+                renderPage(isOwn);
+                if (requestedKey) {
+                    const match = payload.achievements.find((a) => a.key === requestedKey);
+                    if (match) openModal(match);
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('achRoot').innerHTML = `
+                    <div class="empty-state">
+                        <h2>No se pudieron cargar los logros</h2>
+                        <p>Inténtalo de nuevo en unos instantes.</p>
+                    </div>`;
+            }
+        })();
+
+        function renderPage(isOwn) {
+            const pct = payload.total_count > 0
+                ? Math.round((payload.unlocked_count / payload.total_count) * 100)
+                : 0;
+            const heading = isOwn ? 'Mis logros' : `Logros de ${escapeHtml(payload.username)}`;
+
+            const catById = {};
+            payload.categories.forEach((c) => { catById[c.id] = c; });
+
+            const filtered = payload.achievements.filter((a) => {
+                if (statusFilter === 'unlocked' && a.unlocked_tier === 0) return false;
+                if (statusFilter === 'locked' && a.unlocked_tier > 0) return false;
+                if (categoryFilter !== 'all' && a.category !== categoryFilter) return false;
+                return true;
+            });
+
+            const grouped = [];
+            payload.categories.forEach((cat) => {
+                const list = filtered.filter((a) => a.category === cat.id);
+                if (list.length > 0) grouped.push({ cat, list });
+            });
+
+            document.getElementById('achRoot').innerHTML = `
+                <div class="ach-hero">
+                    <div>
+                        <h1>${heading}</h1>
+                        <div class="ach-hero-sub">${pct}% de medallas · ${payload.unlocked_tiers_count} de ${payload.total_tiers_count} niveles</div>
+                    </div>
+                    <div class="ach-counter">
+                        <div class="ach-counter-num">${payload.unlocked_count}<span> / ${payload.total_count}</span></div>
+                        <div class="ach-counter-label">Medallas</div>
+                    </div>
+                </div>
+                <div class="ach-bar-track"><div class="ach-bar-fill" style="width:${pct}%"></div></div>
+
+                <div class="ach-controls">
+                    <div class="ach-status-tabs">
+                        <button class="ach-status-btn ${statusFilter === 'all' ? 'active' : ''}" data-status="all">Todos (${payload.total_count})</button>
+                        <button class="ach-status-btn ${statusFilter === 'unlocked' ? 'active' : ''}" data-status="unlocked">Conseguidos (${payload.unlocked_count})</button>
+                        <button class="ach-status-btn ${statusFilter === 'locked' ? 'active' : ''}" data-status="locked">Pendientes (${payload.total_count - payload.unlocked_count})</button>
+                    </div>
+                    <div class="ach-cat-strip">
+                        <button class="ach-cat-chip ${categoryFilter === 'all' ? 'active' : ''}" data-cat="all">Todas</button>
+                        ${payload.categories.map((c) => `
+                            <button class="ach-cat-chip ${categoryFilter === c.id ? 'active' : ''}" data-cat="${escapeHtml(c.id)}">
+                                <span class="ach-cat-dot" style="background:${escapeHtml(c.color)}"></span>
+                                ${escapeHtml(c.name)} (${c.unlocked_count}/${c.total_count})
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                ${grouped.length === 0 ? `
+                    <div class="empty-state"><p>No hay logros en este filtro.</p></div>
+                ` : grouped.map(({ cat, list }) => `
+                    <section class="ach-group">
+                        <div class="ach-group-head">
+                            <div class="ach-group-title">
+                                <span class="ach-cat-dot" style="background:${escapeHtml(cat.color)}"></span>
+                                ${escapeHtml(cat.name)}
+                            </div>
+                            <span class="ach-group-count">${cat.unlocked_count} / ${cat.total_count}</span>
+                        </div>
+                        <div class="ach-grid">
+                            ${list.map((a) => {
+                                const unlocked = a.unlocked_tier > 0;
+                                const meta = unlocked
+                                    ? escapeHtml(Medals.formatDate(a.unlocked_at))
+                                    : escapeHtml(a.progress_text);
+                                return `
+                                    <button type="button" class="ach-item ${unlocked ? '' : 'is-locked'}" data-ach-key="${escapeHtml(a.key)}">
+                                        ${Medals.renderSvg(a, 82)}
+                                        <span class="ach-item-title">${escapeHtml(a.title)}</span>
+                                        <span class="ach-item-meta">${meta}</span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </section>
+                `).join('')}
+            `;
+
+            document.querySelectorAll('.ach-status-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    statusFilter = btn.dataset.status;
+                    renderPage(isOwn);
+                });
+            });
+            document.querySelectorAll('.ach-cat-chip').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    categoryFilter = btn.dataset.cat;
+                    renderPage(isOwn);
+                });
+            });
+            document.querySelectorAll('[data-ach-key]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const item = payload.achievements.find((a) => a.key === btn.dataset.achKey);
+                    if (item) openModal(item);
+                });
+            });
+        }
+
+        function openModal(item) {
+            const cat = payload.categories.find((c) => c.id === item.category);
+            const catName = cat ? cat.name : item.category;
+            const pct = Math.round((item.progress_ratio || 0) * 100);
+            const tierLabels = ['Nivel I · Caliza', 'Nivel II · Terracota', 'Nivel III · Ámbar', 'Nivel IV · Obsidiana'];
+
+            document.getElementById('achModalBody').innerHTML = `
+                <div class="ach-modal-top">
+                    <span class="ach-modal-cat" style="color:${escapeHtml(item.color)}">${escapeHtml(catName)}</span>
+                    ${Medals.renderSvg(item, 136)}
+                    <div class="ach-modal-title">${escapeHtml(item.title)}</div>
+                    <div class="ach-modal-desc">${escapeHtml(item.description)}</div>
+                </div>
+                <div class="ach-modal-progress">
+                    <div class="ach-modal-progress-row">
+                        <span>${escapeHtml(Medals.tierLabel(item.display_tier))}</span>
+                        <span>${escapeHtml(item.progress_text)}</span>
+                    </div>
+                    <div class="ach-bar-track" style="margin-bottom:0;"><div class="ach-bar-fill" style="width:${pct}%;background:${escapeHtml(item.color)}"></div></div>
+                </div>
+                <div class="ach-tiers-list">
+                    ${item.tiers.map((t) => {
+                        const name = item.kind === 'single'
+                            ? 'Hito único'
+                            : `${tierLabels[t.tier - 1] || ('Nivel ' + t.tier)}${t.pill ? ' · ' + escapeHtml(t.pill) : ''}`;
+                        const dateStr = t.unlocked ? escapeHtml(Medals.formatDate(t.unlocked_at)) : 'Pendiente';
+                        return `
+                            <div class="ach-tier-row ${t.unlocked ? 'unlocked' : 'locked'}">
+                                <span class="ach-tier-name">${name}</span>
+                                <span class="ach-tier-date">${dateStr}</span>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            document.getElementById('achModalBackdrop').classList.add('open');
+        }
+
+        function closeModal() {
+            document.getElementById('achModalBackdrop').classList.remove('open');
+        }
+        document.getElementById('achModalClose').addEventListener('click', closeModal);
+        document.getElementById('achModalBackdrop').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeModal();
+        });
+    </script>
+</body>
+</html>

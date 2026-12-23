@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import es.chalkin.app.data.AuthRepository
 import es.chalkin.app.data.SessionRepository
+import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.MarkSeenRequestDto
+import es.chalkin.app.data.remote.UnseenAchievementDto
 import es.chalkin.app.sync.SyncScheduler
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,7 @@ data class AppUiState(
     val username: String? = null,
     val profilePicture: String? = null,
     val bootstrapping: Boolean = false,
+    val unseenUnlocks: List<UnseenAchievementDto> = emptyList(),
 )
 
 @HiltViewModel
@@ -23,6 +27,7 @@ class AppViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val sessionRepository: SessionRepository,
     private val syncScheduler: SyncScheduler,
+    private val api: ChalkinApi,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(
         AppUiState(
@@ -33,6 +38,9 @@ class AppViewModel @Inject constructor(
     )
     val ui = _ui.asStateFlow()
 
+    private var lastPendingCount: Int = 0
+    private var checkingUnseen: Boolean = false
+
     init {
         // Sessions created before refresh tokens existed cannot be renewed:
         // force a single sign-in after the migration.
@@ -42,6 +50,17 @@ class AppViewModel @Inject constructor(
             _ui.value = AppUiState(loggedIn = false)
         } else if (_ui.value.loggedIn) {
             bootstrap()
+        }
+
+        // Whenever an offline session finishes syncing (pending drops to 0),
+        // immediately check if the server unlocked any new achievements.
+        viewModelScope.launch {
+            sessionRepository.pendingCount.collect { count ->
+                if (_ui.value.loggedIn && lastPendingCount > 0 && count == 0) {
+                    checkUnseenAchievements()
+                }
+                lastPendingCount = count
+            }
         }
     }
 
@@ -78,6 +97,7 @@ class AppViewModel @Inject constructor(
                 username = authRepository.username(),
                 profilePicture = authRepository.profilePicture(),
             )
+            checkUnseenAchievements()
         }
     }
 
@@ -93,6 +113,31 @@ class AppViewModel @Inject constructor(
                 username = authRepository.username(),
                 profilePicture = authRepository.profilePicture(),
             )
+            checkUnseenAchievements()
+        }
+    }
+
+    fun checkUnseenAchievements() {
+        if (!_ui.value.loggedIn || checkingUnseen || _ui.value.unseenUnlocks.isNotEmpty()) return
+        checkingUnseen = true
+        viewModelScope.launch {
+            try {
+                val res = runCatching { api.unseenAchievements() }.getOrNull()
+                if (res != null && res.unlocks.isNotEmpty()) {
+                    _ui.value = _ui.value.copy(unseenUnlocks = res.unlocks)
+                }
+            } finally {
+                checkingUnseen = false
+            }
+        }
+    }
+
+    fun dismissUnseenAchievements() {
+        val ids = _ui.value.unseenUnlocks.map { it.id }
+        _ui.value = _ui.value.copy(unseenUnlocks = emptyList())
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            runCatching { api.markAchievementsSeen(MarkSeenRequestDto(ids = ids)) }
         }
     }
 }

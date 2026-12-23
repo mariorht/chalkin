@@ -24,6 +24,7 @@ from app.models.sense_rep import SenseRep
 from app.schemas.sense_rep import SenseRepCreate, SenseRepResponse
 from app.services.ascent_scope import normalize_ascent_scope
 from app.services.workout_access import normalize_exercise_workout
+from app.services.achievements import safe_sync_user_achievements
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
@@ -292,6 +293,7 @@ def create_session(
     db.add(session)
     db.commit()
     db.refresh(session)
+    safe_sync_user_achievements(db, current_user.id, scope="session")
     
     return enrich_session(session, db)
 
@@ -601,6 +603,7 @@ def add_ascent(
     db.add(ascent)
     db.commit()
     db.refresh(ascent)
+    safe_sync_user_achievements(db, current_user.id, scope="ascent")
     
     return ascent
 
@@ -684,6 +687,7 @@ def add_exercise_to_session(
     db.add(db_exercise)
     db.commit()
     db.refresh(db_exercise)
+    safe_sync_user_achievements(db, current_user.id, scope="exercise")
     
     return db_exercise
 
@@ -873,6 +877,8 @@ def add_sense_reps(
     db.commit()
     for rep in created:
         db.refresh(rep)
+    if created:
+        safe_sync_user_achievements(db, current_user.id, scope="sense")
 
     return created
 

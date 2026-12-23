@@ -186,7 +186,49 @@
             display: block;
             margin-bottom: 12px;
         }
+        .achievements-preview {
+            margin: 0 0 1.5rem;
+            padding: 0 0 1.25rem;
+            border-bottom: var(--hairline);
+        }
+        .achievements-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.5rem;
+            margin-top: 0.85rem;
+        }
+        .ach-preview-tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            text-decoration: none;
+            color: inherit;
+            min-width: 0;
+        }
+        .ach-preview-tile svg {
+            max-width: 100%;
+            height: auto;
+        }
+        .ach-preview-title {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--ink);
+            margin-top: 0.35rem;
+            line-height: 1.2;
+        }
+        .ach-preview-date {
+            font-size: 0.66rem;
+            color: var(--muted);
+            margin-top: 0.1rem;
+        }
         @media (max-width: 480px) {
+            .achievements-preview-grid {
+                gap: 0.35rem;
+            }
+            .ach-preview-tile svg {
+                width: 58px;
+            }
             .stats-grid {
                 grid-template-columns: repeat(2, 1fr);
                 gap: 0.5rem;
@@ -214,6 +256,7 @@
 
     <script src="/static/js/app-shell.js"></script>
     <script src="/static/js/utils.js"></script>
+    <script src="/static/js/medals.js"></script>
     <script>
         // Get user ID from URL
         const urlParams = new URLSearchParams(window.location.search);
@@ -313,6 +356,42 @@
                 }
                 
                 const profile = await res.json();
+                const isOwn = AppShell.user && profile.id === AppShell.user.id;
+                const canSeeAchievements = isOwn || profile.friendship_status === 'accepted';
+                let achievementsData = null;
+                if (canSeeAchievements) {
+                    try {
+                        const achUrl = isOwn ? `${API_URL}/achievements/me` : `${API_URL}/achievements/users/${profile.id}`;
+                        const achRes = await fetch(achUrl, { headers: getHeaders() });
+                        if (achRes.ok) {
+                            achievementsData = await achRes.json();
+                        }
+                    } catch (e) {
+                        console.warn('Could not load achievements preview', e);
+                    }
+                }
+                const achHref = isOwn ? '/achievements' : `/achievements?user_id=${profile.id}`;
+                const achievementsHtml = achievementsData ? `
+                    <div class="achievements-preview">
+                        <div class="section-head">
+                            <div class="section-title">Logros <span style="color:var(--muted);font-weight:600;font-size:0.9rem;">${achievementsData.unlocked_count}/${achievementsData.total_count}</span></div>
+                            <a class="see-all-link" href="${achHref}">Ver todos</a>
+                        </div>
+                        ${achievementsData.recent_unlocks.length > 0 ? `
+                            <div class="achievements-preview-grid">
+                                ${achievementsData.recent_unlocks.slice(0, 4).map(a => `
+                                    <a class="ach-preview-tile" href="${achHref}${achHref.includes('?') ? '&' : '?'}key=${encodeURIComponent(a.key)}">
+                                        ${Medals.renderSvg(a, 68)}
+                                        <span class="ach-preview-title">${escapeHtml(a.title)}</span>
+                                        <span class="ach-preview-date">${escapeHtml(Medals.formatDate(a.unlocked_at))}</span>
+                                    </a>
+                                `).join('')}
+                            </div>
+                        ` : `
+                            <p style="color:var(--muted);font-size:0.85rem;">Todavía no hay logros desbloqueados.</p>
+                        `}
+                    </div>
+                ` : '';
                 
                 document.getElementById('profileContent').innerHTML = `
                     <div class="profile-header">
@@ -334,6 +413,8 @@
                             </div>
                         </div>
                     </div>
+                    
+                    ${achievementsHtml}
                     
                     ${profile.recent_sessions.length > 0 ? `
                         <div class="section-head">

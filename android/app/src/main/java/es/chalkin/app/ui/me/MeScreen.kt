@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import es.chalkin.app.BuildConfig
 import es.chalkin.app.data.remote.FeedItemDto
+import es.chalkin.app.ui.achievements.AchievementsPreviewSection
 import es.chalkin.app.ui.components.GradientAvatar
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionKicker
@@ -66,6 +67,7 @@ fun MeScreen(
     onEditProfile: () -> Unit,
     onOpenAdmin: () -> Unit,
     onOpenSession: (Long) -> Unit,
+    onOpenAchievements: (String?) -> Unit,
     viewModel: MeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -167,6 +169,17 @@ fun MeScreen(
                 Spacer(Modifier.width(6.dp))
                 Text("Administración", color = ChalkinOrange, fontWeight = FontWeight.Bold)
             }
+        }
+
+        state.achievements?.let { ach ->
+            Spacer(Modifier.height(18.dp))
+            AchievementsPreviewSection(
+                data = ach,
+                onSeeAll = { onOpenAchievements(null) },
+                onOpenMedal = { key -> onOpenAchievements(key) },
+            )
+            Spacer(Modifier.height(14.dp))
+            Hairline()
         }
 
         Spacer(Modifier.height(20.dp))

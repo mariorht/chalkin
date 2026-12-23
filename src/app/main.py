@@ -25,6 +25,7 @@ from app.routers.invitations import router as invitations_router
 from app.routers.admin import router as admin_router
 from app.routers.competitions import router as competitions_router
 from app.routers.workouts import router as workouts_router
+from app.routers.achievements import router as achievements_router
 
 # Create FastAPI app
 # La documentacion interactiva (Swagger/ReDoc/esquema OpenAPI) solo se expone
@@ -78,6 +79,7 @@ app.include_router(invitations_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 app.include_router(competitions_router, prefix="/api")
 app.include_router(workouts_router, prefix="/api")
+app.include_router(achievements_router, prefix="/api")
 
 # Set the correct paths for static files and templates
 base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -299,6 +301,12 @@ def serve_sense():
 def serve_user_profile():
     """Serve the user profile page."""
     return os.path.join(template_dir, "user-profile.html")
+
+
+@app.get("/achievements", response_class=FileResponse)
+def serve_achievements():
+    """Serve the user achievements / medals page."""
+    return os.path.join(template_dir, "achievements.html")
 
 
 @app.get("/workouts", response_class=FileResponse)

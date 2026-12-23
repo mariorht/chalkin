@@ -15,6 +15,7 @@ from app.models.password_reset import PasswordResetToken
 from app.models.sense_rep import SenseRep
 from app.models.competition import Competition, CompetitionPoint, CompetitionStatus
 from app.models.refresh_token import RefreshToken
+from app.models.achievement import UserAchievement
 
 __all__ = [
 	"User",
@@ -39,4 +40,5 @@ __all__ = [
 	"CompetitionPoint",
 	"CompetitionStatus",
 	"RefreshToken",
+	"UserAchievement",
 ]

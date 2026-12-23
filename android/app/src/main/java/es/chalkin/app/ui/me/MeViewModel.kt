@@ -7,6 +7,7 @@ import es.chalkin.app.data.AuthRepository
 import es.chalkin.app.data.SessionRepository
 import es.chalkin.app.data.SyncRepository
 import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.UserAchievementsDto
 import es.chalkin.app.data.remote.UserProfileDto
 import es.chalkin.app.sync.SyncScheduler
 import java.time.Year
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 data class MeUiState(
     val loading: Boolean = true,
     val profile: UserProfileDto? = null,
+    val achievements: UserAchievementsDto? = null,
     val localSessions: Int = 0,
     val localBlocks: Int = 0,
     val isAdmin: Boolean = false,
@@ -68,10 +70,12 @@ class MeViewModel @Inject constructor(
             }
             try {
                 val profile = api.userProfile(userId)
+                val achievements = runCatching { api.myAchievements() }.getOrNull()
                 val isAdmin = runCatching { api.adminMe() }.isSuccess
                 _ui.value = _ui.value.copy(
                     loading = false,
                     profile = profile,
+                    achievements = achievements,
                     isAdmin = isAdmin,
                     error = null,
                 )

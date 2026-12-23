@@ -27,6 +27,8 @@ from app.models.refresh_token import RefreshToken
 from app.models.friendship import Friendship
 from app.models.push_subscription import PushSubscription
 from app.models.strava_connection import StravaConnection
+from app.models.achievement import UserAchievement
+from app.services.achievements import safe_sync_user_achievements
 from app.schemas.user import (
     UserCreate,
     UserResponse,
@@ -448,6 +450,7 @@ def update_profile(
     
     db.commit()
     db.refresh(current_user)
+    safe_sync_user_achievements(db, current_user.id, scope="profile")
     
     return current_user
 
@@ -511,6 +514,7 @@ async def upload_profile_picture(
     current_user.profile_picture = f"/data/uploads/profiles/{filename}"
     db.commit()
     db.refresh(current_user)
+    safe_sync_user_achievements(db, current_user.id, scope="profile")
     
     return current_user
 
@@ -559,6 +563,7 @@ def delete_account(
     user_id = current_user.id
 
     db.query(RefreshToken).filter(RefreshToken.user_id == user_id).delete()
+    db.query(UserAchievement).filter(UserAchievement.user_id == user_id).delete()
     db.query(Friendship).filter(
         (Friendship.user_id == user_id) | (Friendship.friend_id == user_id)
     ).delete(synchronize_session=False)

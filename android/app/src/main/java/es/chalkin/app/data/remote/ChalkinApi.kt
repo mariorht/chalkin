@@ -271,5 +271,17 @@ interface ChalkinApi {
 
     @GET("api/stats/wrapped/summary")
     suspend fun wrappedSummary(@Query("year") year: Int? = null): WrappedSummaryDto
+
+    @GET("api/achievements/me")
+    suspend fun myAchievements(): UserAchievementsDto
+
+    @GET("api/achievements/users/{id}")
+    suspend fun userAchievements(@Path("id") id: Int): UserAchievementsDto
+
+    @GET("api/achievements/unseen")
+    suspend fun unseenAchievements(): UnseenAchievementsDto
+
+    @POST("api/achievements/mark-seen")
+    suspend fun markAchievementsSeen(@Body body: MarkSeenRequestDto = MarkSeenRequestDto())
 }
 

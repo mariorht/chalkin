@@ -65,6 +65,9 @@ const AppShell = {
         if (this.token) {
             this.refreshUser();
             this.loadFriendRequestsCount();
+            if (options.activePage !== 'wrapped' && window.location.pathname !== '/achievements') {
+                this.checkNewAchievements();
+            }
         }
 
         // Decoración de Halloween (29-31 de octubre), cada vez que se abre
@@ -749,6 +752,191 @@ const AppShell = {
                 link.classList.add('active');
             }
         });
+    },
+
+    // Cargar medals.js bajo demanda solo cuando haya logros sin ver
+    _ensureMedalsScript: function() {
+        if (window.Medals) return Promise.resolve();
+        if (this._medalsPromise) return this._medalsPromise;
+        this._medalsPromise = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = '/static/js/medals.js';
+            s.onload = () => resolve();
+            s.onerror = reject;
+            document.head.appendChild(s);
+        });
+        return this._medalsPromise;
+    },
+
+    // Comprobar logros recién desbloqueados y mostrar modal celebratorio
+    checkNewAchievements: async function() {
+        if (!this.token || this._checkingAchievements) return;
+        this._checkingAchievements = true;
+        try {
+            const res = await this.fetchWithAuth(`${this.API_URL}/achievements/unseen`);
+            if (!res || !res.ok) return;
+            const data = await res.json();
+            const unlocks = (data && data.unlocks) || [];
+            if (unlocks.length === 0) return;
+            await this._ensureMedalsScript();
+            this._showAchievementUnlockModal(unlocks);
+        } catch (e) {
+            console.warn('Error checking unseen achievements:', e);
+        } finally {
+            this._checkingAchievements = false;
+        }
+    },
+
+    _markAchievementsSeen: function(ids) {
+        return this.fetchWithAuth(`${this.API_URL}/achievements/mark-seen`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: ids || null }),
+        }).catch(() => {});
+    },
+
+    _showAchievementUnlockModal: function(unlocks) {
+        const existing = document.getElementById('chalkinAchUnlockBackdrop');
+        if (existing) existing.remove();
+
+        if (!document.getElementById('chalkinAchUnlockStyles')) {
+            const style = document.createElement('style');
+            style.id = 'chalkinAchUnlockStyles';
+            style.textContent = `
+                #chalkinAchUnlockBackdrop {
+                    position: fixed; inset: 0; z-index: 9500;
+                    background: rgba(11, 11, 18, 0.62);
+                    display: flex; align-items: center; justify-content: center;
+                    padding: 1rem;
+                }
+                .ch-unlock-card {
+                    width: 100%; max-width: 400px; max-height: 86vh;
+                    background: #FFFFFF; border-radius: 14px;
+                    padding: 1.5rem 1.35rem 1.25rem;
+                    display: flex; flex-direction: column; align-items: center;
+                    text-align: center; overflow: hidden;
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                }
+                .ch-unlock-kicker {
+                    font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em;
+                    text-transform: uppercase; color: #FF6B35; margin-bottom: 0.5rem;
+                }
+                .ch-unlock-title {
+                    font-size: 1.25rem; font-weight: 800; color: #16181D;
+                    letter-spacing: -0.02em; margin-top: 0.5rem;
+                }
+                .ch-unlock-tier {
+                    font-size: 0.75rem; font-weight: 700; color: #6B7280;
+                    margin-top: 0.15rem;
+                }
+                .ch-unlock-desc {
+                    font-size: 0.85rem; color: #6B7280; line-height: 1.4;
+                    margin-top: 0.4rem; max-width: 300px;
+                }
+                .ch-unlock-grid {
+                    display: grid; grid-template-columns: repeat(3, 1fr);
+                    gap: 0.85rem 0.5rem; width: 100%;
+                    overflow-y: auto; max-height: 46vh;
+                    margin-top: 1rem; padding: 0.5rem 0.15rem;
+                    border-top: 1px solid #ECECEC; border-bottom: 1px solid #ECECEC;
+                }
+                .ch-unlock-mini {
+                    display: flex; flex-direction: column; align-items: center;
+                    gap: 0.25rem; min-width: 0;
+                }
+                .ch-unlock-mini-title {
+                    font-size: 0.7rem; font-weight: 700; color: #16181D; line-height: 1.2;
+                }
+                .ch-unlock-actions {
+                    display: flex; gap: 0.6rem; width: 100%; margin-top: 1.15rem;
+                }
+                .ch-unlock-btn {
+                    flex: 1; padding: 0.7rem 0.9rem; border-radius: 8px;
+                    font-size: 0.85rem; font-weight: 700; cursor: pointer; border: none;
+                    text-decoration: none; text-align: center;
+                }
+                .ch-unlock-btn-primary { background: #FF6B35; color: #FFFFFF; }
+                .ch-unlock-btn-ghost { background: transparent; color: #16181D; border: 1px solid #ECECEC; }
+            `;
+            document.head.appendChild(style);
+        }
+
+        const allIds = unlocks.map(u => u.id);
+        const backdrop = document.createElement('div');
+        backdrop.id = 'chalkinAchUnlockBackdrop';
+        backdrop.setAttribute('role', 'dialog');
+        backdrop.setAttribute('aria-modal', 'true');
+
+        let idx = 0;
+        const isBatch = unlocks.length > 3;
+
+        const closeAndMark = (goToAchievements) => {
+            this._markAchievementsSeen(allIds);
+            backdrop.remove();
+            if (goToAchievements) {
+                window.location.href = '/achievements';
+            }
+        };
+
+        const renderContent = () => {
+            if (isBatch) {
+                backdrop.innerHTML = `
+                    <div class="ch-unlock-card">
+                        <div class="ch-unlock-kicker">Nuevos logros desbloqueados</div>
+                        <div class="ch-unlock-title" style="margin-top:0;">¡${unlocks.length} logros conseguidos!</div>
+                        <div class="ch-unlock-desc">Ya puedes consultar tus medallas y sus fechas en tu perfil.</div>
+                        <div class="ch-unlock-grid">
+                            ${unlocks.map(u => `
+                                <div class="ch-unlock-mini">
+                                    ${window.Medals.renderSvg(u, 64)}
+                                    <span class="ch-unlock-mini-title">${escapeHtml(u.title)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="ch-unlock-actions">
+                            <button type="button" class="ch-unlock-btn ch-unlock-btn-ghost" data-ch-close="1">Cerrar</button>
+                            <button type="button" class="ch-unlock-btn ch-unlock-btn-primary" data-ch-open="1">Ver mis logros</button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const u = unlocks[idx];
+                const hasMore = idx < unlocks.length - 1;
+                const kicker = unlocks.length > 1
+                    ? `Nuevo logro (${idx + 1}/${unlocks.length}) · ${escapeHtml(u.category_name)}`
+                    : `Nuevo logro · ${escapeHtml(u.category_name)}`;
+                backdrop.innerHTML = `
+                    <div class="ch-unlock-card">
+                        <div class="ch-unlock-kicker">${kicker}</div>
+                        ${window.Medals.renderSvg(u, 136)}
+                        <div class="ch-unlock-title">${escapeHtml(u.title)}</div>
+                        <div class="ch-unlock-tier">${escapeHtml(window.Medals.tierLabel(u.display_tier))} · ${escapeHtml(window.Medals.formatDate(u.unlocked_at))}</div>
+                        <div class="ch-unlock-desc">${escapeHtml(u.description)}</div>
+                        <div class="ch-unlock-actions">
+                            <button type="button" class="ch-unlock-btn ch-unlock-btn-ghost" data-ch-open="1">Ver logros</button>
+                            ${hasMore
+                                ? '<button type="button" class="ch-unlock-btn ch-unlock-btn-primary" data-ch-next="1">Siguiente</button>'
+                                : '<button type="button" class="ch-unlock-btn ch-unlock-btn-primary" data-ch-close="1">¡Genial!</button>'
+                            }
+                        </div>
+                    </div>
+                `;
+            }
+
+            const btnClose = backdrop.querySelector('[data-ch-close]');
+            const btnOpen = backdrop.querySelector('[data-ch-open]');
+            const btnNext = backdrop.querySelector('[data-ch-next]');
+            if (btnClose) btnClose.addEventListener('click', () => closeAndMark(false));
+            if (btnOpen) btnOpen.addEventListener('click', () => closeAndMark(true));
+            if (btnNext) btnNext.addEventListener('click', () => { idx += 1; renderContent(); });
+        };
+
+        backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) closeAndMark(false);
+        });
+
+        renderContent();
+        document.body.appendChild(backdrop);
     }
 };
 

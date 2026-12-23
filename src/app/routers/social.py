@@ -11,6 +11,7 @@ from app.core.deps import get_current_user
 from app.models.user import User
 from app.models.friendship import Friendship, FriendshipStatus
 from app.services.push import send_push_notification
+from app.services.achievements import safe_sync_user_achievements
 from app.models.session import Session as ClimbingSession
 from app.models.ascent import Ascent, AscentStatus
 from app.models.board import Discipline
@@ -167,6 +168,8 @@ def send_friend_request(
                 existing.status = FriendshipStatus.ACCEPTED
                 db.commit()
                 db.refresh(existing)
+                safe_sync_user_achievements(db, current_user.id, scope="social")
+                safe_sync_user_achievements(db, existing.user_id, scope="social")
 
                 # Notify sender that request was accepted
                 send_push_notification(
@@ -310,6 +313,8 @@ def accept_friend_request(
     friendship.status = FriendshipStatus.ACCEPTED
     db.commit()
     db.refresh(friendship)
+    safe_sync_user_achievements(db, current_user.id, scope="social")
+    safe_sync_user_achievements(db, friendship.user_id, scope="social")
     
     sender = db.query(User).filter(User.id == friendship.user_id).first()
 

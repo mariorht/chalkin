@@ -34,6 +34,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import es.chalkin.app.data.remote.UnseenAchievementDto
+import es.chalkin.app.ui.achievements.AchievementUnlockDialog
+import es.chalkin.app.ui.achievements.AchievementsScreen
 import es.chalkin.app.ui.admin.AdminScreen
 import es.chalkin.app.ui.auth.LoginScreen
 import es.chalkin.app.ui.competitions.CompetitionDetailScreen
@@ -75,6 +78,8 @@ fun ChalkinApp(
         MainNavigation(
             username = state.username,
             profilePicture = state.profilePicture,
+            unseenUnlocks = state.unseenUnlocks,
+            onDismissUnseenUnlocks = viewModel::dismissUnseenAchievements,
             onRefreshHeader = viewModel::refreshHeader,
             onLogout = viewModel::logout,
             deepLinkSessionId = deepLinkSessionId,
@@ -87,6 +92,8 @@ fun ChalkinApp(
 private fun MainNavigation(
     username: String?,
     profilePicture: String?,
+    unseenUnlocks: List<UnseenAchievementDto>,
+    onDismissUnseenUnlocks: () -> Unit,
     onRefreshHeader: () -> Unit,
     onLogout: () -> Unit,
     deepLinkSessionId: Int? = null,
@@ -183,6 +190,10 @@ private fun MainNavigation(
                     onEditProfile = { navController.navigate("profile-edit") },
                     onOpenAdmin = { navController.navigate("admin") },
                     onOpenSession = { id -> navController.navigate("session/$id") },
+                    onOpenAchievements = { key ->
+                        val target = if (key != null) "achievements/-1?key=$key" else "achievements/-1"
+                        navController.navigate(target)
+                    },
                 )
             }
             composable("feed") {
@@ -207,7 +218,23 @@ private fun MainNavigation(
                     onBack = { navController.popBackStack() },
                     onOpenSession = { id -> navController.navigate("remote-session/$id") },
                     onOpenSessions = { id -> navController.navigate("user-sessions/$id") },
+                    onOpenAchievements = { id, key ->
+                        val target = if (key != null) "achievements/$id?key=$key" else "achievements/$id"
+                        navController.navigate(target)
+                    },
                 )
+            }
+            composable(
+                route = "achievements/{userId}?key={key}",
+                arguments = listOf(
+                    navArgument("userId") { type = NavType.IntType },
+                    navArgument("key") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                ),
+            ) {
+                AchievementsScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = "user-sessions/{userId}",
@@ -346,6 +373,19 @@ private fun MainNavigation(
                 WrappedScreen(onClose = { navController.popBackStack() })
             }
         }
+    }
+
+    if (!fullScreen && !update.showDialog && unseenUnlocks.isNotEmpty() && route?.startsWith("achievements/") != true) {
+        AchievementUnlockDialog(
+            unlocks = unseenUnlocks,
+            onDismiss = onDismissUnseenUnlocks,
+            onOpenAchievements = {
+                onDismissUnseenUnlocks()
+                navController.navigate("achievements/-1") {
+                    launchSingleTop = true
+                }
+            },
+        )
     }
 
     val release = update.available

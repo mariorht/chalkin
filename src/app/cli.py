@@ -57,6 +57,20 @@ def list_admins() -> int:
         db.close()
 
 
+def backfill_achievements(mark_seen: bool = False) -> int:
+    from app.services.achievements import backfill_all_users
+
+    db = SessionLocal()
+    try:
+        summary = backfill_all_users(db, mark_seen=mark_seen)
+        print(f"Backfilled achievements for {len(summary)} user(s):")
+        for uid, count in summary.items():
+            print(f"  user_id={uid}: {count} unlocked tier(s)")
+        return 0
+    finally:
+        db.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Chalkin management CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -69,6 +83,16 @@ def main() -> int:
 
     sub.add_parser("list_admins", help="List all admins")
 
+    p_bf = sub.add_parser(
+        "backfill_achievements",
+        help="Retroactively compute and persist achievements for all users",
+    )
+    p_bf.add_argument(
+        "--mark-seen",
+        action="store_true",
+        help="Mark backfilled unlocks as already seen (no popup on next login)",
+    )
+
     args = parser.parse_args()
 
     if args.command == "make_admin":
@@ -77,6 +101,8 @@ def main() -> int:
         return make_admin(args.email, False)
     if args.command == "list_admins":
         return list_admins()
+    if args.command == "backfill_achievements":
+        return backfill_achievements(mark_seen=args.mark_seen)
 
     parser.print_help()
     return 1

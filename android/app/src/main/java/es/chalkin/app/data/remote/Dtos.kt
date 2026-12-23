@@ -918,3 +918,84 @@ data class ActivityCalendarDto(
     val year: Int = 0,
     val month: Int = 0,
 )
+
+@Serializable
+data class AchievementTierDto(
+    val tier: Int,
+    val threshold: Int,
+    val pill: String = "",
+    val unlocked: Boolean = false,
+    @SerialName("unlocked_at") val unlockedAt: String? = null,
+)
+
+@Serializable
+data class AchievementItemDto(
+    val key: String,
+    val category: String,
+    val title: String,
+    val description: String,
+    val icon: String,
+    val kind: String,
+    val color: String,
+    @SerialName("unlocked_tier") val unlockedTier: Int = 0,
+    @SerialName("max_tier") val maxTier: Int = 1,
+    @SerialName("display_tier") val displayTier: String = "locked",
+    val pill: String = "",
+    @SerialName("unlocked_at") val unlockedAt: String? = null,
+    @SerialName("first_unlocked_at") val firstUnlockedAt: String? = null,
+    @SerialName("current_value") val currentValue: Int = 0,
+    @SerialName("next_threshold") val nextThreshold: Int? = null,
+    @SerialName("progress_ratio") val progressRatio: Double = 0.0,
+    @SerialName("progress_text") val progressText: String = "",
+    val tiers: List<AchievementTierDto> = emptyList(),
+)
+
+@Serializable
+data class AchievementCategoryDto(
+    val id: String,
+    val name: String,
+    val color: String,
+    @SerialName("unlocked_count") val unlockedCount: Int = 0,
+    @SerialName("total_count") val totalCount: Int = 0,
+)
+
+@Serializable
+data class UserAchievementsDto(
+    @SerialName("user_id") val userId: Int,
+    val username: String,
+    @SerialName("unlocked_count") val unlockedCount: Int = 0,
+    @SerialName("total_count") val totalCount: Int = 0,
+    @SerialName("unlocked_tiers_count") val unlockedTiersCount: Int = 0,
+    @SerialName("total_tiers_count") val totalTiersCount: Int = 0,
+    val categories: List<AchievementCategoryDto> = emptyList(),
+    val achievements: List<AchievementItemDto> = emptyList(),
+    @SerialName("recent_unlocks") val recentUnlocks: List<AchievementItemDto> = emptyList(),
+)
+
+@Serializable
+data class UnseenAchievementDto(
+    val id: Int,
+    val key: String,
+    val category: String,
+    @SerialName("category_name") val categoryName: String,
+    val title: String,
+    val description: String,
+    val icon: String,
+    val kind: String,
+    val color: String,
+    val tier: Int,
+    @SerialName("max_tier") val maxTier: Int,
+    @SerialName("display_tier") val displayTier: String,
+    val pill: String = "",
+    @SerialName("unlocked_at") val unlockedAt: String,
+)
+
+@Serializable
+data class UnseenAchievementsDto(
+    val unlocks: List<UnseenAchievementDto> = emptyList(),
+)
+
+@Serializable
+data class MarkSeenRequestDto(
+    val ids: List<Int>? = null,
+)

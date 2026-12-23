@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.chalkin.app.ui.achievements.AchievementsPreviewSection
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.ProfileAvatar
 import es.chalkin.app.ui.feed.FeedRow
@@ -54,6 +55,7 @@ fun UserProfileScreen(
     onBack: () -> Unit,
     onOpenSession: (Int) -> Unit,
     onOpenSessions: (Int) -> Unit,
+    onOpenAchievements: (Int, String?) -> Unit,
     viewModel: UserProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
@@ -149,6 +151,16 @@ fun UserProfileScreen(
         }
         Spacer(Modifier.height(18.dp))
         Hairline()
+        state.achievements?.let { ach ->
+            Spacer(Modifier.height(18.dp))
+            AchievementsPreviewSection(
+                data = ach,
+                onSeeAll = { onOpenAchievements(profile.id, null) },
+                onOpenMedal = { key -> onOpenAchievements(profile.id, key) },
+            )
+            Spacer(Modifier.height(14.dp))
+            Hairline()
+        }
         Spacer(Modifier.height(20.dp))
 
         Row(

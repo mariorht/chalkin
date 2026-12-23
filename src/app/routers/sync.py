@@ -23,6 +23,7 @@ from app.models.user import User
 from app.routers.sessions import _naive_utc, _validate_competition_tag
 from app.services.ascent_scope import normalize_ascent_scope
 from app.services.workout_access import normalize_exercise_workout
+from app.services.achievements import safe_sync_user_achievements
 from app.schemas.sync import (
     SyncExercise,
     SyncRequest,
@@ -342,5 +343,8 @@ def sync_sessions(
                     error=str(exc),
                 )
             )
+
+    if any(r.status in ("created", "updated") for r in results):
+        safe_sync_user_achievements(db, current_user.id)
 
     return SyncResponse(results=results, synced_at=datetime.utcnow())
