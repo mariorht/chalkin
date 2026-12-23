@@ -52,6 +52,8 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./certs:/etc/nginx/certs:ro
+      # Logs persistentes en el host (rotados por logrotate)
+      - /var/log/chalkin/nginx:/var/log/nginx
     depends_on:
       - api
     restart: unless-stopped
