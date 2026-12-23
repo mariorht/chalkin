@@ -856,8 +856,8 @@ fun SessionScreen(
         AscentEditDialog(
             ascent = ascent,
             onDismiss = { editingAscent = null },
-            onSave = { status, attempts, notes ->
-                viewModel.updateAscent(ascent, status, attempts, notes)
+            onSave = { status, notes ->
+                viewModel.updateAscent(ascent, status, ascent.attempts, notes)
                 editingAscent = null
             },
         )
@@ -1492,10 +1492,9 @@ private fun ExerciseDialog(
 private fun AscentEditDialog(
     ascent: LocalAscentEntity,
     onDismiss: () -> Unit,
-    onSave: (String, Int, String?) -> Unit,
+    onSave: (String, String?) -> Unit,
 ) {
     var status by remember { mutableStateOf(ascent.status) }
-    var attempts by remember { mutableStateOf(ascent.attempts.toString()) }
     var notes by remember { mutableStateOf(ascent.notes.orEmpty()) }
 
     AlertDialog(
@@ -1505,13 +1504,6 @@ private fun AscentEditDialog(
             Column {
                 StatusSelector(selected = status, onSelect = { status = it })
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = attempts,
-                    onValueChange = { attempts = it.filter(Char::isDigit) },
-                    label = { Text("Intentos") },
-                    singleLine = true,
-                )
-                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -1525,7 +1517,6 @@ private fun AscentEditDialog(
                 onClick = {
                     onSave(
                         status,
-                        attempts.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                         notes.trim().takeIf { it.isNotBlank() },
                     )
                 },
