@@ -155,12 +155,11 @@ class HomeViewModel @Inject constructor(
         initialValue = HomeUiState(username = auth.username()),
     )
 
-    init {
-        refresh()
-    }
+    private var refreshJob: kotlinx.coroutines.Job? = null
 
     fun refresh() {
-        viewModelScope.launch {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch {
             auth.refreshProfile()
             catalog.refresh()
             loadCalendar(

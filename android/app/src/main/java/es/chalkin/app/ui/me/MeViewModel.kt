@@ -52,10 +52,6 @@ class MeViewModel @Inject constructor(
         initialValue = 0,
     )
 
-    init {
-        refresh()
-    }
-
     fun refresh() {
         viewModelScope.launch {
             val local = sessions.statsForYear(Year.now().value)

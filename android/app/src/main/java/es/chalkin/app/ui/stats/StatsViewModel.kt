@@ -37,10 +37,6 @@ class StatsViewModel @Inject constructor(
     private val _ui = MutableStateFlow(StatsUiState())
     val ui = _ui.asStateFlow()
 
-    init {
-        refresh()
-    }
-
     fun selectTab(tab: StatsTab) {
         _ui.value = _ui.value.copy(tab = tab)
         if (tab == StatsTab.FRIENDS) {

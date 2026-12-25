@@ -41,10 +41,6 @@ class FriendsViewModel @Inject constructor(
 
     private var searchJob: Job? = null
 
-    init {
-        reload()
-    }
-
     fun selectTab(tab: FriendsTab) {
         _ui.value = _ui.value.copy(tab = tab)
     }

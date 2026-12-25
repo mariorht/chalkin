@@ -6,6 +6,8 @@ import es.chalkin.app.data.remote.RefreshRequest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
@@ -14,6 +16,8 @@ class AuthRepository @Inject constructor(
     private val api: ChalkinApi,
     private val store: AuthStore,
 ) {
+    private val profileMutex = Mutex()
+    @Volatile private var lastProfileRefreshMs: Long = 0L
     fun isLoggedIn(): Boolean = store.hasSession()
 
     fun userId(): Int? = store.userId()
@@ -42,20 +46,32 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    suspend fun refreshProfile(): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val user = api.me()
-            store.saveProfile(user.username, user.email, user.profilePicture)
-            Result.success(Unit)
-        } catch (error: Exception) {
-            Result.failure(error)
+    suspend fun refreshProfile(force: Boolean = false): Result<Unit> = profileMutex.withLock {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastProfileRefreshMs < PROFILE_REFRESH_TTL_MS && store.username() != null) {
+            return@withLock Result.success(Unit)
+        }
+        withContext(Dispatchers.IO) {
+            try {
+                val user = api.me()
+                store.saveProfile(user.username, user.email, user.profilePicture)
+                lastProfileRefreshMs = System.currentTimeMillis()
+                Result.success(Unit)
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
         }
     }
 
     fun refreshToken(): String? = store.refreshToken()
 
     fun logout() {
+        lastProfileRefreshMs = 0L
         store.clear()
+    }
+
+    private companion object {
+        const val PROFILE_REFRESH_TTL_MS = 10_000L
     }
 
     suspend fun revokeSession(refreshToken: String?) {

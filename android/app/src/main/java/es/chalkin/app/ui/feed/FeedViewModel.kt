@@ -30,10 +30,6 @@ class FeedViewModel @Inject constructor(
     private val _ui = MutableStateFlow(FeedUiState())
     val ui = _ui.asStateFlow()
 
-    init {
-        refresh()
-    }
-
     fun loadMore() {
         val state = _ui.value
         if (state.loadingMore || !state.hasMore) return

@@ -58,6 +58,8 @@ class ProfileEditViewModel @Inject constructor(
     private val _ui = MutableStateFlow(ProfileEditUiState())
     val ui = _ui.asStateFlow()
 
+    private var skipFirstStravaResume = true
+
     init {
         viewModelScope.launch {
             val gyms = catalog.gyms.first()
@@ -211,6 +213,10 @@ class ProfileEditViewModel @Inject constructor(
     }
 
     fun refreshStravaStatus() {
+        if (skipFirstStravaResume) {
+            skipFirstStravaResume = false
+            return
+        }
         viewModelScope.launch {
             runCatching { api.stravaStatus() }
                 .onSuccess { _ui.value = _ui.value.copy(stravaConnected = it.connected) }
