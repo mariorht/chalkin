@@ -197,24 +197,38 @@ def register(user_data: UserCreate, request: Request, db: Session = Depends(get_
             detail="Username already taken"
         )
     
-    # Create user
+    # Create user and atomically claim invitation in a single transaction
+    now = datetime.utcnow()
     user = User(
         username=user_data.username,
         email=user_data.email,
         password_hash=get_password_hash(user_data.password),
         home_gym_id=user_data.home_gym_id
     )
-    
     db.add(user)
+    db.flush()
+
+    claimed = (
+        db.query(Invitation)
+        .filter(
+            Invitation.id == invitation.id,
+            Invitation.used == False,  # noqa: E712
+            Invitation.expires_at >= now,
+        )
+        .update(
+            {"used": True, "used_by_user_id": user.id, "used_at": now},
+            synchronize_session=False,
+        )
+    )
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This invitation has already been used or expired"
+        )
+
     db.commit()
     db.refresh(user)
-    
-    # Mark invitation as used
-    invitation.used = True
-    invitation.used_by_user_id = user.id
-    invitation.used_at = datetime.utcnow()
-    db.commit()
-    
     return user
 
 
@@ -414,6 +428,22 @@ def reset_password(data: PasswordResetRequest, request: Request, db: Session = D
         )
 
     now = datetime.utcnow()
+    claimed = (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.id == reset_token.id,
+            PasswordResetToken.used == False,  # noqa: E712
+            PasswordResetToken.expires_at >= now,
+        )
+        .update({"used": True, "used_at": now}, synchronize_session=False)
+    )
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already used reset link"
+        )
+
     user.password_hash = get_password_hash(data.new_password)
     # Invalidate any JWT and refresh token issued before this change
     user.password_changed_at = now
@@ -421,9 +451,6 @@ def reset_password(data: PasswordResetRequest, request: Request, db: Session = D
         RefreshToken.user_id == user.id,
         RefreshToken.revoked == False,  # noqa: E712
     ).update({"revoked": True}, synchronize_session=False)
-
-    reset_token.used = True
-    reset_token.used_at = now
 
     db.commit()
 
