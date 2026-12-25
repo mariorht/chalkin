@@ -65,7 +65,6 @@ class WorkoutTimerManager @Inject constructor(
     val senseForce: StateFlow<Double> = _senseForce.asStateFlow()
 
     private var tickerJob: Job? = null
-    private var statusJob: Job? = null
     private var tone: ToneGenerator? = null
     private var loudTone: ToneGenerator? = null
     private var vibrator: Vibrator? = null

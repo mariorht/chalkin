@@ -91,9 +91,6 @@ interface ChalkinApi {
     @POST("api/workouts/{id}/duplicate")
     suspend fun duplicateWorkout(@Path("id") id: Int): WorkoutDto
 
-    @GET("api/stats/summary")
-    suspend fun statsSummary(): StatsSummaryDto
-
     @GET("api/stats/me")
     suspend fun stats(): StatsDto
 

@@ -31,10 +31,6 @@ class AuthStore @Inject constructor(
 
     fun refreshToken(): String? = prefs.getString(KEY_REFRESH, null)
 
-    fun updateAccessToken(token: String) {
-        prefs.edit().putString(KEY_TOKEN, token).apply()
-    }
-
     fun updateSessionTokens(accessToken: String, refreshToken: String?) {
         prefs.edit()
             .putString(KEY_TOKEN, accessToken)

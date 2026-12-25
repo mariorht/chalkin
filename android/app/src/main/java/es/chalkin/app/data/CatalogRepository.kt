@@ -101,6 +101,4 @@ class CatalogRepository @Inject constructor(
         if (unique.isEmpty()) return emptyMap()
         return unique.chunked(500).flatMap { dao.gradesByIds(it) }.associateBy { it.id }
     }
-
-    suspend fun hasCatalog(): Boolean = dao.gymCount() > 0
 }

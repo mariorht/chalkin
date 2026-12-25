@@ -610,15 +610,6 @@ data class SessionPatchDto(
 )
 
 @Serializable
-data class ProfileUpdateDto(
-    val username: String? = null,
-    val email: String? = null,
-    @SerialName("home_gym_id") val homeGymId: Int? = null,
-    val password: String? = null,
-    @SerialName("current_password") val currentPassword: String? = null,
-)
-
-@Serializable
 data class FriendDto(
     val id: Int,
     val username: String,

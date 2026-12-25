@@ -51,6 +51,7 @@ import es.chalkin.app.ui.achievements.AchievementsPreviewSection
 import es.chalkin.app.ui.components.GradientAvatar
 import es.chalkin.app.ui.components.Hairline
 import es.chalkin.app.ui.components.SectionKicker
+import es.chalkin.app.ui.components.mediaUrl
 import es.chalkin.app.ui.feed.FeedRow
 import es.chalkin.app.ui.theme.ChalkinBorder
 import es.chalkin.app.ui.theme.ChalkinInk
@@ -353,11 +354,4 @@ private fun ProfileStat(value: String, label: String) {
         )
         Text(label, style = MaterialTheme.typography.labelSmall, color = ChalkinMuted)
     }
-}
-
-
-
-private fun mediaUrl(path: String): String {
-    if (path.startsWith("http")) return path
-    return BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
 }

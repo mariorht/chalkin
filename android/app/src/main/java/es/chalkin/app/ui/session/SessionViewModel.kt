@@ -418,6 +418,4 @@ class SessionViewModel @Inject constructor(
             onDone()
         }
     }
-
-    fun defaultStatus(): String = AscentStatus.SEND
 }

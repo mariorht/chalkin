@@ -285,10 +285,6 @@ class SessionRepository @Inject constructor(
         }
     }
 
-    suspend fun markPending(localId: Long) {
-        dao.markSessionPending(localId)
-    }
-
     suspend fun statsForYear(year: Int): LocalStats {
         val prefix = year.toString()
         return LocalStats(
@@ -296,6 +292,4 @@ class SessionRepository @Inject constructor(
             blocks = dao.blockCountForYear(prefix),
         )
     }
-
-    suspend fun totalSessions(): Int = dao.sessionCount()
 }
