@@ -84,12 +84,12 @@
 
         async function loadGyms() {
             try {
-                const response = await fetch(`${API_URL}/gyms`);
-                const gyms = await response.json();
+                const response = await fetch(`${API_URL}/gyms/details`);
+                const gymsWithGrades = await response.json();
                 
                 const container = document.getElementById('gymsList');
                 
-                if (gyms.length === 0) {
+                if (gymsWithGrades.length === 0) {
                     container.innerHTML = `
                         <div class="empty-state">
                             <h2>No hay gimnasios</h2>
@@ -101,21 +101,6 @@
                     `;
                     return;
                 }
-                
-                // Load grades and boards for each gym
-                const gymsWithGrades = await Promise.all(gyms.map(async gym => {
-                    const detailRes = await fetch(`${API_URL}/gyms/${gym.id}?discipline=all`);
-                    const detail = await detailRes.json();
-                    const grades = (detail.grades || []).filter(
-                        g => (g.discipline || 'boulder') === 'boulder' && g.is_active !== false
-                    );
-                    return {
-                        ...gym,
-                        has_rope: detail.has_rope,
-                        boards: (detail.boards || []).filter(b => b.is_active !== false),
-                        grades
-                    };
-                }));
                 
                 container.innerHTML = gymsWithGrades.map(gym => {
                     const gradesHtml = gym.grades.slice(0, 8).map(grade => 

@@ -86,6 +86,55 @@ def list_gyms(
     return gyms
 
 
+@router.get("/details", response_model=List[GymWithGrades])
+def list_gyms_with_details(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
+    search: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """List gyms with their active boulder grades and active boards in 3 constant SQL queries."""
+    query = db.query(Gym)
+    if search:
+        query = query.filter(
+            Gym.name.ilike(f"%{search}%") | Gym.location.ilike(f"%{search}%")
+        )
+    gyms = query.offset(skip).limit(limit).all()
+    if not gyms:
+        return []
+
+    gym_ids = [g.id for g in gyms]
+    grades_by_gym: dict[int, list[Grade]] = {}
+    for grade in (
+        db.query(Grade)
+        .filter(
+            Grade.gym_id.in_(gym_ids),
+            Grade.discipline == Discipline.BOULDER,
+            Grade.is_active == True,  # noqa: E712
+        )
+        .order_by(Grade.gym_id, Grade.order, Grade.relative_difficulty)
+        .all()
+    ):
+        grades_by_gym.setdefault(grade.gym_id, []).append(grade)
+
+    boards_by_gym: dict[int, list[GymBoard]] = {}
+    for board in (
+        db.query(GymBoard)
+        .filter(
+            GymBoard.gym_id.in_(gym_ids),
+            GymBoard.is_active == True,  # noqa: E712
+        )
+        .order_by(GymBoard.gym_id, GymBoard.id)
+        .all()
+    ):
+        boards_by_gym.setdefault(board.gym_id, []).append(board)
+
+    return [
+        _gym_payload(g, grades_by_gym.get(g.id, []), boards_by_gym.get(g.id, []))
+        for g in gyms
+    ]
+
+
 @router.post("", response_model=GymResponse, status_code=status.HTTP_201_CREATED)
 def create_gym(
     gym_data: GymCreate,
