@@ -5,10 +5,13 @@ The client records sessions offline with client-generated UUIDs and sends them
 in batches. Each session is processed independently: one invalid session does
 not discard the rest of the batch.
 """
+import logging
 from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+
+logger = logging.getLogger(__name__)
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
@@ -334,13 +337,14 @@ def sync_sessions(
                     error=str(exc.detail),
                 )
             )
-        except Exception as exc:  # noqa: BLE001 - one bad session must not stop the batch
+        except Exception:  # noqa: BLE001 - one bad session must not stop the batch
             db.rollback()
+            logger.exception("Unexpected error syncing session %s", item.client_uuid)
             results.append(
                 SyncSessionResult(
                     client_uuid=item.client_uuid,
                     status="error",
-                    error=str(exc),
+                    error="Internal error syncing session",
                 )
             )
 

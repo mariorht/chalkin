@@ -933,7 +933,12 @@ def list_sense_reps(
             detail="Exercise not found"
         )
     session = db.query(ClimbingSession).filter(ClimbingSession.id == exercise.session_id).first()
-    if session and session.user_id != current_user.id:
+    if not session:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found"
+        )
+    if session.user_id != current_user.id:
         if not is_friend(db, current_user.id, session.user_id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

@@ -3,8 +3,9 @@ Hangboard workout schemas.
 """
 from datetime import datetime
 from typing import List, Optional
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class WorkoutBlockBase(BaseModel):
@@ -26,6 +27,21 @@ class WorkoutBlockBase(BaseModel):
     rest_after_seconds: int = Field(default=0, ge=0, le=3600)
 
     media_url: Optional[str] = Field(None, max_length=500)
+
+    @field_validator("media_url")
+    @classmethod
+    def check_media_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        if cleaned.startswith("/data/uploads/") or cleaned.startswith("/static/"):
+            return cleaned
+        parsed = urlparse(cleaned)
+        if parsed.scheme in ("https", "http") and parsed.netloc:
+            return cleaned
+        raise ValueError("media_url must use https://, http://, or a local /data/uploads/ path")
 
 
 class WorkoutBlockCreate(WorkoutBlockBase):

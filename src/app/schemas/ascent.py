@@ -3,10 +3,25 @@ Ascent schemas for request/response validation.
 """
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict
+from urllib.parse import urlparse
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from enum import Enum
 
 from app.models.board import BoardType
+
+
+def _validate_safe_url(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("/data/uploads/") or cleaned.startswith("/static/"):
+        return cleaned
+    parsed = urlparse(cleaned)
+    if parsed.scheme in ("https", "http") and parsed.netloc:
+        return cleaned
+    raise ValueError("URL must use https://, http://, or a local /data/uploads/ path")
 
 
 class AscentStatus(str, Enum):
@@ -37,6 +52,11 @@ class AscentBase(BaseModel):
     # League block number within its week (1..N). Required when tagging.
     competition_block: Optional[int] = Field(None, ge=1, le=999)
 
+    @field_validator("photo_url")
+    @classmethod
+    def check_photo_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_safe_url(v)
+
 
 class AscentCreate(AscentBase):
     """Schema for creating a new ascent."""
@@ -56,6 +76,11 @@ class AscentUpdate(BaseModel):
     client_uuid: Optional[str] = Field(None, max_length=36)
     competition_id: Optional[int] = None
     competition_block: Optional[int] = Field(None, ge=1, le=999)
+
+    @field_validator("photo_url")
+    @classmethod
+    def check_photo_url(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_safe_url(v)
 
 
 class AscentResponse(AscentBase):

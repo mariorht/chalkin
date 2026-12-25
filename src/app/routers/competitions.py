@@ -17,6 +17,7 @@ from app.models.grade import Grade
 from app.models.competition import Competition, CompetitionPoint, CompetitionStatus
 from app.schemas.competition import (
     CompetitionCreate,
+    CompetitionPointItem,
     CompetitionResponse,
     CompetitionUpdate,
     CompetitionPointResponse,
@@ -212,7 +213,7 @@ def update_competition(
 @router.put("/{competition_id}/points", response_model=CompetitionResponse)
 def set_points(
     competition_id: int,
-    points: List[dict],
+    points: List[CompetitionPointItem],
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_user),
 ):
@@ -227,10 +228,7 @@ def set_points(
     if not competition:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Competition not found")
 
-    from app.schemas.competition import CompetitionPointItem
-
-    parsed = [CompetitionPointItem(**item) for item in points]
-    _replace_points(db, competition, competition.gym_id, parsed)
+    _replace_points(db, competition, competition.gym_id, points)
 
     db.commit()
     db.refresh(competition)
