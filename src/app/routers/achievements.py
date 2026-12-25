@@ -2,12 +2,10 @@
 Achievements router - read & evaluate user medals (self and accepted friends).
 """
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
 from app.db.base import get_db
-from app.models.friendship import Friendship, FriendshipStatus
 from app.models.user import User
 from app.schemas.achievement import (
     MarkSeenRequest,
@@ -19,23 +17,9 @@ from app.services.achievements import (
     get_user_achievements,
     mark_achievements_seen,
 )
+from app.services.social import are_friends as _are_friends
 
 router = APIRouter(prefix="/achievements", tags=["Achievements"])
-
-
-def _are_friends(db: Session, user_a_id: int, user_b_id: int) -> bool:
-    friendship = (
-        db.query(Friendship)
-        .filter(
-            or_(
-                and_(Friendship.user_id == user_a_id, Friendship.friend_id == user_b_id),
-                and_(Friendship.user_id == user_b_id, Friendship.friend_id == user_a_id),
-            ),
-            Friendship.status == FriendshipStatus.ACCEPTED,
-        )
-        .first()
-    )
-    return friendship is not None
 
 
 @router.get("/me", response_model=UserAchievementsResponse)

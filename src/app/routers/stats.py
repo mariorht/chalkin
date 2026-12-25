@@ -588,29 +588,13 @@ def get_friends_comparison(
     """
     Compare stats with friends.
     """
-    from app.models.friendship import Friendship, FriendshipStatus
-    from sqlalchemy import or_, and_
+    from app.services.social import accepted_friend_ids
+    from sqlalchemy import or_
     
     today = date.today()
     month_ago = today - timedelta(days=30)
     
-    # Get friends
-    friendships = db.query(Friendship).filter(
-        or_(
-            and_(Friendship.user_id == current_user.id, Friendship.status == FriendshipStatus.ACCEPTED),
-            and_(Friendship.friend_id == current_user.id, Friendship.status == FriendshipStatus.ACCEPTED)
-        )
-    ).all()
-    
-    friend_ids = []
-    for f in friendships:
-        if f.user_id == current_user.id:
-            friend_ids.append(f.friend_id)
-        else:
-            friend_ids.append(f.user_id)
-    
-    # Include current user
-    all_user_ids = [current_user.id] + friend_ids
+    all_user_ids = [current_user.id] + accepted_friend_ids(db, current_user.id)
 
     # Batch-load users, session counts, and boulder ascents (constant 4 queries)
     users_by_id = {
@@ -707,26 +691,9 @@ def get_friends_leaderboard(
     """
     Get leaderboard with friends by gym with grade distribution.
     """
-    from app.models.friendship import Friendship, FriendshipStatus
-    from sqlalchemy import or_, and_
+    from app.services.social import accepted_friend_ids
     
-    # Get friends
-    friendships = db.query(Friendship).filter(
-        or_(
-            and_(Friendship.user_id == current_user.id, Friendship.status == FriendshipStatus.ACCEPTED),
-            and_(Friendship.friend_id == current_user.id, Friendship.status == FriendshipStatus.ACCEPTED)
-        )
-    ).all()
-    
-    friend_ids = []
-    for f in friendships:
-        if f.user_id == current_user.id:
-            friend_ids.append(f.friend_id)
-        else:
-            friend_ids.append(f.user_id)
-    
-    # Include current user
-    all_user_ids = [current_user.id] + friend_ids
+    all_user_ids = [current_user.id] + accepted_friend_ids(db, current_user.id)
     
     # Calculate date filter for period
     date_filter = None
@@ -858,23 +825,9 @@ def get_available_gyms_for_leaderboard(
     """
     Get gyms that the user and friends have visited.
     """
-    from app.models.friendship import Friendship, FriendshipStatus
-    from sqlalchemy import or_, and_
+    from app.services.social import accepted_friend_ids
     
-    # Get friends
-    friendships = db.query(Friendship).filter(
-        or_(
-            and_(Friendship.user_id == current_user.id, Friendship.status == FriendshipStatus.ACCEPTED),
-            and_(Friendship.friend_id == current_user.id, Friendship.status == FriendshipStatus.ACCEPTED)
-        )
-    ).all()
-    
-    friend_ids = [current_user.id]
-    for f in friendships:
-        if f.user_id == current_user.id:
-            friend_ids.append(f.friend_id)
-        else:
-            friend_ids.append(f.user_id)
+    friend_ids = [current_user.id] + accepted_friend_ids(db, current_user.id)
     
     # Get unique gyms from all sessions (batched)
     gym_ids = [

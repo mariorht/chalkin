@@ -25,6 +25,7 @@ from app.schemas.sense_rep import SenseRepCreate, SenseRepResponse
 from app.services.ascent_scope import normalize_ascent_scope
 from app.services.workout_access import normalize_exercise_workout
 from app.services.achievements import safe_sync_user_achievements
+from app.services.social import are_friends as is_friend
 
 router = APIRouter(prefix="/sessions", tags=["Sessions"])
 
@@ -65,21 +66,6 @@ def _validate_competition_tag(
             detail="That week is a rest week in the competition",
         )
     return competition
-
-
-def is_friend(db: Session, user_id: int, other_user_id: int) -> bool:
-    """Check if two users are friends."""
-    if user_id == other_user_id:
-        return True
-    friendship = db.query(Friendship).filter(
-        or_(
-            and_(Friendship.user_id == user_id, Friendship.friend_id == other_user_id),
-            and_(Friendship.user_id == other_user_id, Friendship.friend_id == user_id)
-        ),
-        Friendship.status == FriendshipStatus.ACCEPTED
-    ).first()
-    return friendship is not None
-
 
 
 def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:

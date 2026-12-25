@@ -22,6 +22,7 @@ from app.models.gym import Gym
 from app.models.session import Session as ClimbingSession
 from app.models.user import User
 from app.services import competition as comp_service
+from app.services.social import accepted_friend_ids
 
 SEND_STATUSES = {AscentStatus.FLASH, AscentStatus.SEND, AscentStatus.REPEAT}
 FLASH_STATUS = AscentStatus.FLASH
@@ -426,25 +427,7 @@ def build(db: Session, user: User, year: Optional[int] = None) -> dict:
 def _build_tribe(
     db: Session, user: User, start: date, end: date
 ) -> Optional[dict]:
-    friendships = (
-        db.query(Friendship)
-        .filter(
-            Friendship.status == FriendshipStatus.ACCEPTED,
-            or_(
-                Friendship.user_id == user.id,
-                Friendship.friend_id == user.id,
-            ),
-        )
-        .all()
-    )
-    friend_ids = []
-    for friendship in friendships:
-        friend_ids.append(
-            friendship.friend_id
-            if friendship.user_id == user.id
-            else friendship.user_id
-        )
-    user_ids = [user.id] + friend_ids
+    user_ids = [user.id] + accepted_friend_ids(db, user.id)
 
     sessions = (
         db.query(ClimbingSession)

@@ -12,6 +12,7 @@ from app.models.user import User
 from app.models.friendship import Friendship, FriendshipStatus
 from app.services.push import send_push_notification
 from app.services.achievements import safe_sync_user_achievements
+from app.services.social import accepted_friend_ids, are_friends
 from app.models.session import Session as ClimbingSession
 from app.models.ascent import Ascent, AscentStatus
 from app.models.board import Discipline
@@ -418,24 +419,8 @@ def get_activity_feed(
     Get activity feed with own sessions and friends' sessions.
     Ordered by date, most recent first.
     """
-    # Get list of friend IDs
-    friendships = db.query(Friendship).filter(
-        or_(
-            Friendship.user_id == current_user.id,
-            Friendship.friend_id == current_user.id
-        ),
-        Friendship.status == FriendshipStatus.ACCEPTED
-    ).all()
-    
-    friend_ids = set()
-    for f in friendships:
-        if f.user_id == current_user.id:
-            friend_ids.add(f.friend_id)
-        else:
-            friend_ids.add(f.user_id)
-    
-    # Include current user
-    user_ids = list(friend_ids) + [current_user.id]
+    # Get list of friend IDs + current user
+    user_ids = accepted_friend_ids(db, current_user.id) + [current_user.id]
     
     # Get sessions from all these users
     sessions = db.query(ClimbingSession).filter(
@@ -576,7 +561,7 @@ def get_user_sessions(
         )
 
     is_self = user_id == current_user.id
-    if not is_self and not _are_friends(db, current_user.id, user_id):
+    if not are_friends(db, current_user.id, user_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only friends can see this user's activities"
@@ -596,18 +581,6 @@ def get_user_sessions(
     )
 
     return FeedResponse(items=items, has_more=has_more)
-
-
-def _are_friends(db: Session, user_a_id: int, user_b_id: int) -> bool:
-    """Return True if the two users are accepted friends."""
-    friendship = db.query(Friendship).filter(
-        or_(
-            and_(Friendship.user_id == user_a_id, Friendship.friend_id == user_b_id),
-            and_(Friendship.user_id == user_b_id, Friendship.friend_id == user_a_id)
-        ),
-        Friendship.status == FriendshipStatus.ACCEPTED
-    ).first()
-    return friendship is not None
 
 
 def _feed_breakdown_from_grades(ascents, grades: dict[int, Grade]) -> dict:
