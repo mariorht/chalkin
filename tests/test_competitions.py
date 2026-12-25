@@ -765,3 +765,50 @@ class TestRestWeeks:
         assert response.status_code == 200
         assert response.json()["week_offsets"] == [2]
 
+    def test_patch_ascent_rejects_draft_competition_and_missing_block(
+        self, client, db, auth_headers, test_gym, test_ascents
+    ):
+        today = date.today()
+        draft = Competition(
+            gym_id=test_gym.id,
+            name="Draft League",
+            start_date=today - timedelta(days=1),
+            end_date=today + timedelta(days=14),
+            status=CompetitionStatus.DRAFT,
+        )
+        active = Competition(
+            gym_id=test_gym.id,
+            name="Active League",
+            start_date=today - timedelta(days=1),
+            end_date=today + timedelta(days=14),
+            status=CompetitionStatus.ACTIVE,
+        )
+        db.add_all([draft, active])
+        db.commit()
+        db.refresh(draft)
+        db.refresh(active)
+
+        ascent = test_ascents[0]
+        # Cannot tag a DRAFT competition via PATCH
+        res_draft = client.patch(
+            f"/api/ascents/{ascent.id}",
+            headers=auth_headers,
+            json={"competition_id": draft.id, "competition_block": 1},
+        )
+        assert res_draft.status_code == 400
+
+        # Cannot tag an ACTIVE competition without competition_block
+        res_no_block = client.patch(
+            f"/api/ascents/{ascent.id}",
+            headers=auth_headers,
+            json={"competition_id": active.id},
+        )
+        assert res_no_block.status_code == 400
+
+        # Non-admin cannot view leaderboard of a DRAFT competition
+        lb_draft = client.get(
+            f"/api/competitions/{draft.id}/leaderboard",
+            headers=auth_headers,
+        )
+        assert lb_draft.status_code == 404
+
