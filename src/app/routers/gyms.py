@@ -405,6 +405,12 @@ def update_gym_board(
         seed_default_grades(
             db, gym, Discipline.BOARD, board.board_type, board.grading_system
         )
+    else:
+        db.query(Grade).filter(
+            Grade.gym_id == gym_id,
+            Grade.discipline == Discipline.BOARD,
+            Grade.board_type == board.board_type,
+        ).update({Grade.is_active: False}, synchronize_session=False)
 
     db.commit()
     db.refresh(board)

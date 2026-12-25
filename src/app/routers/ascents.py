@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.ascent import Ascent
 from app.models.session import Session as ClimbingSession
 from app.schemas.ascent import AscentResponse, AscentUpdate
+from app.services.achievements import safe_sync_user_achievements
 from app.services.ascent_scope import normalize_ascent_scope
 from app.routers.sessions import _validate_competition_tag
 
@@ -119,6 +120,7 @@ def update_ascent(
     
     db.commit()
     db.refresh(ascent)
+    safe_sync_user_achievements(db, current_user.id, scope="ascent")
     
     return ascent
 
@@ -145,3 +147,4 @@ def delete_ascent(
     
     db.delete(ascent)
     db.commit()
+    safe_sync_user_achievements(db, current_user.id, scope="ascent")
