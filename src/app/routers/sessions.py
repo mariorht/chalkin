@@ -104,12 +104,8 @@ def _owned_session(db: Session, session_id: int, current_user: User) -> Climbing
     return session
 
 
-def _discipline_breakdown(ascents, db: Session) -> dict:
-    """Count ascents by discipline and find the hardest sent grade of each.
-
-    Projects are excluded from the hardest-grade calculation, mirroring the
-    existing boulder behaviour. Grades are loaded once for the whole session.
-    """
+def _discipline_breakdown_from_grades(ascents, grades: dict[int, Grade]) -> dict:
+    """Count ascents by discipline and find the hardest sent grade of each."""
     breakdown = {
         "boulder_ascents": 0,
         "rope_ascents": 0,
@@ -121,11 +117,6 @@ def _discipline_breakdown(ascents, db: Session) -> dict:
     if not ascents:
         return breakdown
 
-    grade_ids = {a.grade_id for a in ascents}
-    grades = {
-        g.id: g
-        for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
-    }
     best = {Discipline.BOULDER: None, Discipline.ROPE: None, Discipline.BOARD: None}
     best_difficulty = {Discipline.BOULDER: 0.0, Discipline.ROPE: 0.0, Discipline.BOARD: 0.0}
 
@@ -154,44 +145,87 @@ def _discipline_breakdown(ascents, db: Session) -> dict:
     return breakdown
 
 
-def enrich_session(session: ClimbingSession, db: Session) -> dict:
-    """Add computed fields to a session."""
-    # Get gym name and location (home activities have no gym)
-    gym = db.query(Gym).filter(Gym.id == session.gym_id).first() if session.gym_id else None
-    gym_name = gym.name if gym else "Entrenamiento en casa"
-    gym_location = gym.location if gym else None
-    activity_type = session.activity_type or ActivityType.GYM
-
-    # Count ascents by status
-    ascents = db.query(Ascent).filter(Ascent.session_id == session.id).all()
-    total_ascents = len(ascents)
-    flashes = sum(1 for a in ascents if a.status == AscentStatus.FLASH)
-    sends = sum(1 for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH])
-
-    breakdown = _discipline_breakdown(ascents, db)
-
-    return {
-        "id": session.id,
-        "user_id": session.user_id,
-        "gym_id": session.gym_id,
-        "activity_type": activity_type,
-        "date": session.date,
-        "title": session.title,
-        "subtitle": session.subtitle,
-        "notes": session.notes,
-        "started_at": session.started_at,
-        "ended_at": session.ended_at,
-        "created_at": session.created_at,
-        "updated_at": session.updated_at,
-        "strava_activity_id": session.strava_activity_id,
-        "gym_name": gym_name,
-        "gym_location": gym_location,
-        "total_ascents": total_ascents,
-        "flashes": flashes,
-        "sends": sends,
-        "max_grade_label": breakdown["max_boulder_grade"],
-        **breakdown,
+def _discipline_breakdown(ascents, db: Session) -> dict:
+    """Count ascents by discipline and find the hardest sent grade of each."""
+    if not ascents:
+        return _discipline_breakdown_from_grades(ascents, {})
+    grade_ids = {a.grade_id for a in ascents}
+    grades = {
+        g.id: g
+        for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
     }
+    return _discipline_breakdown_from_grades(ascents, grades)
+
+
+def enrich_sessions(sessions: List[ClimbingSession], db: Session) -> List[dict]:
+    """Batch-enrich sessions with computed fields in constant SQL queries (3 queries max)."""
+    if not sessions:
+        return []
+
+    session_ids = [s.id for s in sessions]
+    gym_ids = {s.gym_id for s in sessions if s.gym_id}
+    gyms_by_id = (
+        {g.id: g for g in db.query(Gym).filter(Gym.id.in_(gym_ids)).all()}
+        if gym_ids
+        else {}
+    )
+
+    all_ascents = db.query(Ascent).filter(Ascent.session_id.in_(session_ids)).all()
+    ascents_by_session: dict[int, list[Ascent]] = {}
+    grade_ids = set()
+    for a in all_ascents:
+        ascents_by_session.setdefault(a.session_id, []).append(a)
+        grade_ids.add(a.grade_id)
+
+    grades_by_id = (
+        {g.id: g for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()}
+        if grade_ids
+        else {}
+    )
+
+    enriched = []
+    for session in sessions:
+        gym = gyms_by_id.get(session.gym_id) if session.gym_id else None
+        gym_name = gym.name if gym else "Entrenamiento en casa"
+        gym_location = gym.location if gym else None
+        activity_type = session.activity_type or ActivityType.GYM
+
+        ascents = ascents_by_session.get(session.id, [])
+        total_ascents = len(ascents)
+        flashes = sum(1 for a in ascents if a.status == AscentStatus.FLASH)
+        sends = sum(
+            1 for a in ascents if a.status in (AscentStatus.SEND, AscentStatus.FLASH)
+        )
+        breakdown = _discipline_breakdown_from_grades(ascents, grades_by_id)
+
+        enriched.append({
+            "id": session.id,
+            "user_id": session.user_id,
+            "gym_id": session.gym_id,
+            "activity_type": activity_type,
+            "date": session.date,
+            "title": session.title,
+            "subtitle": session.subtitle,
+            "notes": session.notes,
+            "started_at": session.started_at,
+            "ended_at": session.ended_at,
+            "created_at": session.created_at,
+            "updated_at": session.updated_at,
+            "strava_activity_id": session.strava_activity_id,
+            "gym_name": gym_name,
+            "gym_location": gym_location,
+            "total_ascents": total_ascents,
+            "flashes": flashes,
+            "sends": sends,
+            "max_grade_label": breakdown["max_boulder_grade"],
+            **breakdown,
+        })
+    return enriched
+
+
+def enrich_session(session: ClimbingSession, db: Session) -> dict:
+    """Add computed fields to a single session."""
+    return enrich_sessions([session], db)[0]
 
 
 @router.get("", response_model=List[SessionResponse])
@@ -226,8 +260,8 @@ def list_sessions(
     
     sessions = query.order_by(ClimbingSession.date.desc()).offset(skip).limit(limit).all()
     
-    # Enrich each session with computed fields
-    return [enrich_session(s, db) for s in sessions]
+    # Enrich all sessions in constant batched SQL queries
+    return enrich_sessions(sessions, db)
 
 
 @router.post("", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
