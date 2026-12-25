@@ -26,7 +26,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -129,7 +129,7 @@ private fun StatsTabs(selected: StatsTab, onSelect: (StatsTab) -> Unit) {
 private fun TotalStats(state: StatsUiState) {
     val stats = state.stats
     Spacer(Modifier.height(20.dp))
-    SectionHeader("Resumen general", Icons.Default.TrendingUp)
+    SectionHeader("Resumen general", Icons.AutoMirrored.Filled.TrendingUp)
     Spacer(Modifier.height(16.dp))
     StatGrid(
         left = "Sesiones" to (stats?.totalSessions ?: state.localSessions).toString(),
@@ -251,7 +251,7 @@ private fun TotalStats(state: StatsUiState) {
 
     val rope = stats?.ropeStats
     if (rope != null && rope.totalAscents > 0) {
-        SectionHeader("Cuerda", Icons.Default.TrendingUp, tint = ChalkinTeal)
+        SectionHeader("Cuerda", Icons.AutoMirrored.Filled.TrendingUp, tint = ChalkinTeal)
         Spacer(Modifier.height(12.dp))
         StatGrid(
             left = "Vías" to rope.totalAscents.toString(),
@@ -394,7 +394,7 @@ private fun YearStats(state: StatsUiState) {
     }
     Spacer(Modifier.height(22.dp))
 
-    SectionHeader("Evolución mensual (bloques únicos)", Icons.Default.TrendingUp, tint = ChalkinMuted)
+    SectionHeader("Evolución mensual (bloques únicos)", Icons.AutoMirrored.Filled.TrendingUp, tint = ChalkinMuted)
     Spacer(Modifier.height(14.dp))
     val months = yearly?.monthlyStats.orEmpty()
     if (months.isEmpty()) {
