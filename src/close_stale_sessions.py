@@ -18,25 +18,35 @@ Pensado para ejecutarse desde cron o un timer de systemd. En docker:
 """
 import argparse
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+
+from sqlalchemy import func
 
 from app.db.base import SessionLocal
 from app.models.session import Session as ClimbingSession
 
 
+def _to_naive_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 def find_stale_sessions(db, cutoff: datetime):
-    """Devuelve las sesiones abiertas cuyo inicio es anterior a ``cutoff``.
+    """Devuelve las sesiones abiertas cuyo inicio (o creación) es anterior a ``cutoff``.
 
     Se ordenan por fecha de inicio para que el log sea legible.
     """
+    cutoff = _to_naive_utc(cutoff)
+    ref_time = func.coalesce(ClimbingSession.started_at, ClimbingSession.created_at)
     return (
         db.query(ClimbingSession)
         .filter(
             ClimbingSession.ended_at.is_(None),
-            ClimbingSession.started_at < cutoff,
+            ref_time < cutoff,
         )
-        .order_by(ClimbingSession.started_at.asc(), ClimbingSession.id.asc())
+        .order_by(ref_time.asc(), ClimbingSession.id.asc())
         .all()
     )
 
@@ -47,17 +57,18 @@ def close_stale_sessions(db, days: int = 7, now: Optional[datetime] = None, dry_
     Devuelve la lista de sesiones afectadas (o que se habrían afectado en
     modo ``dry_run``).
     """
-    now = now or datetime.utcnow()
+    now = _to_naive_utc(now) if now is not None else datetime.utcnow()
     cutoff = now - timedelta(days=days)
     sessions = find_stale_sessions(db, cutoff)
 
     for session in sessions:
         # El cierre no puede ser anterior al inicio. Para sesiones muy
         # antiguas se cierra una hora después de empezar (duración razonable).
-        ended_at = min(now, session.started_at + timedelta(hours=1))
+        ref_start = session.started_at or session.created_at or cutoff
+        ended_at = min(now, ref_start + timedelta(hours=1))
         print(
             f"  - id={session.id} user_id={session.user_id} "
-            f"inicio={session.started_at} "
+            f"inicio={ref_start} "
             f"-> cierre={ended_at if not dry_run else '(dry-run)'}"
         )
         if not dry_run:

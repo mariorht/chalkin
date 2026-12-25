@@ -206,7 +206,7 @@ async def strava_callback(
 
 
 @router.get("/status")
-async def get_strava_status(
+def get_strava_status(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -588,6 +588,10 @@ async def upload_session_to_strava(
                     description=activity_description
                 )
             
+            # Release SQLite read transaction before external Strava upload/polling
+            session_id_ref = session.id
+            db.rollback()
+
             # Upload GPX to Strava
             async with httpx.AsyncClient(timeout=30.0) as client:
                 try:
@@ -602,7 +606,7 @@ async def upload_session_to_strava(
                         'activity_type': 'RockClimbing',
                         # No visibility: Strava uses the athlete's default
                         # (Everyone by default). The API can only restrict it.
-                        'external_id': f'chalkin-session-{session.id}',
+                        'external_id': f'chalkin-session-{session_id_ref}',
                     }
                     
                     response = await client.post(
@@ -670,9 +674,14 @@ async def upload_session_to_strava(
                         detail="Failed to upload activity to Strava"
                     )
         
-        # Save Strava activity ID
-        session.strava_activity_id = activity_id
-        db.commit()
+        # Save Strava activity ID (refresh session after external network polling)
+        session = db.query(ClimbingSession).filter(
+            ClimbingSession.id == session_id,
+            ClimbingSession.user_id == current_user.id,
+        ).first()
+        if session:
+            session.strava_activity_id = activity_id
+            db.commit()
         
         return {
             "message": "Activity uploaded to Strava successfully",

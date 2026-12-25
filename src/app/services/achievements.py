@@ -789,7 +789,7 @@ def _evaluate_metrics(
             ),
         )
 
-    # Load exercises (only needed columns)
+    # Load exercises (only needed columns; JOIN instead of IN(session_ids) avoids SQLite bind limit)
     exercise_rows: List[Tuple] = []
     if need_exercises and session_ids:
         raw_ex = (
@@ -799,7 +799,8 @@ def _evaluate_metrics(
                 SessionExercise.actual_work_seconds,
                 SessionExercise.created_at,
             )
-            .filter(SessionExercise.session_id.in_(session_ids))
+            .join(ClimbingSession, SessionExercise.session_id == ClimbingSession.id)
+            .filter(ClimbingSession.user_id == user.id)
             .all()
         )
         exercise_rows = sorted(
@@ -821,7 +822,8 @@ def _evaluate_metrics(
         sessions_with_ascents = {
             r[0]
             for r in db.query(Ascent.session_id)
-            .filter(Ascent.session_id.in_(session_ids))
+            .join(ClimbingSession, Ascent.session_id == ClimbingSession.id)
+            .filter(ClimbingSession.user_id == user.id)
             .distinct()
             .all()
         }
@@ -832,7 +834,8 @@ def _evaluate_metrics(
         sessions_with_exercises = {
             r[0]
             for r in db.query(SessionExercise.session_id)
-            .filter(SessionExercise.session_id.in_(session_ids))
+            .join(ClimbingSession, SessionExercise.session_id == ClimbingSession.id)
+            .filter(ClimbingSession.user_id == user.id)
             .distinct()
             .all()
         }
@@ -1086,7 +1089,8 @@ def _evaluate_metrics(
     if need_sense and session_ids:
         sense_rows = (
             db.query(SenseRep.measured_at, SenseRep.created_at)
-            .filter(SenseRep.session_id.in_(session_ids), SenseRep.source == "sense")
+            .join(ClimbingSession, SenseRep.session_id == ClimbingSession.id)
+            .filter(ClimbingSession.user_id == user.id, SenseRep.source == "sense")
             .order_by(SenseRep.measured_at.asc(), SenseRep.id.asc())
             .all()
         )

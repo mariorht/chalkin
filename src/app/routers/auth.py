@@ -522,7 +522,7 @@ def update_profile(
 
 
 @router.post("/me/picture", response_model=UserResponse)
-async def upload_profile_picture(
+def upload_profile_picture(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -531,7 +531,7 @@ async def upload_profile_picture(
     Upload a profile picture.
     """
     # Read with a hard size cap to avoid memory exhaustion.
-    content = await file.read(settings.max_file_size + 1)
+    content = file.file.read(settings.max_file_size + 1)
     if len(content) > settings.max_file_size:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
