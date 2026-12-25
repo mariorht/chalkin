@@ -504,9 +504,19 @@
         }
 
         function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
+            if (window.AppShell && typeof AppShell.escapeHtml === 'function') {
+                return AppShell.escapeHtml(str);
+            }
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeHexColor(color) {
+            return /^#[0-9a-fA-F]{3,8}$/.test(String(color || '').trim()) ? color.trim() : '#666';
         }
 
         // ---- Ligas ----
@@ -541,7 +551,7 @@
                 }
                 container.innerHTML = `<div class="points-grid">${leagueGrades.map(g => `
                     <div class="point-input">
-                        <span class="point-dot" style="background:${escapeHtml(g.color_hex || '#666')}"></span>
+                        <span class="point-dot" style="background:${escapeHtml(safeHexColor(g.color_hex))}"></span>
                         <span class="label">${escapeHtml(g.label)}</span>
                         <input type="number" min="0" step="1" value="0" data-grade-id="${g.id}">
                     </div>`).join('')}</div>`;

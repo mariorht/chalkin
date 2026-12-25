@@ -21,15 +21,24 @@ FILES = sorted((STATIC_DIR / "templates").glob("*.html")) + sorted(
 # Fields whose values originate from user input (username, session title, gym
 # name, grade label, etc.).
 USER_FIELDS = (
-    "username|user_username|gym_name|gym_location|title|subtitle|notes|"
-    "label|grade_label|display_name|color_hex|location"
+    "username|user_username|friend_username|gym_name|home_gym_name|gym_location|"
+    "title|subtitle|notes|label|grade_label|max_grade_label|display_name|"
+    "color_hex|location|description|email|climb_name|workout_name"
 )
-INTERPOLATION_RE = re.compile(r"\$\{[^}]*\.(" + USER_FIELDS + r")\b")
+INTERPOLATION_RE = re.compile(r"\$\{([^}]+)\}")
+USER_FIELD_RE = re.compile(r"\.(" + USER_FIELDS + r")\b")
 
-# Contexts that are not HTML sinks or that are already handled.
-SAFE_RE = re.compile(
-    r"escapeHtml\(|textContent|window\.location|Number\(|renderAvatar|"
-    r"\.dataset|\.download|fillText|canvas|weeks"
+# Per-expression safe wrappers (evaluated on EACH ${...} individually so one
+# escapeHtml() on a line cannot mask a second unescaped interpolation).
+SAFE_EXPR_RE = re.compile(
+    r"escapeHtml\(|encodeURIComponent\(|Number\(|renderAvatar\(|JSON\.stringify\(|"
+    r"parseInt\(|parseFloat\(|weeks\[|w\.label"
+)
+
+# Line-level contexts that are never HTML sinks.
+SAFE_LINE_RE = re.compile(
+    r"textContent|window\.location|\.dataset|\.download|fillText|canvas|"
+    r"console\.|alert\(|confirm\("
 )
 
 
@@ -39,8 +48,12 @@ def find_unescaped_interpolations():
         for lineno, line in enumerate(
             path.read_text(encoding="utf-8").splitlines(), 1
         ):
-            if INTERPOLATION_RE.search(line) and not SAFE_RE.search(line):
-                findings.append(f"{path.relative_to(STATIC_DIR)}:{lineno}")
+            if SAFE_LINE_RE.search(line):
+                continue
+            for match in INTERPOLATION_RE.finditer(line):
+                expr = match.group(1)
+                if USER_FIELD_RE.search(expr) and not SAFE_EXPR_RE.search(expr):
+                    findings.append(f"{path.relative_to(STATIC_DIR)}:{lineno}: ${{{expr}}}")
     return findings
 
 
@@ -50,3 +63,15 @@ def test_no_unescaped_user_fields_in_html_sinks():
         "User-controlled fields interpolated into HTML without escapeHtml(): "
         + ", ".join(findings)
     )
+
+
+def test_no_quote_unsafe_escape_html_override():
+    """Ensure no template shadows escapeHtml with a div.textContent/innerHTML helper
+    that fails to escape single/double quotes inside HTML attributes."""
+    unsafe_re = re.compile(r"function\s+escapeHtml\b[\s\S]{0,200}innerHTML", re.MULTILINE)
+    offenders = [
+        str(p.relative_to(STATIC_DIR))
+        for p in FILES
+        if unsafe_re.search(p.read_text(encoding="utf-8"))
+    ]
+    assert offenders == [], f"Quote-unsafe escapeHtml override in: {', '.join(offenders)}"
