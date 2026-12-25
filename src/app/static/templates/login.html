@@ -116,7 +116,10 @@
                         window.location.href = '/dashboard';
                     }, 1000);
                 } else {
-                    showAlert(data.detail || 'Credenciales incorrectas');
+                    const detail = Array.isArray(data.detail)
+                        ? data.detail.map(e => e.msg || 'Datos inválidos').join('. ')
+                        : data.detail;
+                    showAlert(detail || 'Credenciales incorrectas');
                 }
             } catch (error) {
                 showAlert('Error de conexión. Intenta de nuevo.');

@@ -964,8 +964,8 @@
                 
                 return `
                     <div class="grade-row">
-                        <div class="grade-color" style="background: ${escapeHtml(grade.color_hex || '#666')}">
-                            ${escapeHtml(grade.label || '?')}
+                        <div class="grade-color">
+                            <span class="grade-dot" style="background: ${escapeHtml(grade.color_hex || '#666')}; border: 1px solid rgba(0,0,0,0.15);"></span>${escapeHtml(grade.label || '?')}
                         </div>
                         <div class="grade-info">
                             <div class="grade-name">${escapeHtml(detailName)}</div>
