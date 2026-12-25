@@ -36,36 +36,6 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/static/icons/logoChalkin_invertido_16.png",
-      "sizes": "16x16",
-      "type": "image/png"
-    },
-    {
-      "src": "/static/icons/logoChalkin_invertido_32.png",
-      "sizes": "32x32",
-      "type": "image/png"
-    },
-    {
-      "src": "/static/icons/logoChalkin_invertido_48.png",
-      "sizes": "48x48",
-      "type": "image/png"
-    },
-    {
-      "src": "/static/icons/logoChalkin_invertido_180.png",
-      "sizes": "180x180",
-      "type": "image/png"
-    },
-    {
-      "src": "/static/icons/logoChalkin_invertido_1024.png",
-      "sizes": "1024x1024",
-      "type": "image/png"
-    },
-    {
-      "src": "/static/icons/logoChalkin_invertido.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    },
-    {
       "src": "/static/icons/logoChalkin.svg",
       "sizes": "any",
       "type": "image/svg+xml"

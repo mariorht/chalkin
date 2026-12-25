@@ -109,7 +109,7 @@ class CachedStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope) -> Response:
         response = await super().get_response(path, scope)
         # Add cache headers for icons and other static assets
-        if path.startswith("icons/") or path.endswith((".png", ".jpg", ".svg", ".ico")):
+        if path.startswith("icons/") or path.endswith((".png", ".jpg", ".webp", ".svg", ".ico")):
             response.headers["Cache-Control"] = f"public, max-age={self.cache_max_age}"
         return response
 
