@@ -506,16 +506,18 @@ def get_user_profile(
             if max_grade:
                 max_grade_label = max_grade.label
     
-    # Get recent sessions (last 10)
-    recent_sessions_data = db.query(ClimbingSession).filter(
-        ClimbingSession.user_id == user_id
-    ).order_by(desc(ClimbingSession.date), desc(ClimbingSession.started_at)).limit(10).all()
-    
-    # Build feed items for recent sessions
-    recent_sessions = [
-        _build_feed_item(db, session, user, user_id == current_user.id)
-        for session in recent_sessions_data
-    ]
+    # Only self and accepted friends may see recent session details
+    can_view_sessions = (user_id == current_user.id) or (friendship_status == "accepted")
+    recent_sessions = []
+    if can_view_sessions:
+        recent_sessions_data = db.query(ClimbingSession).filter(
+            ClimbingSession.user_id == user_id
+        ).order_by(desc(ClimbingSession.date), desc(ClimbingSession.started_at)).limit(10).all()
+
+        recent_sessions = [
+            _build_feed_item(db, session, user, user_id == current_user.id)
+            for session in recent_sessions_data
+        ]
     
     return UserProfileResponse(
         id=user.id,

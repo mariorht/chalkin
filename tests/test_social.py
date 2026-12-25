@@ -505,12 +505,47 @@ class TestUserProfile:
         assert data["total_sessions"] == 1
         assert data["total_sends"] == 1
 
-    def test_user_profile_includes_recent_sessions(self, client: TestClient, auth_headers, create_user, create_gym):
-        """Test that profile includes recent sessions."""
+    def test_user_profile_hides_recent_sessions_from_non_friends(self, client: TestClient, auth_headers, create_user, create_gym):
+        """Non-friends must not receive another user's recent session details."""
+        other_user = create_user(username="private_user", email="privateuser@test.com", password="password123")
+        login = client.post("/api/auth/login", json={"email": "privateuser@test.com", "password": "password123"})
+        other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        gym = create_gym(name="Private Gym", location="Private Location")
+        client.post(
+            "/api/sessions",
+            headers=other_headers,
+            json={"gym_id": gym.id, "title": "Secret Session"}
+        )
+
+        response = client.get(
+            f"/api/social/users/{other_user.id}",
+            headers=auth_headers
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["recent_sessions"] == []
+
+    def test_user_profile_includes_recent_sessions_for_friends(self, client: TestClient, auth_headers, create_user, create_gym):
+        """Accepted friends receive the user's recent sessions."""
         other_user = create_user(username="recent_user", email="recentuser@test.com", password="password123")
         login = client.post("/api/auth/login", json={"email": "recentuser@test.com", "password": "password123"})
         other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
         
+        # Become friends
+        req = client.post(
+            "/api/social/friends",
+            headers=auth_headers,
+            json={"friend_id": other_user.id}
+        )
+        assert req.status_code == 201
+        friendship_id = req.json()["id"]
+        acc = client.post(
+            f"/api/social/friends/requests/{friendship_id}/accept",
+            headers=other_headers,
+        )
+        assert acc.status_code == 200
+
         gym = create_gym(name="Recent Gym", location="Recent Location")
         
         # Create a session
@@ -520,7 +555,7 @@ class TestUserProfile:
             json={"gym_id": gym.id, "title": "Test Session"}
         )
         
-        # Get profile
+        # Get profile as friend
         response = client.get(
             f"/api/social/users/{other_user.id}",
             headers=auth_headers
