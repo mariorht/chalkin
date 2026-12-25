@@ -77,19 +77,6 @@ def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
     return value
 
 
-def _owned_session(db: Session, session_id: int, current_user: User) -> ClimbingSession:
-    session = db.query(ClimbingSession).filter(
-        ClimbingSession.id == session_id,
-        ClimbingSession.user_id == current_user.id,
-    ).first()
-    if not session:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Session not found",
-        )
-    return session
-
-
 def _discipline_breakdown_from_grades(ascents, grades: dict[int, Grade]) -> dict:
     """Count ascents by discipline and find the hardest sent grade of each."""
     breakdown = {

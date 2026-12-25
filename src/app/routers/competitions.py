@@ -72,10 +72,6 @@ def _serialize(db: Session, competition: Competition) -> CompetitionResponse:
     )
 
 
-def _is_participant(db: Session, competition_id: int, user_id: int) -> bool:
-    return user_id in comp_service.participants(db, competition_id)
-
-
 @router.get("", response_model=List[CompetitionResponse])
 def list_competitions(
     gym_id: Optional[int] = None,

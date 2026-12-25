@@ -113,23 +113,3 @@ class UserStats(BaseModel):
     board_stats: BoardStats = Field(default_factory=BoardStats)
     rope_grade_distribution: List[GradeDistribution] = []
     board_grade_distribution: List[BoardGradeDistribution] = []
-
-
-class LeaderboardEntry(BaseModel):
-    """Entry in a leaderboard."""
-    rank: int
-    user_id: int
-    username: str
-    value: float  # Whatever metric we're ranking by
-    
-
-class SessionFeedItem(BaseModel):
-    """A single item in the activity feed."""
-    session_id: int
-    user_id: int
-    username: str
-    gym_name: str
-    date: date
-    total_ascents: int
-    max_grade: Optional[str] = None
-    highlight: Optional[str] = None  # e.g., "New PR!" or "5 Flashes!"

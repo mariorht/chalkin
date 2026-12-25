@@ -6,11 +6,6 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional
 
 
-class InvitationCreate(BaseModel):
-    """Schema for creating a new invitation (no fields needed from user)."""
-    pass
-
-
 class InvitationResponse(BaseModel):
     """Schema for invitation response.
 

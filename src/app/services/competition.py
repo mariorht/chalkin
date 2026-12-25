@@ -78,26 +78,6 @@ def _dedup_key(user_id: int, week: int, block: Optional[int], grade_id: int, day
     return (user_id, grade_id, day)
 
 
-def _accumulate(rows, points_by_grade: dict[int, int], competition: Competition):
-    """
-    Collapse raw scoring ascents into per-user totals.
-
-    Returns {user_id: {"points": int, "scored": set(keys)}}.
-    """
-    totals: dict[int, dict] = {}
-    for ascent, session, grade in rows:
-        points = points_by_grade.get(grade.id, 0)
-        user_id = session.user_id
-        week = competition.week_index(session.date)
-        bucket = totals.setdefault(user_id, {"points": 0, "scored": set()})
-        key = _dedup_key(user_id, week, ascent.competition_block, grade.id, session.date)
-        if key in bucket["scored"]:
-            continue
-        bucket["scored"].add(key)
-        bucket["points"] += points
-    return totals
-
-
 def standings(
     db: Session,
     competition: Competition,

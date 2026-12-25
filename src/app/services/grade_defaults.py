@@ -69,13 +69,6 @@ GRADE_PALETTE: List[str] = [
 ]
 
 
-def color_for_difficulty(relative_difficulty: float) -> str:
-    """Deterministic colour for a grade, based on its relative difficulty."""
-    index = int(round(relative_difficulty or 0))
-    return GRADE_PALETTE[max(0, min(index, len(GRADE_PALETTE) - 1))]
-
-
-
 def scale_for(
     discipline: Discipline,
     board_type: Optional[BoardType],

@@ -13,7 +13,7 @@ from app.core.ratelimit import SlidingWindowLimiter
 from app.core.security import hash_token
 from app.models.user import User
 from app.models.invitation import Invitation
-from app.schemas.invitation import InvitationCreate, InvitationResponse, InvitationLink
+from app.schemas.invitation import InvitationResponse, InvitationLink
 
 router = APIRouter(prefix="/invitations", tags=["Invitations"])
 

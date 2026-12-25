@@ -5,7 +5,7 @@ from app.schemas.grade import GradeCreate, GradeResponse, GradeUpdate
 from app.schemas.session import SessionCreate, SessionResponse, SessionUpdate, SessionWithAscents
 from app.schemas.ascent import AscentCreate, AscentResponse, AscentUpdate, AscentStatus
 from app.schemas.stats import UserStats, WeeklyStats, GradeDistribution
-from app.schemas.invitation import InvitationCreate, InvitationResponse, InvitationLink
+from app.schemas.invitation import InvitationResponse, InvitationLink
 from app.schemas.admin import (
     AdminUserResult,
     PasswordResetLink,
@@ -20,6 +20,6 @@ __all__ = [
     "SessionCreate", "SessionResponse", "SessionUpdate", "SessionWithAscents",
     "AscentCreate", "AscentResponse", "AscentUpdate", "AscentStatus",
     "UserStats", "WeeklyStats", "GradeDistribution",
-    "InvitationCreate", "InvitationResponse", "InvitationLink",
+    "InvitationResponse", "InvitationLink",
     "AdminUserResult", "PasswordResetLink", "PasswordResetRequest", "PasswordResetResponse",
 ]

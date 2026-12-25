@@ -76,8 +76,3 @@ class RefreshRequest(BaseModel):
 class DeleteAccountRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=100)
     confirmation: str = Field(..., min_length=1, max_length=50)
-
-
-class TokenData(BaseModel):
-    """Schema for decoded token data."""
-    user_id: Optional[int] = None

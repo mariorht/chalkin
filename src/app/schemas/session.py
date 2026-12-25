@@ -90,15 +90,6 @@ class SessionWithAscents(SessionResponse):
     model_config = ConfigDict(from_attributes=True)
 
 
-class SessionSummary(BaseModel):
-    """Quick summary of a session."""
-    id: int
-    date: date_type
-    gym_name: Optional[str] = None
-    total_ascents: int
-    max_grade_label: Optional[str] = None
-
-
 # Forward reference resolution
 from app.schemas.ascent import AscentResponse
 from app.schemas.session_exercise import SessionExerciseResponse

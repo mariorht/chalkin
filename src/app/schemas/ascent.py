@@ -90,13 +90,3 @@ class AscentResponse(AscentBase):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class AscentWithGrade(AscentResponse):
-    """Schema for ascent with grade details."""
-    grade_label: str
-    grade_color_hex: Optional[str] = None
-    relative_difficulty: float
-    discipline: str = "boulder"
-
-    model_config = ConfigDict(from_attributes=True)
