@@ -96,17 +96,20 @@ class SessionRepository @Inject constructor(
         status: String,
         attempts: Int,
         notes: String?,
+        markPending: Boolean = true,
     ) {
         dao.updateAscent(
             ascent.copy(
                 status = status,
                 attempts = attempts,
                 notes = notes?.takeIf { it.isNotBlank() },
-                syncState = SyncState.PENDING,
+                syncState = if (markPending) SyncState.PENDING else SyncState.SYNCED,
             )
         )
-        dao.markSessionPending(ascent.sessionLocalId)
-        syncScheduler.enqueue()
+        if (markPending) {
+            dao.markSessionPending(ascent.sessionLocalId)
+            syncScheduler.enqueue()
+        }
     }
 
     suspend fun reopen(localId: Long) {
@@ -216,6 +219,7 @@ class SessionRepository @Inject constructor(
         grip: String? = null,
         addedWeightKg: Double? = null,
         bodyWeightKg: Double? = null,
+        markPending: Boolean = true,
     ) {
         dao.updateExercise(
             exercise.copy(
@@ -230,11 +234,13 @@ class SessionRepository @Inject constructor(
                 grip = grip,
                 addedWeightKg = addedWeightKg,
                 bodyWeightKg = bodyWeightKg,
-                syncState = SyncState.PENDING,
+                syncState = if (markPending) SyncState.PENDING else SyncState.SYNCED,
             )
         )
-        dao.markSessionPending(exercise.sessionLocalId)
-        syncScheduler.enqueue()
+        if (markPending) {
+            dao.markSessionPending(exercise.sessionLocalId)
+            syncScheduler.enqueue()
+        }
     }
 
     suspend fun finishSession(localId: Long) {
@@ -260,9 +266,23 @@ class SessionRepository @Inject constructor(
         dao.clearSessions()
     }
 
-    suspend fun renameSession(localId: Long, title: String, subtitle: String? = null) {
+    suspend fun renameSession(
+        localId: Long,
+        title: String,
+        subtitle: String? = null,
+        markPending: Boolean = true,
+    ) {
         val current = dao.session(localId)?.session ?: return
-        dao.updateSession(current.copy(title = title, subtitle = subtitle))
+        dao.updateSession(
+            current.copy(
+                title = title,
+                subtitle = subtitle,
+                syncState = if (markPending) SyncState.PENDING else current.syncState,
+            )
+        )
+        if (markPending) {
+            syncScheduler.enqueue()
+        }
     }
 
     suspend fun markPending(localId: Long) {

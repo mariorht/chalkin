@@ -201,11 +201,20 @@ interface SessionDao {
     @Query("SELECT serverId FROM local_sessions WHERE serverId IS NOT NULL")
     suspend fun syncedServerIds(): List<Int>
 
+    @Query("SELECT * FROM local_sessions WHERE serverId IS NOT NULL")
+    suspend fun sessionsWithServerId(): List<LocalSessionEntity>
+
     @Query("SELECT * FROM local_sessions WHERE serverId = :serverId LIMIT 1")
     suspend fun sessionByServerId(serverId: Int): LocalSessionEntity?
 
     @Query("SELECT localId FROM local_sessions WHERE serverId = :serverId LIMIT 1")
     suspend fun localIdForServerId(serverId: Int): Long?
+
+    @Query("SELECT * FROM local_ascents WHERE sessionLocalId = :localId")
+    suspend fun ascentsForSession(localId: Long): List<LocalAscentEntity>
+
+    @Query("SELECT * FROM local_exercises WHERE sessionLocalId = :localId")
+    suspend fun exercisesForSession(localId: Long): List<LocalExerciseEntity>
 
     @Query("SELECT serverId FROM local_ascents WHERE sessionLocalId = :localId AND serverId IS NOT NULL")
     suspend fun ascentServerIds(localId: Long): List<Int>
@@ -215,6 +224,9 @@ interface SessionDao {
 
     @Query("SELECT serverId FROM local_exercises WHERE sessionLocalId = :localId AND serverId IS NOT NULL")
     suspend fun exerciseServerIds(localId: Long): List<Int>
+
+    @Query("SELECT clientUuid FROM local_exercises WHERE sessionLocalId = :localId")
+    suspend fun exerciseClientUuids(localId: Long): List<String>
 
     @Query("DELETE FROM local_sessions WHERE localId = :localId")
     suspend fun deleteSession(localId: Long)

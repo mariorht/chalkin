@@ -270,13 +270,7 @@ class SessionViewModel @Inject constructor(
     ) {
         val captured = _sense.value.reps
         viewModelScope.launch {
-            sessions.updateExercise(
-                exercise, type, sets, reps, weight, notes,
-                protocol, edgeDepthMm, hand, grip, addedWeightKg, bodyWeightKg,
-            )
-            sessions.addSenseReps(localId, exercise.localId, captured)
-            clearSenseCapture()
-            exercise.serverId?.let { id ->
+            val patchedRemotely = exercise.serverId?.let { id ->
                 runCatching {
                     api.updateExercise(
                         id,
@@ -294,15 +288,24 @@ class SessionViewModel @Inject constructor(
                             bodyWeightKg = bodyWeightKg,
                         ),
                     )
-                }
-            }
+                }.isSuccess
+            } ?: false
+
+            sessions.updateExercise(
+                exercise, type, sets, reps, weight, notes,
+                protocol, edgeDepthMm, hand, grip, addedWeightKg, bodyWeightKg,
+                markPending = !patchedRemotely,
+            )
+            sessions.addSenseReps(localId, exercise.localId, captured)
+            clearSenseCapture()
         }
     }
 
     fun deleteExercise(localId: Long, serverId: Int?) {
         viewModelScope.launch {
             if (serverId != null) {
-                runCatching { api.deleteExercise(serverId) }
+                val deleted = runCatching { api.deleteExercise(serverId) }.isSuccess
+                if (!deleted) return@launch
             }
             sessions.deleteExercise(localId)
         }
@@ -310,7 +313,11 @@ class SessionViewModel @Inject constructor(
 
     fun deleteAscent(ascent: es.chalkin.app.data.local.LocalAscentEntity) {
         viewModelScope.launch {
-            ascent.serverId?.let { id -> runCatching { api.deleteAscent(id) } }
+            val serverId = ascent.serverId
+            if (serverId != null) {
+                val deleted = runCatching { api.deleteAscent(serverId) }.isSuccess
+                if (!deleted) return@launch
+            }
             sessions.deleteAscent(ascent.localId)
         }
     }
@@ -322,8 +329,7 @@ class SessionViewModel @Inject constructor(
         notes: String?,
     ) {
         viewModelScope.launch {
-            sessions.updateAscent(ascent, status, attempts, notes)
-            ascent.serverId?.let { id ->
+            val patchedRemotely = ascent.serverId?.let { id ->
                 runCatching {
                     api.updateAscent(
                         id,
@@ -333,8 +339,12 @@ class SessionViewModel @Inject constructor(
                             notes = notes?.takeIf { it.isNotBlank() },
                         ),
                     )
-                }
-            }
+                }.isSuccess
+            } ?: false
+            sessions.updateAscent(
+                ascent, status, attempts, notes,
+                markPending = !patchedRemotely,
+            )
         }
     }
 
@@ -361,15 +371,20 @@ class SessionViewModel @Inject constructor(
         val item = ui.value.session ?: return
         val cleanSubtitle = subtitle.takeIf { it.isNotBlank() }
         viewModelScope.launch {
-            sessions.renameSession(localId, title, cleanSubtitle)
-            item.session.serverId?.let { serverId ->
+            val patchedRemotely = item.session.serverId?.let { serverId ->
                 runCatching {
                     api.updateSession(
                         serverId,
                         SessionPatchDto(title = title, subtitle = cleanSubtitle),
                     )
-                }
-            }
+                }.isSuccess
+            } ?: false
+            sessions.renameSession(
+                localId,
+                title,
+                cleanSubtitle,
+                markPending = !patchedRemotely,
+            )
             onDone()
         }
     }

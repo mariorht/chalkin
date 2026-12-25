@@ -19,6 +19,8 @@ import java.time.ZoneOffset
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class SyncOutcome(
@@ -32,112 +34,126 @@ class SyncRepository @Inject constructor(
     private val api: ChalkinApi,
     private val dao: SessionDao,
 ) {
-    suspend fun syncPending(): SyncOutcome = withContext(Dispatchers.IO) {
-        val pending = dao.sessionsNeedingSync()
-        if (pending.isEmpty()) return@withContext SyncOutcome()
+    private val syncMutex = Mutex()
 
-        var synced = 0
-        var failed = 0
-        var lastError: String? = null
+    suspend fun syncPending(): SyncOutcome = syncMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val pending = dao.sessionsNeedingSync()
+            if (pending.isEmpty()) return@withContext SyncOutcome()
 
-        pending.chunked(50).forEach { chunk ->
-            val request = SyncRequestDto(sessions = chunk.map { it.toDto() })
-            val response = api.sync(request)
-            val byUuid = response.results.associateBy { it.clientUuid }
+            var synced = 0
+            var failed = 0
+            var lastError: String? = null
 
-            chunk.forEach { local ->
-                val result = byUuid[local.session.clientUuid]
-                if (result == null) {
-                    failed += 1
-                    lastError = "El servidor no devolvió resultado para la sesión"
-                    dao.markSessionError(local.session.localId, lastError)
-                    return@forEach
-                }
-                if (result.status == "error") {
-                    failed += 1
-                    lastError = result.error
-                    dao.markSessionError(local.session.localId, result.error)
-                    dao.markAscentsError(local.session.localId, result.error)
-                } else {
-                    synced += 1
-                    dao.markSessionSynced(local.session.localId, result.sessionId)
-                    dao.markAscentsSynced(local.session.localId)
-                    dao.markExercisesSynced(local.session.localId)
-                    dao.markSenseRepsSynced(local.session.localId)
+            pending.chunked(50).forEach { chunk ->
+                val request = SyncRequestDto(sessions = chunk.map { it.toDto() })
+                val response = api.sync(request)
+                val byUuid = response.results.associateBy { it.clientUuid }
+
+                chunk.forEach { local ->
+                    val result = byUuid[local.session.clientUuid]
+                    if (result == null) {
+                        failed += 1
+                        lastError = "El servidor no devolvió resultado para la sesión"
+                        dao.markSessionError(local.session.localId, lastError)
+                        return@forEach
+                    }
+                    if (result.status == "error") {
+                        failed += 1
+                        lastError = result.error
+                        dao.markSessionError(local.session.localId, result.error)
+                        dao.markAscentsError(local.session.localId, result.error)
+                    } else {
+                        synced += 1
+                        dao.markSessionSynced(local.session.localId, result.sessionId)
+                        dao.markAscentsSynced(local.session.localId)
+                        dao.markExercisesSynced(local.session.localId)
+                        dao.markSenseRepsSynced(local.session.localId)
+                    }
                 }
             }
-        }
 
-        SyncOutcome(synced = synced, failed = failed, error = lastError)
+            SyncOutcome(synced = synced, failed = failed, error = lastError)
+        }
     }
 
     /**
-     * Downloads the user's sessions from the server and stores them as already
-     * synced rows. Only sessions that are not in the local database are fetched,
-     * so repeated pulls stay cheap. This is the "pull on demand" used by the
-     * session history screen.
+     * Downloads the user's sessions from the server and reconciles synced rows.
+     * Uses batched local lookups and a mutex so pulls never race an in-flight push.
      */
-    suspend fun pullSessions(limit: Int = 100): Int = withContext(Dispatchers.IO) {
-        val remote = api.sessions(limit = limit)
-        var imported = 0
-        remote.forEach { summary ->
-            val local = dao.sessionByServerId(summary.id)
-            if (local != null) {
-                if (local.syncState == SyncState.SYNCED) {
-                    val endedChanged = local.endedAt == null && summary.endedAt != null
-                    val titleChanged = local.title != summary.title
-                    val subtitleChanged = local.subtitle != summary.subtitle
-                    val notesChanged = local.notes != summary.notes
-                    val ascentsChanged = dao.ascentClientUuids(local.localId).size < summary.totalAscents
-                    if (endedChanged || titleChanged || subtitleChanged || notesChanged || ascentsChanged) {
-                        val detail = runCatching { api.session(summary.id) }.getOrNull()
-                        if (detail != null) {
-                            dao.updateSession(
-                                local.copy(
-                                    endedAt = parseServerTime(detail.endedAt),
-                                    title = detail.title,
-                                    subtitle = detail.subtitle,
-                                    notes = detail.notes,
+    suspend fun pullSessions(limit: Int = 100): Int = syncMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val remote = api.sessions(limit = limit)
+            val localByServerId = dao.sessionsWithServerId()
+                .mapNotNull { entity -> entity.serverId?.let { it to entity } }
+                .toMap()
+            var imported = 0
+            remote.forEach { summary ->
+                val local = localByServerId[summary.id]
+                if (local != null) {
+                    if (local.syncState == SyncState.SYNCED) {
+                        val remoteEnded = parseServerTime(summary.endedAt)
+                        val endedChanged = local.endedAt != remoteEnded
+                        val titleChanged = local.title != summary.title
+                        val subtitleChanged = local.subtitle != summary.subtitle
+                        val notesChanged = local.notes != summary.notes
+                        val localAscentCount = dao.ascentClientUuids(local.localId).size
+                        val ascentsChanged = localAscentCount != summary.totalAscents
+                        if (endedChanged || titleChanged || subtitleChanged || notesChanged || ascentsChanged) {
+                            val detail = runCatching { api.session(summary.id) }.getOrNull()
+                            if (detail != null) {
+                                dao.updateSession(
+                                    local.copy(
+                                        endedAt = parseServerTime(detail.endedAt),
+                                        title = detail.title,
+                                        subtitle = detail.subtitle,
+                                        notes = detail.notes,
+                                    )
                                 )
-                            )
-                            importChildren(local.localId, detail)
+                                importChildren(local.localId, detail, reconcileDeletes = true)
+                            }
                         }
                     }
+                    return@forEach
                 }
-                return@forEach
-            }
-            val detail = runCatching { api.session(summary.id) }.getOrNull() ?: return@forEach
-            val started = parseServerTime(detail.startedAt) ?: return@forEach
-            val localId = dao.insertSession(
-                LocalSessionEntity(
-                    clientUuid = "server-${detail.id}",
-                    serverId = detail.id,
-                    gymId = detail.gymId,
-                    activityType = detail.activityType,
-                    date = detail.date,
-                    startedAt = started,
-                    endedAt = parseServerTime(detail.endedAt),
-                    title = detail.title,
-                    subtitle = detail.subtitle,
-                    notes = detail.notes,
-                    syncState = SyncState.SYNCED,
+                val detail = runCatching { api.session(summary.id) }.getOrNull() ?: return@forEach
+                val started = parseServerTime(detail.startedAt) ?: return@forEach
+                val localId = dao.insertSession(
+                    LocalSessionEntity(
+                        clientUuid = "server-${detail.id}",
+                        serverId = detail.id,
+                        gymId = detail.gymId,
+                        activityType = detail.activityType,
+                        date = detail.date,
+                        startedAt = started,
+                        endedAt = parseServerTime(detail.endedAt),
+                        title = detail.title,
+                        subtitle = detail.subtitle,
+                        notes = detail.notes,
+                        syncState = SyncState.SYNCED,
+                    )
                 )
-            )
-            importChildren(localId, detail)
-            imported += 1
+                importChildren(localId, detail, reconcileDeletes = false)
+                imported += 1
+            }
+            imported
         }
-        imported
     }
 
     private suspend fun importChildren(
         localId: Long,
         detail: es.chalkin.app.data.remote.SessionDetailDto,
+        reconcileDeletes: Boolean = false,
     ) {
-        val ascentServerIds = dao.ascentServerIds(localId).toSet()
-        val ascentUuids = dao.ascentClientUuids(localId).toSet()
-        detail.ascents
-            .filter { it.id !in ascentServerIds && (it.clientUuid == null || it.clientUuid !in ascentUuids) }
-            .forEach { ascent ->
+        val localAscents = dao.ascentsForSession(localId)
+        val ascentsByServerId = localAscents.mapNotNull { a -> a.serverId?.let { it to a } }.toMap()
+        val ascentsByUuid = localAscents.associateBy { it.clientUuid }
+        val remoteAscentIds = detail.ascents.map { it.id }.toSet()
+
+        detail.ascents.forEach { ascent ->
+            val existing = ascentsByServerId[ascent.id]
+                ?: ascent.clientUuid?.let { ascentsByUuid[it] }
+            if (existing == null) {
                 dao.insertAscent(
                     LocalAscentEntity(
                         clientUuid = ascent.clientUuid ?: "server-ascent-${ascent.id}",
@@ -155,12 +171,39 @@ class SyncRepository @Inject constructor(
                         syncState = SyncState.SYNCED,
                     )
                 )
+            } else if (existing.syncState == SyncState.SYNCED) {
+                val updated = existing.copy(
+                    serverId = ascent.id,
+                    gradeId = ascent.gradeId,
+                    status = ascent.status,
+                    attempts = ascent.attempts,
+                    notes = ascent.notes,
+                    boardType = ascent.boardType,
+                    climbName = ascent.climbName,
+                    angle = ascent.angle,
+                    competitionId = ascent.competitionId,
+                    competitionBlock = ascent.competitionBlock,
+                )
+                if (updated != existing) {
+                    dao.updateAscent(updated)
+                }
             }
+        }
+        if (reconcileDeletes) {
+            localAscents
+                .filter { it.syncState == SyncState.SYNCED && it.serverId != null && it.serverId !in remoteAscentIds }
+                .forEach { dao.deleteAscent(it.localId) }
+        }
 
-        val exerciseServerIds = dao.exerciseServerIds(localId).toSet()
-        detail.exercises
-            .filter { it.id !in exerciseServerIds }
-            .forEach { exercise ->
+        val localExercises = dao.exercisesForSession(localId)
+        val exercisesByServerId = localExercises.mapNotNull { e -> e.serverId?.let { it to e } }.toMap()
+        val exercisesByUuid = localExercises.associateBy { it.clientUuid }
+        val remoteExerciseIds = detail.exercises.map { it.id }.toSet()
+
+        detail.exercises.forEach { exercise ->
+            val existing = exercisesByServerId[exercise.id]
+                ?: exercise.clientUuid?.let { exercisesByUuid[it] }
+            if (existing == null) {
                 val exerciseLocalId = dao.insertExercise(
                     LocalExerciseEntity(
                         clientUuid = exercise.clientUuid ?: "server-exercise-${exercise.id}",
@@ -206,7 +249,37 @@ class SyncRepository @Inject constructor(
                         }
                     )
                 }
+            } else if (existing.syncState == SyncState.SYNCED) {
+                val updated = existing.copy(
+                    serverId = exercise.id,
+                    exerciseType = exercise.exerciseType,
+                    sets = exercise.sets,
+                    reps = exercise.reps,
+                    weight = exercise.weight,
+                    notes = exercise.notes,
+                    protocol = exercise.protocol,
+                    edgeDepthMm = exercise.edgeDepthMm,
+                    hand = exercise.hand,
+                    grip = exercise.grip,
+                    addedWeightKg = exercise.addedWeightKg,
+                    bodyWeightKg = exercise.bodyWeightKg,
+                    workoutId = exercise.workoutId,
+                    workoutBlockId = exercise.workoutBlockId,
+                    workoutName = exercise.workoutName,
+                    completedSets = exercise.completedSets,
+                    completedReps = exercise.completedReps,
+                    actualWorkSeconds = exercise.actualWorkSeconds,
+                )
+                if (updated != existing) {
+                    dao.updateExercise(updated)
+                }
             }
+        }
+        if (reconcileDeletes) {
+            localExercises
+                .filter { it.syncState == SyncState.SYNCED && it.serverId != null && it.serverId !in remoteExerciseIds }
+                .forEach { dao.deleteExercise(it.localId) }
+        }
     }
 
     private fun parseServerTime(value: String?): Long? {
