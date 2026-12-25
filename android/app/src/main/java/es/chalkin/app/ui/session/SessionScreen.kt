@@ -608,9 +608,7 @@ fun SessionScreen(
                                 } else {
                                     viewModel.uploadToStrava(serverId) { result ->
                                         result.onSuccess { url ->
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                            )
+                                            es.chalkin.app.ui.components.openSafeExternalUrl(context, url)
                                         }.onFailure { error ->
                                             stravaMessage = error.apiMessage(
                                                 "No se pudo subir la sesión a Strava."

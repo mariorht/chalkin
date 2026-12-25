@@ -95,7 +95,7 @@ fun ProfileEditScreen(
     }
     LaunchedEffect(state.stravaAuthUrl) {
         state.stravaAuthUrl?.let { url ->
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            es.chalkin.app.ui.components.openSafeExternalUrl(context, url)
             viewModel.consumeStravaAuthUrl()
         }
     }

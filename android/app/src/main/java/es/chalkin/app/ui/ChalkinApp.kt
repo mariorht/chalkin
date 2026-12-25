@@ -416,9 +416,7 @@ private fun MainNavigation(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(release.downloadUrl))
-                        )
+                        es.chalkin.app.ui.components.openSafeExternalUrl(context, release.downloadUrl)
                         updateViewModel.dismiss()
                     },
                 ) { Text("Descargar") }

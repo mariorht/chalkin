@@ -223,6 +223,28 @@ internal fun mediaUrl(path: String): String {
     return BuildConfig.API_BASE_URL.trimEnd('/') + "/" + path.trimStart('/')
 }
 
+/**
+ * Opens an external web URL safely: enforces https:// (or http:// in debug)
+ * and handles devices without a browser activity without crashing.
+ */
+internal fun openSafeExternalUrl(context: android.content.Context, url: String): Boolean {
+    val uri = runCatching { android.net.Uri.parse(url.trim()) }.getOrNull() ?: return false
+    val scheme = uri.scheme?.lowercase()
+    val allowed = scheme == "https" || (BuildConfig.DEBUG && scheme == "http")
+    if (!allowed || uri.host.isNullOrBlank()) return false
+    return try {
+        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+        true
+    } catch (_: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(
+            context,
+            "No hay navegador disponible para abrir el enlace.",
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
+        false
+    }
+}
+
 @Composable
 fun ChalkinBottomBar(
     currentRoute: String?,

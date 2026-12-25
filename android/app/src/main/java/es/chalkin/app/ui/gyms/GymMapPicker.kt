@@ -2,6 +2,7 @@ package es.chalkin.app.ui.gyms
 
 import android.annotation.SuppressLint
 import android.net.Uri
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,18 @@ fun GymMapPickerDialog(
     val html = remember(initialLatitude, initialLongitude) {
         mapHtml(initialLatitude ?: 40.4168, initialLongitude ?: -3.7038)
     }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                webViewClient = WebViewClient()
+                destroy()
+            }
+            webViewRef = null
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -47,9 +61,12 @@ fun GymMapPickerDialog(
                 modifier = Modifier.fillMaxWidth().height(320.dp),
                 factory = { context ->
                     WebView(context).apply {
+                        webViewRef = this
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.loadsImagesAutomatically = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView, url: String) {
                                 // Some WebViews report a zero-height document inside
@@ -69,10 +86,10 @@ fun GymMapPickerDialog(
 
                             override fun shouldOverrideUrlLoading(
                                 view: WebView,
-                                url: String,
+                                request: WebResourceRequest,
                             ): Boolean {
-                                if (url.startsWith("chalkin://pick")) {
-                                    val uri = Uri.parse(url)
+                                val uri = request.url ?: return true
+                                if (uri.scheme == "chalkin" && uri.host == "pick") {
                                     val lat = uri.getQueryParameter("lat")?.toDoubleOrNull()
                                     val lng = uri.getQueryParameter("lng")?.toDoubleOrNull()
                                     if (lat != null && lng != null) {
@@ -80,7 +97,8 @@ fun GymMapPickerDialog(
                                     }
                                     return true
                                 }
-                                return false
+                                // Block all external top-level navigations inside the picker WebView
+                                return true
                             }
                         }
                         loadDataWithBaseURL("https://chalkin.local/", html, "text/html", "utf-8", null)
@@ -108,7 +126,7 @@ private fun mapHtml(centerLat: Double, centerLng: Double): String = """
     <html>
     <head>
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
       <style>
         html, body { margin: 0; height: 100%; }
         #map { position: absolute; inset: 0; width: 100%; height: 100vh; }
@@ -123,7 +141,7 @@ private fun mapHtml(centerLat: Double, centerLng: Double): String = """
     <body>
       <div id="map"></div>
       <div class="hint">Toca el mapa para marcar la ubicación exacta.</div>
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
       <script>
         const map = window.map = L.map('map').setView([$centerLat, $centerLng], 16);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
