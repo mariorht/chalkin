@@ -31,6 +31,40 @@ from app.schemas.social import (
 router = APIRouter(prefix="/social", tags=["Social"])
 
 
+def _friendship_statuses_for(
+    db: Session, current_user_id: int, other_user_ids: List[int]
+) -> dict[int, Optional[str]]:
+    """Batch-fetch friendship status strings for a list of target users."""
+    if not other_user_ids:
+        return {}
+    friendships = (
+        db.query(Friendship)
+        .filter(
+            or_(
+                and_(
+                    Friendship.user_id == current_user_id,
+                    Friendship.friend_id.in_(other_user_ids),
+                ),
+                and_(
+                    Friendship.user_id.in_(other_user_ids),
+                    Friendship.friend_id == current_user_id,
+                ),
+            )
+        )
+        .all()
+    )
+    statuses: dict[int, Optional[str]] = {}
+    for f in friendships:
+        other_id = f.friend_id if f.user_id == current_user_id else f.user_id
+        if f.status == FriendshipStatus.ACCEPTED:
+            statuses[other_id] = "accepted"
+        elif f.status == FriendshipStatus.PENDING:
+            statuses[other_id] = (
+                "pending" if f.user_id == current_user_id else "pending_received"
+            )
+    return statuses
+
+
 @router.get("/search/suggestions", response_model=SuggestionsResponse)
 def search_suggestions(
     skip: int = Query(0, ge=0),
@@ -48,32 +82,17 @@ def search_suggestions(
     
     has_more = len(users) > limit
     users = users[:limit]
+    statuses = _friendship_statuses_for(db, current_user.id, [u.id for u in users])
     
-    results = []
-    for user in users:
-        friendship = db.query(Friendship).filter(
-            or_(
-                and_(Friendship.user_id == current_user.id, Friendship.friend_id == user.id),
-                and_(Friendship.user_id == user.id, Friendship.friend_id == current_user.id)
-            )
-        ).first()
-        
-        friendship_status = None
-        if friendship:
-            if friendship.status == FriendshipStatus.ACCEPTED:
-                friendship_status = "accepted"
-            elif friendship.status == FriendshipStatus.PENDING:
-                if friendship.user_id == current_user.id:
-                    friendship_status = "pending"
-                else:
-                    friendship_status = "pending_received"
-        
-        results.append(UserSearchResult(
+    results = [
+        UserSearchResult(
             id=user.id,
             username=user.username,
             profile_picture=user.profile_picture,
-            friendship_status=friendship_status
-        ))
+            friendship_status=statuses.get(user.id),
+        )
+        for user in users
+    ]
     
     return SuggestionsResponse(users=results, has_more=has_more)
 
@@ -94,35 +113,18 @@ def search_users(
         User.username.ilike(f"%{q}%"),
         User.id != current_user.id
     ).limit(limit).all()
-    
-    results = []
-    for user in users:
-        # Check friendship status
-        friendship = db.query(Friendship).filter(
-            or_(
-                and_(Friendship.user_id == current_user.id, Friendship.friend_id == user.id),
-                and_(Friendship.user_id == user.id, Friendship.friend_id == current_user.id)
-            )
-        ).first()
-        
-        friendship_status = None
-        if friendship:
-            if friendship.status == FriendshipStatus.ACCEPTED:
-                friendship_status = "accepted"
-            elif friendship.status == FriendshipStatus.PENDING:
-                if friendship.user_id == current_user.id:
-                    friendship_status = "pending"  # I sent the request
-                else:
-                    friendship_status = "pending_received"  # They sent me a request
-        
-        results.append(UserSearchResult(
+
+    statuses = _friendship_statuses_for(db, current_user.id, [u.id for u in users])
+
+    return [
+        UserSearchResult(
             id=user.id,
             username=user.username,
             profile_picture=user.profile_picture,
-            friendship_status=friendship_status
-        ))
-    
-    return results
+            friendship_status=statuses.get(user.id),
+        )
+        for user in users
+    ]
 
 
 @router.post("/friends", response_model=FriendshipResponse, status_code=status.HTTP_201_CREATED)
@@ -240,13 +242,20 @@ def list_friends(
         Friendship.status == FriendshipStatus.ACCEPTED
     ).all()
     
+    other_ids = [
+        f.friend_id if f.user_id == current_user.id else f.user_id
+        for f in friendships
+    ]
+    users_by_id = (
+        {u.id: u for u in db.query(User).filter(User.id.in_(other_ids)).all()}
+        if other_ids
+        else {}
+    )
+
     friends = []
     for f in friendships:
-        if f.user_id == current_user.id:
-            friend_user = db.query(User).filter(User.id == f.friend_id).first()
-        else:
-            friend_user = db.query(User).filter(User.id == f.user_id).first()
-        
+        other_id = f.friend_id if f.user_id == current_user.id else f.user_id
+        friend_user = users_by_id.get(other_id)
         if friend_user:
             friends.append(FriendResponse(
                 id=friend_user.id,
@@ -271,10 +280,17 @@ def list_friend_requests(
         Friendship.friend_id == current_user.id,
         Friendship.status == FriendshipStatus.PENDING
     ).all()
+
+    sender_ids = [r.user_id for r in requests]
+    senders_by_id = (
+        {u.id: u for u in db.query(User).filter(User.id.in_(sender_ids)).all()}
+        if sender_ids
+        else {}
+    )
     
     results = []
     for r in requests:
-        sender = db.query(User).filter(User.id == r.user_id).first()
+        sender = senders_by_id.get(r.user_id)
         results.append(FriendshipResponse(
             id=r.id,
             user_id=r.user_id,
@@ -429,14 +445,8 @@ def get_activity_feed(
     has_more = len(sessions) > limit
     sessions = sessions[:limit]
     
-    # Build feed items
-    items = [
-        _build_feed_item(
-            db, session, db.query(User).filter(User.id == session.user_id).first(),
-            session.user_id == current_user.id,
-        )
-        for session in sessions
-    ]
+    # Build feed items in constant batched queries
+    items = _build_feed_items(db, sessions, current_user.id)
     
     return FeedResponse(items=items, has_more=has_more)
 
@@ -525,10 +535,9 @@ def get_user_profile(
             ClimbingSession.user_id == user_id
         ).order_by(desc(ClimbingSession.date), desc(ClimbingSession.started_at)).limit(10).all()
 
-        recent_sessions = [
-            _build_feed_item(db, session, user, user_id == current_user.id)
-            for session in recent_sessions_data
-        ]
+        recent_sessions = _build_feed_items(
+            db, recent_sessions_data, current_user.id, users_by_id={user.id: user}
+        )
     
     return UserProfileResponse(
         id=user.id,
@@ -582,7 +591,9 @@ def get_user_sessions(
     has_more = len(sessions) > limit
     sessions = sessions[:limit]
 
-    items = [_build_feed_item(db, session, user, is_self) for session in sessions]
+    items = _build_feed_items(
+        db, sessions, current_user.id, users_by_id={user.id: user}
+    )
 
     return FeedResponse(items=items, has_more=has_more)
 
@@ -599,8 +610,8 @@ def _are_friends(db: Session, user_a_id: int, user_b_id: int) -> bool:
     return friendship is not None
 
 
-def _feed_breakdown(db: Session, ascents) -> dict:
-    """Count ascents by discipline and find each discipline's hardest send."""
+def _feed_breakdown_from_grades(ascents, grades: dict[int, Grade]) -> dict:
+    """Count ascents by discipline and find each discipline's hardest send using preloaded grades."""
     result = {
         "boulder_ascents": 0,
         "rope_ascents": 0,
@@ -612,12 +623,11 @@ def _feed_breakdown(db: Session, ascents) -> dict:
     if not ascents:
         return result
 
-    grade_ids = {a.grade_id for a in ascents}
-    grades = {
-        g.id: g
-        for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
+    best = {
+        Discipline.BOULDER: (None, None),
+        Discipline.ROPE: (None, None),
+        Discipline.BOARD: (None, None),
     }
-    best = {Discipline.BOULDER: (None, None), Discipline.ROPE: (None, None), Discipline.BOARD: (None, None)}
 
     for ascent in ascents:
         grade = grades.get(ascent.grade_id)
@@ -643,37 +653,83 @@ def _feed_breakdown(db: Session, ascents) -> dict:
     return result
 
 
-def _build_feed_item(
-    db: Session, session: ClimbingSession, user: User, is_own: bool
-) -> FeedItem:
-    """Build a FeedItem for a session, with its ascent/gym aggregates."""
-    gym = db.query(Gym).filter(Gym.id == session.gym_id).first()
-    ascents = db.query(Ascent).filter(Ascent.session_id == session.id).all()
-    total_ascents = len(ascents)
-    flashes = len([a for a in ascents if a.status == AscentStatus.FLASH])
-    sends = len([a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH]])
+def _build_feed_items(
+    db: Session,
+    sessions: List[ClimbingSession],
+    current_user_id: int,
+    users_by_id: Optional[dict[int, User]] = None,
+) -> List[FeedItem]:
+    """Batch-build FeedItem entries for a list of sessions in constant SQL queries."""
+    if not sessions:
+        return []
 
-    breakdown = _feed_breakdown(db, ascents)
-    max_grade_label = breakdown["max_boulder_grade"]
+    session_ids = [s.id for s in sessions]
+    user_ids = {s.user_id for s in sessions}
+    if users_by_id is None:
+        users_by_id = {
+            u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
+        }
+    else:
+        missing_user_ids = user_ids - set(users_by_id.keys())
+        if missing_user_ids:
+            users_by_id = dict(users_by_id)
+            for u in db.query(User).filter(User.id.in_(missing_user_ids)).all():
+                users_by_id[u.id] = u
 
-    return FeedItem(
-        session_id=session.id,
-        user_id=session.user_id,
-        username=user.username if user else "Usuario",
-        profile_picture=user.profile_picture if user else None,
-        activity_type=session.activity_type.value if session.activity_type else None,
-        gym_id=session.gym_id,
-        gym_name=gym.name if gym else "Entrenamiento en casa",
-        gym_location=gym.location if gym else None,
-        title=session.title,
-        subtitle=session.subtitle,
-        date=session.date,
-        started_at=session.started_at or session.created_at,
-        ended_at=session.ended_at,
-        total_ascents=total_ascents,
-        flashes=flashes,
-        sends=sends,
-        max_grade_label=max_grade_label,
-        is_own=is_own,
-        **breakdown,
+    gym_ids = {s.gym_id for s in sessions if s.gym_id is not None}
+    gyms_by_id = (
+        {g.id: g for g in db.query(Gym).filter(Gym.id.in_(gym_ids)).all()}
+        if gym_ids
+        else {}
     )
+
+    all_ascents = (
+        db.query(Ascent).filter(Ascent.session_id.in_(session_ids)).all()
+    )
+    ascents_by_session: dict[int, list[Ascent]] = {}
+    grade_ids = set()
+    for a in all_ascents:
+        ascents_by_session.setdefault(a.session_id, []).append(a)
+        grade_ids.add(a.grade_id)
+
+    grades_by_id = (
+        {g.id: g for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()}
+        if grade_ids
+        else {}
+    )
+
+    items: List[FeedItem] = []
+    for session in sessions:
+        user = users_by_id.get(session.user_id)
+        gym = gyms_by_id.get(session.gym_id) if session.gym_id else None
+        ascents = ascents_by_session.get(session.id, [])
+        total_ascents = len(ascents)
+        flashes = sum(1 for a in ascents if a.status == AscentStatus.FLASH)
+        sends = sum(
+            1 for a in ascents if a.status in (AscentStatus.SEND, AscentStatus.FLASH)
+        )
+        breakdown = _feed_breakdown_from_grades(ascents, grades_by_id)
+        items.append(
+            FeedItem(
+                session_id=session.id,
+                user_id=session.user_id,
+                username=user.username if user else "Usuario",
+                profile_picture=user.profile_picture if user else None,
+                activity_type=session.activity_type.value if session.activity_type else None,
+                gym_id=session.gym_id,
+                gym_name=gym.name if gym else "Entrenamiento en casa",
+                gym_location=gym.location if gym else None,
+                title=session.title,
+                subtitle=session.subtitle,
+                date=session.date,
+                started_at=session.started_at or session.created_at,
+                ended_at=session.ended_at,
+                total_ascents=total_ascents,
+                flashes=flashes,
+                sends=sends,
+                max_grade_label=breakdown["max_boulder_grade"],
+                is_own=session.user_id == current_user_id,
+                **breakdown,
+            )
+        )
+    return items
