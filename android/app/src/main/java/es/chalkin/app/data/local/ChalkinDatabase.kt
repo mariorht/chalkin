@@ -31,8 +31,14 @@ interface CatalogDao {
     @Query("SELECT * FROM gyms WHERE id = :id")
     suspend fun gym(id: Int): GymEntity?
 
+    @Query("SELECT * FROM gyms WHERE id IN (:ids)")
+    suspend fun gymsByIds(ids: List<Int>): List<GymEntity>
+
     @Query("SELECT * FROM grades WHERE id = :id")
     suspend fun grade(id: Int): GradeEntity?
+
+    @Query("SELECT * FROM grades WHERE id IN (:ids)")
+    suspend fun gradesByIds(ids: List<Int>): List<GradeEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGyms(gyms: List<GymEntity>)

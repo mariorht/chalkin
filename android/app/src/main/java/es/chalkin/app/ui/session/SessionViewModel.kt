@@ -21,8 +21,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -115,20 +117,23 @@ class SessionViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            sessionFlow.collect { item ->
-                val gymId = item?.session?.gymId
-                _gymName.value = if (gymId == null) {
-                    "Entrenamiento en casa"
-                } else {
-                    catalog.gym(gymId)?.name ?: "Gimnasio"
+            sessionFlow
+                .map { item -> item?.session?.gymId to (item?.session?.endedAt == null) }
+                .distinctUntilChanged()
+                .collect { (gymId, isActive) ->
+                    val gym = gymId?.let { catalog.gym(it) }
+                    _gymName.value = if (gymId == null) {
+                        "Entrenamiento en casa"
+                    } else {
+                        gym?.name ?: "Gimnasio"
+                    }
+                    _gymHasRope.value = gym?.hasRope == true
+                    if (gymId != null && isActive) {
+                        _league.value = runCatching { api.runningCompetition(gymId) }.getOrNull()
+                    } else {
+                        _league.value = null
+                    }
                 }
-                _gymHasRope.value = gymId?.let { catalog.gym(it)?.hasRope } ?: false
-                if (gymId != null && item?.session?.endedAt == null) {
-                    _league.value = runCatching { api.runningCompetition(gymId) }.getOrNull()
-                } else {
-                    _league.value = null
-                }
-            }
         }
         viewModelScope.launch {
             sense.state.collect { state ->

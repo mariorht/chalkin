@@ -62,19 +62,26 @@ class SessionsViewModel @Inject constructor(
     }
 
     val rows: StateFlow<List<SessionRowUi>> = sessions.sessions
-        .map { items -> items.map { SessionRowUi(it.session.localId, toDto(it)) } }
+        .map { items ->
+            val gymIds = items.mapNotNull { it.session.gymId }
+            val gradeIds = items.flatMap { s -> s.ascents.map { it.gradeId } }
+            val gymsById = catalog.gymsByIds(gymIds)
+            val gradesById = catalog.gradesByIds(gradeIds)
+            items.map { SessionRowUi(it.session.localId, toDto(it, gymsById, gradesById)) }
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
         )
 
-    private suspend fun toDto(item: SessionWithAscents): FeedItemDto {
+    private fun toDto(
+        item: SessionWithAscents,
+        gymsById: Map<Int, es.chalkin.app.data.local.GymEntity>,
+        gradeById: Map<Int, es.chalkin.app.data.local.GradeEntity>,
+    ): FeedItemDto {
         val session = item.session
-        val gym = session.gymId?.let { catalog.gym(it) }
-        val gradeById = item.ascents.mapNotNull { ascent ->
-            catalog.grade(ascent.gradeId)?.let { ascent.gradeId to it }
-        }.toMap()
+        val gym = session.gymId?.let { gymsById[it] }
         fun disciplineOf(gradeId: Int): String =
             gradeById[gradeId]?.discipline?.takeIf { it.isNotBlank() } ?: "boulder"
         val boulder = item.ascents.filter { disciplineOf(it.gradeId) == "boulder" }

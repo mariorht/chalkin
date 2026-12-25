@@ -84,11 +84,23 @@ class CatalogRepository @Inject constructor(
 
     suspend fun gym(id: Int): GymEntity? = dao.gym(id)
 
+    suspend fun gymsByIds(ids: Collection<Int>): Map<Int, GymEntity> {
+        val unique = ids.distinct()
+        if (unique.isEmpty()) return emptyMap()
+        return unique.chunked(500).flatMap { dao.gymsByIds(it) }.associateBy { it.id }
+    }
+
     suspend fun gradesOnce(gymId: Int): List<GradeEntity> = dao.gradesOnce(gymId)
 
     suspend fun boardsOnce(gymId: Int): List<GymBoardEntity> = dao.boardsOnce(gymId)
 
     suspend fun grade(id: Int): GradeEntity? = dao.grade(id)
+
+    suspend fun gradesByIds(ids: Collection<Int>): Map<Int, GradeEntity> {
+        val unique = ids.distinct()
+        if (unique.isEmpty()) return emptyMap()
+        return unique.chunked(500).flatMap { dao.gradesByIds(it) }.associateBy { it.id }
+    }
 
     suspend fun hasCatalog(): Boolean = dao.gymCount() > 0
 }
