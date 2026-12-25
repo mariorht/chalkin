@@ -27,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import es.chalkin.app.R
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -73,11 +75,13 @@ fun ChristmasOverlay(modifier: Modifier = Modifier) {
     if (!remember { ValueAnimator.areAnimatorsEnabled() }) return
 
     val context = LocalContext.current
-    val sleighPath = remember(context) {
-        val pathData = context.resources.openRawResource(R.raw.santa_sleigh_path)
-            .bufferedReader()
-            .use { it.readText() }
-        PathParser().parsePathString(pathData).toPath()
+    val sleighPath by produceState<Path?>(initialValue = null, key1 = context) {
+        value = withContext(Dispatchers.Default) {
+            val pathData = context.resources.openRawResource(R.raw.santa_sleigh_path)
+                .bufferedReader()
+                .use { it.readText() }
+            PathParser().parsePathString(pathData).toPath()
+        }
     }
     val snow = remember { createSnowParticles() }
     val snowPaint = remember {
@@ -87,12 +91,13 @@ fun ChristmasOverlay(modifier: Modifier = Modifier) {
         }
     }
     val sparkles = remember { createSparkles() }
+    val starPath = remember { Path() }
     val timeMillis = rememberAnimationTimeMillis()
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val now = timeMillis.value
         drawSnow(now, snow, snowPaint)
-        drawSleigh(now, sleighPath, sparkles)
+        sleighPath?.let { path -> drawSleigh(now, path, sparkles, starPath) }
     }
 }
 
@@ -143,20 +148,17 @@ private fun DrawScope.drawSnow(
 
             val x = particle.x * width + particle.drift * progress
             val y = -topPad + progress * travel
-            val glowAlpha = (0.95f * fade * 255f).toInt().coerceIn(0, 255)
 
             if (particle.flake) {
                 val textSize = particle.sizeDp.dp.toPx()
-                val colorAlpha = (0.72f * particle.alpha * fade * 255f).toInt().coerceIn(0, 255)
+                val haloAlpha = (0.28f * fade * 255f).toInt().coerceIn(0, 255)
                 paint.style = Paint.Style.FILL
+                paint.color = android.graphics.Color.argb(haloAlpha, 255, 255, 255)
+                nativeCanvas.drawCircle(x, y, glowRadius, paint)
+
+                val colorAlpha = (0.72f * particle.alpha * fade * 255f).toInt().coerceIn(0, 255)
                 paint.textSize = textSize
                 paint.color = android.graphics.Color.argb(colorAlpha, 0x84, 0xB2, 0xEC)
-                paint.setShadowLayer(
-                    glowRadius,
-                    0f,
-                    0f,
-                    android.graphics.Color.argb(glowAlpha, 255, 255, 255),
-                )
                 val metrics = paint.fontMetrics
                 val baseline = y - (metrics.ascent + metrics.descent) / 2f
                 nativeCanvas.save()
@@ -165,15 +167,13 @@ private fun DrawScope.drawSnow(
                 nativeCanvas.restore()
             } else {
                 val radius = particle.sizeDp.dp.toPx()
-                val colorAlpha = (0.80f * particle.alpha * fade * 255f).toInt().coerceIn(0, 255)
+                val haloAlpha = (0.24f * fade * 255f).toInt().coerceIn(0, 255)
                 paint.style = Paint.Style.FILL
+                paint.color = android.graphics.Color.argb(haloAlpha, 255, 255, 255)
+                nativeCanvas.drawCircle(x, y, dotGlowRadius, paint)
+
+                val colorAlpha = (0.80f * particle.alpha * fade * 255f).toInt().coerceIn(0, 255)
                 paint.color = android.graphics.Color.argb(colorAlpha, 0x96, 0xC3, 0xF5)
-                paint.setShadowLayer(
-                    dotGlowRadius,
-                    0f,
-                    0f,
-                    android.graphics.Color.argb(glowAlpha, 255, 255, 255),
-                )
                 nativeCanvas.drawCircle(x, y, radius, paint)
             }
         }
@@ -207,6 +207,7 @@ private fun DrawScope.drawSleigh(
     now: Long,
     path: Path,
     sparkles: List<Sparkle>,
+    starPath: Path,
 ) {
     val width = size.width
     val height = size.height
@@ -251,7 +252,7 @@ private fun DrawScope.drawSleigh(
         )
     }
 
-    drawSparkles(center, tilt, sleighWidth, sleighHeight, now, sparkles, alpha)
+    drawSparkles(center, tilt, sleighWidth, sleighHeight, now, sparkles, alpha, starPath)
 }
 
 private fun DrawScope.drawSparkles(
@@ -262,6 +263,7 @@ private fun DrawScope.drawSparkles(
     now: Long,
     sparkles: List<Sparkle>,
     alpha: Float,
+    starPath: Path,
 ) {
     val radians = tiltDegrees * (PI.toFloat() / 180f)
     val cosTilt = cos(radians)
@@ -280,18 +282,17 @@ private fun DrawScope.drawSparkles(
         val radius = sparkle.sizeDp.dp.toPx() * scale
 
         if (sparkle.star) {
-            val star = Path().apply {
-                moveTo(x, y - radius)
-                lineTo(x + radius * 0.28f, y - radius * 0.28f)
-                lineTo(x + radius, y)
-                lineTo(x + radius * 0.28f, y + radius * 0.28f)
-                lineTo(x, y + radius)
-                lineTo(x - radius * 0.28f, y + radius * 0.28f)
-                lineTo(x - radius, y)
-                lineTo(x - radius * 0.28f, y - radius * 0.28f)
-                close()
-            }
-            drawPath(path = star, color = Color(0xFFFFD08A), alpha = opacity)
+            starPath.reset()
+            starPath.moveTo(x, y - radius)
+            starPath.lineTo(x + radius * 0.28f, y - radius * 0.28f)
+            starPath.lineTo(x + radius, y)
+            starPath.lineTo(x + radius * 0.28f, y + radius * 0.28f)
+            starPath.lineTo(x, y + radius)
+            starPath.lineTo(x - radius * 0.28f, y + radius * 0.28f)
+            starPath.lineTo(x - radius, y)
+            starPath.lineTo(x - radius * 0.28f, y - radius * 0.28f)
+            starPath.close()
+            drawPath(path = starPath, color = Color(0xFFFFD08A), alpha = opacity)
         } else {
             val position = Offset(x, y)
             drawCircle(

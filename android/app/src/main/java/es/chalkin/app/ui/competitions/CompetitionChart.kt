@@ -227,6 +227,13 @@ fun CompetitionChart(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
             )
         } else {
+            val axisPaint = remember {
+                android.graphics.Paint().apply {
+                    isAntiAlias = true
+                    typeface = android.graphics.Typeface.DEFAULT
+                }
+            }
+            val seriesPath = remember { Path() }
             Canvas(
                 modifier = Modifier.fillMaxWidth().height(210.dp),
             ) {
@@ -264,11 +271,7 @@ fun CompetitionChart(
                 }
 
                 drawIntoCanvas { canvas ->
-                    val paint = android.graphics.Paint().apply {
-                        isAntiAlias = true
-                        textSize = 10.sp.toPx()
-                        typeface = android.graphics.Typeface.DEFAULT
-                    }
+                    axisPaint.textSize = 10.sp.toPx()
                     for (g in 0..4) {
                         val value = (top / 4f * g).roundToInt()
                         val gy = y(value)
@@ -278,27 +281,27 @@ fun CompetitionChart(
                             end = Offset(size.width - padR, gy),
                             strokeWidth = 1.dp.toPx(),
                         )
-                        paint.color = Color(0xFF9CA3AF).toArgb()
-                        paint.textAlign = android.graphics.Paint.Align.RIGHT
+                        axisPaint.color = Color(0xFF9CA3AF).toArgb()
+                        axisPaint.textAlign = android.graphics.Paint.Align.RIGHT
                         canvas.nativeCanvas.drawText(
                             value.toString(),
                             padL - 7.dp.toPx(),
                             gy + 3.dp.toPx(),
-                            paint,
+                            axisPaint,
                         )
                     }
                     val stepLabel = if (n > 8) 2 else 1
                     weeks.forEachIndexed { index, week ->
                         if (index % stepLabel != 0 && index != lastIndex) return@forEachIndexed
-                        paint.textAlign = android.graphics.Paint.Align.CENTER
-                        paint.textSize = if (week.isRest) 9.sp.toPx() else 10.sp.toPx()
-                        paint.color = if (week.isRest) Color(0xFFEF4444).toArgb()
+                        axisPaint.textAlign = android.graphics.Paint.Align.CENTER
+                        axisPaint.textSize = if (week.isRest) 9.sp.toPx() else 10.sp.toPx()
+                        axisPaint.color = if (week.isRest) Color(0xFFEF4444).toArgb()
                         else Color(0xFF6B7280).toArgb()
                         canvas.nativeCanvas.drawText(
                             if (week.isRest) "descanso" else "S${week.week}",
                             x(index),
                             size.height - 14.dp.toPx(),
-                            paint,
+                            axisPaint,
                         )
                     }
                 }
@@ -307,20 +310,20 @@ fun CompetitionChart(
                     val color = colorFor(entry.userId)
                     val points = series[entry.userId]?.first.orEmpty()
                     val perWeek = series[entry.userId]?.second.orEmpty()
-                    val path = Path()
+                    seriesPath.reset()
                     var started = false
                     points.forEachIndexed { index, value ->
                         if (index > lastIndex) return@forEachIndexed
                         if (!started) {
-                            path.moveTo(x(index), y(value))
+                            seriesPath.moveTo(x(index), y(value))
                             started = true
                         } else {
-                            path.lineTo(x(index), y(value))
+                            seriesPath.lineTo(x(index), y(value))
                         }
                     }
                     if (started) {
                         drawPath(
-                            path,
+                            seriesPath,
                             color,
                             style = Stroke(
                                 width = 2.5.dp.toPx(),

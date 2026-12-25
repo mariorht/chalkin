@@ -322,6 +322,33 @@ fun ChalkinMedal(
     val iconPaths = remember(icon) { PARSED_ICONS[icon] ?: PARSED_ICONS.getValue("carabiner") }
     val pips = remember(displayTier) { pipsCount(displayTier) }
     val showPill = pill.isNotBlank()
+    val pillTextPaint = remember(palette.pillText) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.pillText.toArgb()
+            textSize = 13f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+    }
+    val pipPaths = remember(pips) {
+        if (pips <= 0) {
+            emptyList()
+        } else {
+            val spacing = 11f
+            val startX = 60f - ((pips - 1) * spacing) / 2f
+            val cy = 138.5f
+            List(pips) { i ->
+                val cx = startX + i * spacing
+                Path().apply {
+                    moveTo(cx, cy - 3.5f)
+                    lineTo(cx + 3.5f, cy)
+                    lineTo(cx, cy + 3.5f)
+                    lineTo(cx - 3.5f, cy)
+                    close()
+                }
+            }
+        }
+    }
 
     Canvas(modifier = modifier.size(width = width, height = height)) {
         val sx = size.width / 120f
@@ -390,29 +417,12 @@ fun ChalkinMedal(
             // 6. Milestone pill
             if (showPill) {
                 drawPath(path = PILL_PATH, color = palette.pillBg)
-                val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = palette.pillText.toArgb()
-                    textSize = 13f
-                    textAlign = Paint.Align.CENTER
-                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                }
-                drawContext.canvas.nativeCanvas.drawText(pill, 60f, 101f, textPaint)
+                drawContext.canvas.nativeCanvas.drawText(pill, 60f, 101f, pillTextPaint)
             }
 
             // 7. Tier diamond pips underneath the bottom vertex
-            if (!palette.isLocked && pips > 0) {
-                val spacing = 11f
-                val startX = 60f - ((pips - 1) * spacing) / 2f
-                val cy = 138.5f
-                for (i in 0 until pips) {
-                    val cx = startX + i * spacing
-                    val pip = Path().apply {
-                        moveTo(cx, cy - 3.5f)
-                        lineTo(cx + 3.5f, cy)
-                        lineTo(cx, cy + 3.5f)
-                        lineTo(cx - 3.5f, cy)
-                        close()
-                    }
+            if (!palette.isLocked && pipPaths.isNotEmpty()) {
+                pipPaths.forEach { pip ->
                     drawPath(path = pip, color = palette.pipFill)
                 }
             }
