@@ -183,7 +183,7 @@ fun WrappedScreen(
                     } else {
                         FinalPage(
                             data = data,
-                            onShare = { shareWrappedCard(context, data) },
+                            onShare = { scope.launch { shareWrappedCard(context, data) } },
                             onRestart = {
                                 scope.launch { pagerState.animateScrollToPage(0) }
                             },

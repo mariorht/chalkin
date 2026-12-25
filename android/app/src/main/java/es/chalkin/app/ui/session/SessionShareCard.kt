@@ -21,6 +21,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val W = 1080
 private const val H = 1920
@@ -29,16 +31,26 @@ private const val ORANGE = 0xFFFF6B35.toInt()
 private const val TEAL = 0xFF2EC4B6.toInt()
 private const val MUTED = 0x8CF6F1E7.toInt()
 
-fun shareSessionCard(
+suspend fun shareSessionCard(
     context: Context,
     session: SessionWithAscents,
     gymName: String,
     grades: List<GradeEntity>,
 ) {
-    val bitmap = buildSessionCard(session, gymName, grades)
-    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-    val file = File(dir, "chalkin-sesion-${session.session.localId}.png")
-    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val file = withContext(Dispatchers.Default) {
+        val bitmap = buildSessionCard(session, gymName, grades)
+        try {
+            withContext(Dispatchers.IO) {
+                val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                val target = File(dir, "chalkin-sesion-${session.session.localId}.png")
+                FileOutputStream(target).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                pruneSharedCache(dir, keepName = target.name)
+                target
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val isWorkout = isWorkoutSession(session)
     val title = session.session.title?.takeIf { it.isNotBlank() } ?: gymName
@@ -71,7 +83,17 @@ fun shareSessionCard(
         putExtra(Intent.EXTRA_TEXT, text)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Compartir actividad"))
+    withContext(Dispatchers.Main) {
+        context.startActivity(Intent.createChooser(intent, "Compartir actividad"))
+    }
+}
+
+internal fun pruneSharedCache(dir: File, keepName: String, maxFiles: Int = 5) {
+    val files = dir.listFiles()?.filter { it.isFile && it.name != keepName } ?: return
+    if (files.size < maxFiles) return
+    files.sortedByDescending { it.lastModified() }
+        .drop(maxFiles - 1)
+        .forEach { it.delete() }
 }
 
 fun sessionShareLink(session: SessionWithAscents): String? =

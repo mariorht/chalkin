@@ -11,8 +11,11 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import es.chalkin.app.data.remote.WrappedDto
+import es.chalkin.app.ui.session.pruneSharedCache
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val W = 1080
 private const val H = 1920
@@ -22,12 +25,22 @@ private const val TEAL = 0xFF2EC4B6.toInt()
 private const val AMBER = 0xFFF5B301.toInt()
 private const val MUTED = 0x8CF6F1E7.toInt()
 
-fun shareWrappedCard(context: Context, data: WrappedDto) {
-    val bitmap = buildWrappedCard(data)
-    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-    val file = File(dir, "chalkin-wrapped-${data.year}.png")
-    FileOutputStream(file).use { output ->
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+suspend fun shareWrappedCard(context: Context, data: WrappedDto) {
+    val file = withContext(Dispatchers.Default) {
+        val bitmap = buildWrappedCard(data)
+        try {
+            withContext(Dispatchers.IO) {
+                val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                val target = File(dir, "chalkin-wrapped-${data.year}.png")
+                FileOutputStream(target).use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
+                pruneSharedCache(dir, keepName = target.name)
+                target
+            }
+        } finally {
+            bitmap.recycle()
+        }
     }
     val uri = FileProvider.getUriForFile(
         context,
@@ -44,7 +57,9 @@ fun shareWrappedCard(context: Context, data: WrappedDto) {
         )
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Compartir mi año"))
+    withContext(Dispatchers.Main) {
+        context.startActivity(Intent.createChooser(intent, "Compartir mi año"))
+    }
 }
 
 private fun buildWrappedCard(data: WrappedDto): Bitmap {

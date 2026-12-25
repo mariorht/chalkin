@@ -97,6 +97,8 @@ import es.chalkin.app.ui.theme.ChalkinSuccess
 import es.chalkin.app.ui.theme.ChalkinTeal
 import es.chalkin.app.ui.workouts.WorkoutPickerDialog
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Switch
 import java.time.Instant
 import java.time.LocalDate
@@ -126,6 +128,7 @@ fun SessionScreen(
     var showExerciseDialog by remember { mutableStateOf(false) }
     var showWorkoutPicker by remember { mutableStateOf(false) }
     val sense by viewModel.senseState.collectAsStateWithLifecycle()
+    val shareScope = rememberCoroutineScope()
     var editingAscent by remember { mutableStateOf<LocalAscentEntity?>(null) }
     var editingExercise by remember { mutableStateOf<es.chalkin.app.data.local.LocalExerciseEntity?>(null) }
     LaunchedEffect(showExerciseDialog) {
@@ -617,12 +620,14 @@ fun SessionScreen(
                                 }
                             },
                             onShare = {
-                                shareSessionCard(
-                                    context = context,
-                                    session = session,
-                                    gymName = state.gymName,
-                                    grades = state.grades,
-                                )
+                                shareScope.launch {
+                                    shareSessionCard(
+                                        context = context,
+                                        session = session,
+                                        gymName = state.gymName,
+                                        grades = state.grades,
+                                    )
+                                }
                             },
                             onCopyLink = {
                                 val link = sessionShareLink(session)
