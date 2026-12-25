@@ -216,17 +216,13 @@
                 document.getElementById('memberSince').textContent = 
                     `Miembro desde ${memberDate.toLocaleDateString('es', { month: 'long', year: 'numeric' })}`;
                 
-                // Load gyms for selector
-                await loadGyms();
-                
-                // Load stats
-                await loadStats();
-                
-                // Load Strava status
-                await loadStravaStatus();
-                
-                // Show admin panel link if the user is an admin
-                await loadAdminStatus();
+                // Load secondary profile sections in parallel instead of a sequential waterfall
+                await Promise.all([
+                    loadGyms(),
+                    loadStats(),
+                    loadStravaStatus(),
+                    loadAdminStatus(),
+                ]);
             } catch (error) {
                 console.error('Error loading profile:', error);
             }

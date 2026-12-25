@@ -142,10 +142,18 @@
             return escapeHtml(user.username.charAt(0).toUpperCase());
         }
 
+        let searchAbortController = null;
+
         async function searchUsers(query, loadMore = false) {
             const resultsDiv = document.getElementById('searchResults');
             resultsDiv.style.display = 'block';
             
+            if (searchAbortController) {
+                searchAbortController.abort();
+            }
+            searchAbortController = new AbortController();
+            const signal = searchAbortController.signal;
+
             if (!loadMore) {
                 resultsDiv.innerHTML = '<div class="loading">Buscando...</div>';
                 suggestionsSkip = 0;
@@ -160,7 +168,8 @@
                 }
                 
                 const res = await fetch(url, {
-                    headers: getHeaders()
+                    headers: getHeaders(),
+                    signal
                 });
 
                 if (res.status === 401) {
@@ -226,6 +235,7 @@
                     `;
                 }
             } catch (err) {
+                if (err && err.name === 'AbortError') return;
                 resultsDiv.innerHTML = '<div class="empty-state"><span><svg viewBox="0 0 24 24" fill="#EF4444" style="width:48px;height:48px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg></span>Error al buscar</div>';
             }
         }

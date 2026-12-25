@@ -193,14 +193,25 @@
             other: 'Otra placa'
         };
 
-        // Tab navigation
+        let yearlyLoaded = false;
+        let friendsLoaded = false;
+
+        // Tab navigation (lazy-load yearly and friends tabs on first visit)
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
                 document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
                 
                 btn.classList.add('active');
-                document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+                const tabName = btn.dataset.tab;
+                document.getElementById(`tab-${tabName}`).classList.add('active');
+                if (tabName === 'year' && !yearlyLoaded) {
+                    yearlyLoaded = true;
+                    loadYearlyStats();
+                } else if (tabName === 'friends' && !friendsLoaded) {
+                    friendsLoaded = true;
+                    loadFriendsComparison();
+                }
             });
         });
 
@@ -554,10 +565,8 @@
             container.innerHTML = html;
         }
 
-        // Load all stats
+        // Load only the visible initial tab; other tabs lazy-load on click
         loadTotalStats();
-        loadYearlyStats();
-        loadFriendsComparison();
     </script>
 </body>
 </html>
