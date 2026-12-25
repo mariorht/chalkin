@@ -17,7 +17,14 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.db.base import Base, configure_sqlite_connection, get_db
-from app.core.security import get_password_hash, create_access_token, hash_token
+from app.core.security import get_password_hash, create_access_token, hash_token, pwd_context
+import app.routers.auth as _auth_router
+
+# Use minimum bcrypt cost (4 rounds) ONLY during pytest runs so the full suite
+# finishes in seconds instead of spending ~80s hashing test fixtures.
+# Production always uses passlib's default 12 rounds.
+pwd_context.update(bcrypt__rounds=4)
+_auth_router._DUMMY_PASSWORD_HASH = get_password_hash("chalkin-dummy-password")
 from app.models.user import User
 from app.models.gym import Gym, GradingSystemType
 from app.models.grade import Grade
