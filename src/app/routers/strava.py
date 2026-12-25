@@ -4,8 +4,9 @@ Strava OAuth router - Handle authorization and token exchange.
 from typing import Optional
 from datetime import datetime, timedelta
 from urllib.parse import quote
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
+import secrets
 from sqlalchemy.orm import Session, joinedload
 import httpx
 import asyncio
@@ -19,7 +20,13 @@ import math
 
 from app.core.config import settings
 from app.core.deps import get_db, get_current_user
-from app.core.security import create_oauth_state, decrypt_token, encrypt_token, verify_oauth_state
+from app.core.security import (
+    consume_oauth_state,
+    create_oauth_state,
+    decrypt_token,
+    encrypt_token,
+    verify_oauth_state,
+)
 from app.models.user import User
 from app.models.strava_connection import StravaConnection
 from app.models.session import Session as ClimbingSession
@@ -38,17 +45,42 @@ router = APIRouter(prefix="/strava", tags=["strava"])
 logger = logging.getLogger(__name__)
 
 
+STRAVA_NONCE_COOKIE = "chalkin_strava_nonce"
+
+
 @router.get("/connect")
-async def connect_strava(current_user: User = Depends(get_current_user)):
+def connect_strava(
+    request: Request,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+):
     """
     Initiate Strava OAuth flow.
     Returns the authorization URL for the frontend to redirect.
     """
     if not settings.strava_client_id or not settings.strava_redirect_uri:
         raise HTTPException(status_code=500, detail="Strava not configured")
-    
-    # Build authorization URL with a signed, expiring state (CSRF protection)
-    state = quote(create_oauth_state(current_user.id))
+
+    # Bind web browser sessions to an HttpOnly SameSite=Lax nonce cookie so
+    # an attacker cannot trick a victim into linking Strava to another account.
+    is_browser = bool(
+        request.headers.get("sec-fetch-mode")
+        or request.cookies.get("chalkin_refresh")
+    )
+    client_nonce = None
+    if is_browser:
+        client_nonce = secrets.token_urlsafe(24)
+        response.set_cookie(
+            key=STRAVA_NONCE_COOKIE,
+            value=client_nonce,
+            max_age=600,
+            httponly=True,
+            samesite="lax",
+            secure=settings.cookie_secure,
+            path="/api/strava",
+        )
+
+    state = quote(create_oauth_state(current_user.id, client_nonce=client_nonce))
     auth_url = (
         f"https://www.strava.com/oauth/authorize"
         f"?client_id={settings.strava_client_id}"
@@ -64,6 +96,7 @@ async def connect_strava(current_user: User = Depends(get_current_user)):
 
 @router.get("/callback")
 async def strava_callback(
+    request: Request,
     code: Optional[str] = Query(None),
     state: Optional[str] = Query(None),
     error: Optional[str] = Query(None),
@@ -75,13 +108,17 @@ async def strava_callback(
     """
     if error:
         # User denied authorization or error occurred
-        return RedirectResponse(url="/profile?strava_error=denied")
+        redirect = RedirectResponse(url="/profile?strava_error=denied")
+        redirect.delete_cookie(STRAVA_NONCE_COOKIE, path="/api/strava")
+        return redirect
     
     if not code or not state:
         raise HTTPException(status_code=400, detail="Missing code or state")
     
-    # Verify the signed state and recover the user id
-    user_id = verify_oauth_state(state)
+    # Verify and atomically consume the single-use signed state
+    user_id = consume_oauth_state(
+        state, client_nonce=request.cookies.get(STRAVA_NONCE_COOKIE)
+    )
     if user_id is None:
         raise HTTPException(status_code=400, detail="Invalid or expired state")
     
@@ -162,8 +199,10 @@ async def strava_callback(
     
     db.commit()
     
-    # Redirect to profile with success message
-    return RedirectResponse(url="/profile?strava_connected=true")
+    # Redirect to profile with success message and clear the OAuth nonce cookie
+    redirect = RedirectResponse(url="/profile?strava_connected=true")
+    redirect.delete_cookie(STRAVA_NONCE_COOKIE, path="/api/strava")
+    return redirect
 
 
 @router.get("/status")
@@ -208,9 +247,19 @@ async def disconnect_strava(
     
     if not connection:
         raise HTTPException(status_code=404, detail="Strava not connected")
-    
-    # Optionally, you could revoke the token on Strava's side here
-    # For now, just delete the local connection
+
+    # Best-effort revocation on Strava's side before removing local tokens
+    access_token = decrypt_token(connection.access_token) if connection.access_token else None
+    if access_token:
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                await client.post(
+                    "https://www.strava.com/oauth/deauthorize",
+                    data={"access_token": access_token},
+                )
+        except Exception as exc:
+            logger.warning("Strava deauthorize request failed: %s", exc)
+
     db.delete(connection)
     db.commit()
     

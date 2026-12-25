@@ -107,16 +107,30 @@ def _b64url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + padding)
 
 
-def create_oauth_state(user_id: int, ttl_seconds: int = 1800) -> str:
-    """Create a signed, expiring ``state`` value for OAuth flows.
+import secrets
+import threading
 
-    Prevents CSRF/account-linking attacks: the value is unpredictable and
-    tamper-proof, unlike a bare user id.
+_CONSUMED_OAUTH_JTIS: dict[str, float] = {}
+_OAUTH_JTI_LOCK = threading.Lock()
+
+
+def create_oauth_state(
+    user_id: int, ttl_seconds: int = 600, client_nonce: Optional[str] = None
+) -> str:
+    """Create a signed, expiring, single-use ``state`` value for OAuth flows.
+
+    Prevents CSRF/account-linking attacks: embeds a random ``jti`` (single-use)
+    and, for browser clients, a hashed cookie nonce binding the callback to the
+    initiating browser session.
     """
-    payload = json.dumps(
-        {"sub": str(user_id), "exp": int(time.time()) + ttl_seconds},
-        separators=(",", ":"),
-    ).encode("utf-8")
+    data = {
+        "sub": str(user_id),
+        "exp": int(time.time()) + ttl_seconds,
+        "jti": secrets.token_urlsafe(12),
+    }
+    if client_nonce:
+        data["cn"] = hash_token(client_nonce)[:16]
+    payload = json.dumps(data, separators=(",", ":")).encode("utf-8")
     body = _b64url_encode(payload)
     signature = hmac.new(
         settings.secret_key.encode("utf-8"), body.encode("ascii"), hashlib.sha256
@@ -124,8 +138,7 @@ def create_oauth_state(user_id: int, ttl_seconds: int = 1800) -> str:
     return f"{body}.{_b64url_encode(signature)}"
 
 
-def verify_oauth_state(state: str) -> Optional[int]:
-    """Verify a signed OAuth ``state`` and return the user id, or None."""
+def _decode_oauth_state(state: str) -> Optional[dict]:
     try:
         body, signature = state.split(".", 1)
         expected = hmac.new(
@@ -136,6 +149,55 @@ def verify_oauth_state(state: str) -> Optional[int]:
         payload = json.loads(_b64url_decode(body))
         if int(payload.get("exp", 0)) < time.time():
             return None
-        return int(payload["sub"])
+        return payload
     except Exception:
+        return None
+
+
+def verify_oauth_state(state: str) -> Optional[int]:
+    """Verify a signed OAuth ``state`` and return the user id, or None."""
+    payload = _decode_oauth_state(state)
+    if payload is None:
+        return None
+    try:
+        return int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def consume_oauth_state(
+    state: str, client_nonce: Optional[str] = None
+) -> Optional[int]:
+    """Verify and atomically consume a single-use OAuth ``state``.
+
+    If the state carries a browser nonce hash (``cn``), ``client_nonce`` must
+    match it. Reusing a previously consumed ``jti`` returns None.
+    """
+    payload = _decode_oauth_state(state)
+    if payload is None:
+        return None
+
+    expected_cn = payload.get("cn")
+    if expected_cn is not None:
+        if not client_nonce or not hmac.compare_digest(
+            expected_cn, hash_token(client_nonce)[:16]
+        ):
+            return None
+
+    jti = payload.get("jti")
+    exp = float(payload.get("exp", 0))
+    now = time.time()
+    if jti:
+        with _OAUTH_JTI_LOCK:
+            if len(_CONSUMED_OAUTH_JTIS) > 2048:
+                for old_k, old_exp in list(_CONSUMED_OAUTH_JTIS.items()):
+                    if old_exp < now:
+                        _CONSUMED_OAUTH_JTIS.pop(old_k, None)
+            if jti in _CONSUMED_OAUTH_JTIS:
+                return None
+            _CONSUMED_OAUTH_JTIS[jti] = exp
+
+    try:
+        return int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
         return None

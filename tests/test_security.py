@@ -80,6 +80,18 @@ class TestOAuthState:
     def test_garbage_state_rejected(self):
         assert verify_oauth_state("not-a-valid-state") is None
 
+    def test_consume_oauth_state_is_single_use_and_checks_cookie_nonce(self):
+        from app.core.security import consume_oauth_state
+
+        state = create_oauth_state(42, client_nonce="browser-secret-nonce")
+        # Wrong or missing cookie nonce must be rejected
+        assert consume_oauth_state(state, client_nonce=None) is None
+        assert consume_oauth_state(state, client_nonce="wrong-nonce") is None
+        # Correct cookie nonce succeeds once
+        assert consume_oauth_state(state, client_nonce="browser-secret-nonce") == 42
+        # Replay of the same state is rejected
+        assert consume_oauth_state(state, client_nonce="browser-secret-nonce") is None
+
 
 class TestSecurityHeaders:
     def test_security_headers_present(self, client):
