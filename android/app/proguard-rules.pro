@@ -33,8 +33,9 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# --- Suppress harmless optional platform warnings from OkHttp/Conscrypt ---
+# --- Suppress harmless optional/compile-only warnings from OkHttp/Conscrypt/Tink ---
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 -dontwarn okhttp3.internal.platform.**
+-dontwarn com.google.errorprone.annotations.**
