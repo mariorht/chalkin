@@ -120,3 +120,28 @@ class TestStravaOAuthEndpoints:
     def test_callback_rejects_missing_state(self, client):
         response = client.get("/api/strava/callback", params={"code": "x"})
         assert response.status_code == 400
+
+
+class TestPushSSRFProtection:
+    def test_notifications_router_disabled(self, client, auth_headers):
+        res = client.post(
+            "/api/notifications/subscribe",
+            headers=auth_headers,
+            json={"endpoint": "http://127.0.0.1:8001/health", "p256dh": "a", "auth": "b"},
+        )
+        assert res.status_code == 404
+
+    def test_push_endpoint_allowlist(self):
+        from app.services.push import is_allowed_push_endpoint
+
+        assert is_allowed_push_endpoint("https://fcm.googleapis.com/fcm/send/abc123")
+        assert is_allowed_push_endpoint("https://updates.push.services.mozilla.com/wpush/v2/xyz")
+        assert is_allowed_push_endpoint("https://web.push.apple.com/QBS123")
+        assert is_allowed_push_endpoint("https://wns2-par02p.notify.windows.com/w/?token=1")
+
+        assert not is_allowed_push_endpoint("http://127.0.0.1:8001/health")
+        assert not is_allowed_push_endpoint("http://169.254.169.254/latest/meta-data/")
+        assert not is_allowed_push_endpoint("https://evil.example/push")
+        assert not is_allowed_push_endpoint("https://fcm.googleapis.com:8443/send")
+        assert not is_allowed_push_endpoint("https://user:pass@fcm.googleapis.com/send")
+        assert not is_allowed_push_endpoint("https://evil-fcm.googleapis.com.attacker.tld/send")

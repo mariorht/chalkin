@@ -8,7 +8,7 @@ from app.core.deps import get_current_user
 from app.db.base import get_db
 from app.core.config import settings
 from app.models.push_subscription import PushSubscription
-from app.services.push import send_push_notification
+from app.services.push import is_allowed_push_endpoint, send_push_notification
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -34,6 +34,11 @@ def subscribe(
     current_user=Depends(get_current_user),
 ):
     """Save or update a push subscription for the current user."""
+    if not is_allowed_push_endpoint(payload.endpoint):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported push endpoint host",
+        )
     # Upsert subscription
     sub = db.query(PushSubscription).filter(
         PushSubscription.user_id == current_user.id,

@@ -19,7 +19,8 @@ from app.routers.ascents import router as ascents_router
 from app.routers.stats import router as stats_router
 from app.routers.sync import router as sync_router
 from app.routers.social import router as social_router
-from app.routers.notifications import router as notifications_router
+# DESACTIVADO: notificaciones push no se usan de momento (ver /sw.js).
+# from app.routers.notifications import router as notifications_router
 from app.routers.strava import router as strava_router
 from app.routers.invitations import router as invitations_router
 from app.routers.admin import router as admin_router
@@ -73,7 +74,8 @@ app.include_router(ascents_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 app.include_router(sync_router, prefix="/api")
 app.include_router(social_router, prefix="/api")
-app.include_router(notifications_router, prefix="/api")
+# DESACTIVADO junto con /sw.js y AppShell.setupPush()
+# app.include_router(notifications_router, prefix="/api")
 app.include_router(strava_router, prefix="/api")
 app.include_router(invitations_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
