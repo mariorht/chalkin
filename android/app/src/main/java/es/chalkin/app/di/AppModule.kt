@@ -38,7 +38,6 @@ object AppModule {
                 ChalkinDatabase.MIGRATION_3_4,
                 ChalkinDatabase.MIGRATION_4_5,
             )
-            .fallbackToDestructiveMigration()
             .build()
 
     @Provides
