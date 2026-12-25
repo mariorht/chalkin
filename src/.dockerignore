@@ -1,0 +1,25 @@
+# Secrets & local environment
+.env
+.env.*
+
+# Persistent runtime data & databases (mounted as volume in prod)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Python & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local virtualenvs & VCS/OS junk
+venv/
+.venv/
+.git/
+.DS_Store
