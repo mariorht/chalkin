@@ -196,7 +196,7 @@
                 if (isOwnProfile) {
                     titleEl.textContent = 'Mis sesiones';
                 } else {
-                    const ownerName = escapeHtml(profileOwner ? profileOwner.username : 'Usuario');
+                    const ownerName = profileOwner ? profileOwner.username : 'Usuario';
                     titleEl.textContent = `Sesiones de ${ownerName}`;
                     document.title = `${ownerName} - Chalkin`;
                     if (newBtn) newBtn.style.display = 'none';

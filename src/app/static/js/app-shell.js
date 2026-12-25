@@ -64,7 +64,9 @@ const AppShell = {
         // (así se recoge, por ejemplo, una foto de perfil subida después del login)
         if (this.token) {
             this.refreshUser();
-            this.loadFriendRequestsCount();
+            if (document.getElementById('friendsBadge')) {
+                this.loadFriendRequestsCount();
+            }
             if (options.activePage !== 'wrapped' && window.location.pathname !== '/achievements') {
                 this.checkNewAchievements();
             }
@@ -706,27 +708,12 @@ const AppShell = {
         }
     },
     
-    // Fetch con autenticación (reintenta una vez tras renovar el token)
+    // Fetch con autenticación (window.fetch ya inyecta el token y reintenta una vez en 401)
     fetchWithAuth: async function(url, options = {}) {
-        if (!this.token) await this.refreshSession();
-        const headers = {
-            ...options.headers,
-            'Authorization': `Bearer ${this.token}`,
-        };
-        let response = await fetch(url, { ...options, headers });
+        const response = await fetch(url, options);
         if (response.status === 401) {
-            const refreshed = await this.refreshSession();
-            if (!refreshed) {
-                this.logout();
-                return null;
-            }
-            response = await fetch(url, {
-                ...options,
-                headers: {
-                    ...options.headers,
-                    'Authorization': `Bearer ${this.token}`,
-                },
-            });
+            this.logout();
+            return null;
         }
         return response;
     },

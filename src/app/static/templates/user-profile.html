@@ -42,25 +42,21 @@
             window.location.href = '/dashboard';
         }
         
-        // Initialize AppShell first to load user
-        AppShell.init({ activePage: '' });
-        
-        // Check if viewing own profile after user is loaded
-        const currentUserId = AppShell.user?.id;
-        const isOwnProfile = currentUserId && parseInt(userId) === currentUserId;
-        
-        // Update active page if it's own profile
-        if (isOwnProfile) {
-            const profileLink = document.querySelector('.bottom-nav a[data-nav="profile"]');
-            if (profileLink) {
-                profileLink.classList.add('active');
-            }
-        }
-        
         const API_URL = '/api';
-        let token = AppShell.token;
-        
-        loadUserProfile(userId);
+        let token = null;
+
+        (async () => {
+            const ok = await AppShell.init({ activePage: '' });
+            if (!ok) return;
+            token = AppShell.token;
+
+            const currentUserId = AppShell.user?.id;
+            const isOwnProfile = currentUserId && parseInt(userId, 10) === currentUserId;
+            if (isOwnProfile) {
+                AppShell.setActivePage('profile');
+            }
+            loadUserProfile(userId);
+        })();
         
         function getHeaders() {
             return {

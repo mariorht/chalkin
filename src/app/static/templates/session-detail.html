@@ -296,9 +296,17 @@
         // Competición de liga activa en el gimnasio de esta sesión (o null).
         let leagueCompetition = null;
 
+        let timerIntervalId = null;
+
         // Timer (only for active sessions)
         function updateTimer() {
-            if (!startTime || isSessionEnded) return;
+            if (!startTime || isSessionEnded) {
+                if (timerIntervalId) {
+                    clearInterval(timerIntervalId);
+                    timerIntervalId = null;
+                }
+                return;
+            }
             
             const now = new Date();
             const diff = Math.floor((now - startTime) / 1000);
@@ -315,7 +323,15 @@
             document.getElementById('timer').textContent = timeStr;
         }
 
-        setInterval(updateTimer, 10000);
+        function ensureTimerRunning() {
+            if (isSessionEnded || !startTime) return;
+            if (!timerIntervalId) {
+                timerIntervalId = setInterval(updateTimer, 10000);
+            }
+        }
+        window.addEventListener('beforeunload', () => {
+            if (timerIntervalId) clearInterval(timerIntervalId);
+        });
 
         async function fetchWithAuth(url, options = {}) {
             return fetch(url, {
@@ -440,6 +456,7 @@
                     }
                 } else {
                     updateTimer();
+                    ensureTimerRunning();
                 }
                 
                 // Load grades for this gym (home activities have no grades)
@@ -558,7 +575,7 @@
                     stravaBtn.innerHTML = '<img src="/static/icons/strava.png" alt="Strava"> Subido a Strava';
                     stravaBtn.classList.add('uploaded');
                     stravaBtn.onclick = () => {
-                        window.open(`https://www.strava.com/activities/${session.strava_activity_id}`, '_blank');
+                        window.open(`https://www.strava.com/activities/${session.strava_activity_id}`, '_blank', 'noopener,noreferrer');
                     };
                 } else {
                     stravaBtn.innerHTML = '<img src="/static/icons/strava.png" alt="Strava"> Subir a Strava';
@@ -1101,7 +1118,7 @@
             // Check if already uploaded
             if (session.strava_activity_id) {
                 // Already uploaded, just open the activity
-                window.open(`https://www.strava.com/activities/${session.strava_activity_id}`, '_blank');
+                window.open(`https://www.strava.com/activities/${session.strava_activity_id}`, '_blank', 'noopener,noreferrer');
                 return;
             }
             
@@ -1128,7 +1145,7 @@
                         btn.classList.add('uploaded');
                         btn.disabled = false;
                         btn.onclick = () => {
-                            window.open(data.strava_url, '_blank');
+                            window.open(data.strava_url, '_blank', 'noopener,noreferrer');
                         };
                         alert('Esta sesión ya estaba subida a Strava');
                     } else {
@@ -1139,7 +1156,7 @@
                         btn.classList.add('uploaded');
                         btn.disabled = false;
                         btn.onclick = () => {
-                            window.open(data.strava_url, '_blank');
+                            window.open(data.strava_url, '_blank', 'noopener,noreferrer');
                         };
                         
                         alert('Sesión subida a Strava correctamente');
@@ -1973,7 +1990,7 @@
                     statusEl.textContent = on ? 'Conectado' : 'Desconectado';
                     statusEl.className = on ? 'on' : '';
                     document.getElementById('senseLive').style.display = on ? 'flex' : 'none';
-                    document.getElementById('senseConnectBtn').textContent =
+                    document.getElementById('senseConnectBtn').innerHTML =
                         on ? '<svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 16c-3.31 0-6-2.69-6-6h2c0 2.21 1.79 4 4 4s4-1.79 4-4h2c0 3.31-2.69 6-6 6zm0-12c-3.31 0-6 2.69-6 6h2c0-2.21 1.79-4 4-4s4 1.79 4 4h2c0-3.31-2.69-6-6-6z"/></svg>Reconectar' : '<svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px;vertical-align:middle;margin-right:4px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 16c-3.31 0-6-2.69-6-6h2c0 2.21 1.79 4 4 4s4-1.79 4-4h2c0 3.31-2.69 6-6 6zm0-12c-3.31 0-6 2.69-6 6h2c0-2.21 1.79-4 4-4s4 1.79 4 4h2c0-3.31-2.69-6-6-6z"/></svg>Conectar Chalkin Sense';
                     updateExerciseWeightField();
                 });
