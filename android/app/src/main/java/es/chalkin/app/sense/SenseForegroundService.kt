@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,7 +40,7 @@ class SenseForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, notification("Conectando con Chalkin Sense…"))
+        startForegroundCompat(notification("Conectando con Chalkin Sense…"))
         if (observer == null) {
             observer = scope.launch {
                 manager.state.collectLatest { state ->
@@ -56,7 +58,19 @@ class SenseForegroundService : Service() {
                 }
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun notification(text: String): Notification {

@@ -59,8 +59,8 @@ class CatalogRepository @Inject constructor(
                             )
                         }
                     )
-                    dao.clearBoards(gym.id)
-                    dao.upsertBoards(
+                    dao.replaceBoards(
+                        gym.id,
                         detail.boards.map {
                             GymBoardEntity(
                                 id = it.id,
@@ -69,7 +69,7 @@ class CatalogRepository @Inject constructor(
                                 gradingSystem = it.gradingSystem,
                                 isActive = it.isActive,
                             )
-                        }
+                        },
                     )
                     withGrades += 1
                 } catch (_: Exception) {

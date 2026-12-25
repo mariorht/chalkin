@@ -45,8 +45,7 @@ class WorkoutRepository @Inject constructor(
     suspend fun refresh(): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val remote = api.workouts()
-            dao.clear()
-            dao.upsert(remote.map { it.toEntity() })
+            dao.replaceAll(remote.map { it.toEntity() })
             remote.size
         }
     }

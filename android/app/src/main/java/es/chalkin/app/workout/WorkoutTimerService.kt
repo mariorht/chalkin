@@ -42,7 +42,6 @@ class WorkoutTimerService : Service() {
             "Chalkin:WorkoutTimer",
         ).apply {
             setReferenceCounted(false)
-            acquire(2 * 60 * 60 * 1000L)
         }
     }
 
@@ -63,15 +62,30 @@ class WorkoutTimerService : Service() {
                 while (isActive) {
                     val state = manager.state.value
                     if (state.finished || state.workout == null) {
+                        releaseWakeLock()
                         stopSelf()
                         break
                     }
+                    syncWakeLock(state.running)
                     notify(notification(state))
                     delay(1000)
                 }
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    private fun syncWakeLock(running: Boolean) {
+        val lock = wakeLock ?: return
+        if (running) {
+            if (!lock.isHeld) lock.acquire(2 * 60 * 60 * 1000L)
+        } else {
+            if (lock.isHeld) lock.release()
+        }
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
     }
 
     private fun startForegroundCompat(notification: Notification) {

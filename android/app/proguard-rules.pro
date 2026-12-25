@@ -26,7 +26,7 @@
 -keep class es.chalkin.app.data.local.** { *; }
 
 # --- WorkManager workers (instantiated reflectively) ---
--keep class es.chalkin.app.data.SyncWorker { *; }
+-keep class es.chalkin.app.sync.SyncWorker { *; }
 
 # --- WebView JavaScript bridge (GymMapPicker) ---
 -keepclassmembers class * {

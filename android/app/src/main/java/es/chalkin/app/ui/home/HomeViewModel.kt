@@ -295,18 +295,22 @@ class HomeViewModel @Inject constructor(
     fun acceptRequest(request: FriendshipRequestDto) {
         viewModelScope.launch {
             runCatching { api.acceptFriendRequest(request.id) }
-            remote.value = remote.value.copy(
-                requests = remote.value.requests.filterNot { it.id == request.id },
-            )
+                .onSuccess {
+                    remote.value = remote.value.copy(
+                        requests = remote.value.requests.filterNot { it.id == request.id },
+                    )
+                }
         }
     }
 
     fun rejectRequest(request: FriendshipRequestDto) {
         viewModelScope.launch {
             runCatching { api.rejectFriendRequest(request.id) }
-            remote.value = remote.value.copy(
-                requests = remote.value.requests.filterNot { it.id == request.id },
-            )
+                .onSuccess {
+                    remote.value = remote.value.copy(
+                        requests = remote.value.requests.filterNot { it.id == request.id },
+                    )
+                }
         }
     }
 }

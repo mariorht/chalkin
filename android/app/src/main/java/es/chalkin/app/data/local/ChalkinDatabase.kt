@@ -49,6 +49,12 @@ interface CatalogDao {
     @Query("DELETE FROM gym_boards WHERE gymId = :gymId")
     suspend fun clearBoards(gymId: Int)
 
+    @Transaction
+    suspend fun replaceBoards(gymId: Int, boards: List<GymBoardEntity>) {
+        clearBoards(gymId)
+        if (boards.isNotEmpty()) upsertBoards(boards)
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertGrades(grades: List<GradeEntity>)
 
@@ -279,6 +285,12 @@ interface WorkoutDao {
 
     @Query("DELETE FROM workouts")
     suspend fun clear()
+
+    @Transaction
+    suspend fun replaceAll(workouts: List<WorkoutEntity>) {
+        clear()
+        if (workouts.isNotEmpty()) upsert(workouts)
+    }
 }
 
 @androidx.room.Database(
