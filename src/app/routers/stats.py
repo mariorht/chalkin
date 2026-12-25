@@ -590,64 +590,78 @@ def get_friends_comparison(
     
     # Include current user
     all_user_ids = [current_user.id] + friend_ids
-    
-    # Get stats for all users
+
+    # Batch-load users, session counts, and boulder ascents (constant 4 queries)
+    users_by_id = {
+        u.id: u for u in db.query(User).filter(User.id.in_(all_user_ids)).all()
+    }
+    session_counts = dict(
+        db.query(ClimbingSession.user_id, func.count(ClimbingSession.id))
+        .filter(
+            ClimbingSession.user_id.in_(all_user_ids),
+            ClimbingSession.date >= month_ago,
+        )
+        .group_by(ClimbingSession.user_id)
+        .all()
+    )
+    ascent_rows = (
+        db.query(
+            ClimbingSession.user_id,
+            Ascent.status,
+            Grade.label,
+            Grade.relative_difficulty,
+        )
+        .join(Ascent, Ascent.session_id == ClimbingSession.id)
+        .join(Grade, Ascent.grade_id == Grade.id)
+        .filter(
+            ClimbingSession.user_id.in_(all_user_ids),
+            ClimbingSession.date >= month_ago,
+            or_(Grade.discipline == Discipline.BOULDER, Grade.discipline.is_(None)),
+        )
+        .all()
+    )
+
+    per_user: dict[int, dict] = {
+        uid: {
+            "ascents": 0,
+            "sends": 0,
+            "flashes": 0,
+            "max_grade": None,
+            "max_difficulty": 0,
+        }
+        for uid in users_by_id
+    }
+    send_statuses = {AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH}
+    for uid, a_status, g_label, g_diff in ascent_rows:
+        bucket = per_user.get(uid)
+        if bucket is None:
+            continue
+        bucket["ascents"] += 1
+        if a_status == AscentStatus.FLASH:
+            bucket["flashes"] += 1
+        if a_status in send_statuses:
+            bucket["sends"] += 1
+            diff = g_diff if g_diff is not None else 0
+            if bucket["max_grade"] is None or diff > bucket["max_difficulty"]:
+                bucket["max_grade"] = g_label
+                bucket["max_difficulty"] = diff
+
     comparison = []
     for user_id in all_user_ids:
-        user = db.query(User).filter(User.id == user_id).first()
+        user = users_by_id.get(user_id)
         if not user:
             continue
-        
-        # Get sessions this month
-        sessions = db.query(ClimbingSession).filter(
-            ClimbingSession.user_id == user_id,
-            ClimbingSession.date >= month_ago
-        ).all()
-        
-        session_ids = [s.id for s in sessions]
-        
-        ascents = db.query(Ascent).filter(
-            Ascent.session_id.in_(session_ids)
-        ).all() if session_ids else []
-
-        if ascents:
-            grade_ids = {a.grade_id for a in ascents}
-            grades_by_id = {
-                g.id: g
-                for g in db.query(Grade).filter(Grade.id.in_(grade_ids)).all()
-            }
-            ascents = [
-                a for a in ascents
-                if (
-                    grades_by_id.get(a.grade_id) is not None
-                    and (grades_by_id[a.grade_id].discipline or Discipline.BOULDER)
-                    == Discipline.BOULDER
-                )
-            ]
-        
-        sends = [a for a in ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]]
-        flashes = [a for a in ascents if a.status == AscentStatus.FLASH]
-        
-        # Max grade
-        max_grade = None
-        max_difficulty = 0
-        if sends:
-            grade_ids = [a.grade_id for a in sends]
-            max_g = db.query(Grade).filter(Grade.id.in_(grade_ids)).order_by(desc(Grade.relative_difficulty)).first()
-            if max_g:
-                max_grade = max_g.label
-                max_difficulty = max_g.relative_difficulty
-        
+        stats_entry = per_user[user_id]
         comparison.append({
             "user_id": user_id,
             "username": user.username,
             "is_current_user": user_id == current_user.id,
-            "sessions": len(sessions),
-            "ascents": len(ascents),
-            "sends": len(sends),
-            "flashes": len(flashes),
-            "max_grade": max_grade,
-            "max_difficulty": max_difficulty
+            "sessions": session_counts.get(user_id, 0),
+            "ascents": stats_entry["ascents"],
+            "sends": stats_entry["sends"],
+            "flashes": stats_entry["flashes"],
+            "max_grade": stats_entry["max_grade"],
+            "max_difficulty": stats_entry["max_difficulty"],
         })
     
     # Sort by sends (descending)
@@ -698,107 +712,120 @@ def get_friends_leaderboard(
     if period == "year":
         date_filter = date.today() - timedelta(days=365)
     
-    # Get users info
-    users_info = {}
-    for user_id in all_user_ids:
-        user = db.query(User).filter(User.id == user_id).first()
-        if user:
-            users_info[user_id] = {
-                "username": user.username,
-                "is_current_user": user_id == current_user.id
-            }
+    # Batch-load user info (1 query)
+    users_info = {
+        u.id: {
+            "username": u.username,
+            "is_current_user": u.id == current_user.id,
+        }
+        for u in db.query(User).filter(User.id.in_(all_user_ids)).all()
+    }
     
-    # Get all gyms visited by users
-    gym_ids = db.query(ClimbingSession.gym_id).filter(
-        ClimbingSession.user_id.in_(all_user_ids)
-    ).distinct().all()
-    
+    # Get all non-null gyms visited by users (1 query)
+    visited_gym_ids = [
+        gid
+        for (gid,) in db.query(ClimbingSession.gym_id)
+        .filter(
+            ClimbingSession.user_id.in_(all_user_ids),
+            ClimbingSession.gym_id.isnot(None),
+        )
+        .distinct()
+        .all()
+    ]
+    if not visited_gym_ids:
+        return {"gyms": []}
+
+    # Batch-load gyms, boulder grades, and aggregated send counts (3 queries)
+    gyms_by_id = {
+        g.id: g for g in db.query(Gym).filter(Gym.id.in_(visited_gym_ids)).all()
+    }
+    grades_by_gym: dict[int, list[Grade]] = {}
+    for grade in (
+        db.query(Grade)
+        .filter(
+            Grade.gym_id.in_(visited_gym_ids),
+            Grade.discipline == Discipline.BOULDER,
+        )
+        .order_by(Grade.gym_id, Grade.relative_difficulty)
+        .all()
+    ):
+        grades_by_gym.setdefault(grade.gym_id, []).append(grade)
+
+    sends_query = (
+        db.query(
+            ClimbingSession.gym_id,
+            Ascent.grade_id,
+            ClimbingSession.user_id,
+            func.count(Ascent.id),
+        )
+        .join(Ascent, Ascent.session_id == ClimbingSession.id)
+        .filter(
+            ClimbingSession.user_id.in_(all_user_ids),
+            ClimbingSession.gym_id.in_(visited_gym_ids),
+            Ascent.status.in_([AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]),
+        )
+    )
+    if date_filter:
+        sends_query = sends_query.filter(ClimbingSession.date >= date_filter)
+    sends_counts = {
+        (gid, grid, uid): cnt
+        for gid, grid, uid, cnt in sends_query.group_by(
+            ClimbingSession.gym_id, Ascent.grade_id, ClimbingSession.user_id
+        ).all()
+    }
+
+    active_user_ids = [uid for uid in all_user_ids if uid in users_info]
     result = []
-    
-    for (gym_id,) in gym_ids:
-        gym = db.query(Gym).filter(Gym.id == gym_id).first()
+
+    for gym_id in visited_gym_ids:
+        gym = gyms_by_id.get(gym_id)
         if not gym:
             continue
-        
-        # Get grades for this gym, sorted by difficulty. Leagues are boulder-only.
-        grades = db.query(Grade).filter(
-            Grade.gym_id == gym_id,
-            Grade.discipline == Discipline.BOULDER,
-        ).order_by(Grade.relative_difficulty).all()
+        grades = grades_by_gym.get(gym_id)
         if not grades:
             continue
-        
-        # Build grade distribution per user
+
+        totals_by_user = {uid: 0 for uid in active_user_ids}
         grade_data = []
         for grade in grades:
-            grade_entry = {
+            users_list = []
+            for user_id in active_user_ids:
+                cnt = sends_counts.get((gym_id, grade.id, user_id), 0)
+                totals_by_user[user_id] += cnt
+                users_list.append({
+                    "user_id": user_id,
+                    "username": users_info[user_id]["username"],
+                    "is_current_user": users_info[user_id]["is_current_user"],
+                    "sends": cnt,
+                })
+            grade_data.append({
                 "grade_id": grade.id,
                 "label": grade.label,
                 "color": grade.color_hex or "#666",
                 "difficulty": grade.relative_difficulty,
-                "users": []
-            }
-            
-            for user_id in all_user_ids:
-                if user_id not in users_info:
-                    continue
-                
-                # Get sessions for this user at this gym
-                session_query = db.query(ClimbingSession).filter(
-                    ClimbingSession.user_id == user_id,
-                    ClimbingSession.gym_id == gym_id
-                )
-                if date_filter:
-                    session_query = session_query.filter(ClimbingSession.date >= date_filter)
-                sessions = session_query.all()
-                
-                session_ids = [s.id for s in sessions]
-                
-                # Count sends for this grade
-                sends_count = 0
-                if session_ids:
-                    sends_count = db.query(Ascent).filter(
-                        Ascent.session_id.in_(session_ids),
-                        Ascent.grade_id == grade.id,
-                        Ascent.status.in_([AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH])
-                    ).count()
-                
-                grade_entry["users"].append({
-                    "user_id": user_id,
-                    "username": users_info[user_id]["username"],
-                    "is_current_user": users_info[user_id]["is_current_user"],
-                    "sends": sends_count
-                })
-            
-            grade_data.append(grade_entry)
-        
-        # Calculate totals per user for this gym
-        user_totals = []
-        for user_id in all_user_ids:
-            if user_id not in users_info:
-                continue
-            total_sends = sum(
-                next((u["sends"] for u in g["users"] if u["user_id"] == user_id), 0)
-                for g in grade_data
-            )
-            user_totals.append({
+                "users": users_list,
+            })
+
+        user_totals = [
+            {
                 "user_id": user_id,
                 "username": users_info[user_id]["username"],
                 "is_current_user": users_info[user_id]["is_current_user"],
-                "total_sends": total_sends
-            })
-        
+                "total_sends": totals_by_user[user_id],
+            }
+            for user_id in active_user_ids
+        ]
         user_totals.sort(key=lambda x: x["total_sends"], reverse=True)
         for i, ut in enumerate(user_totals):
             ut["rank"] = i + 1
-        
+
         result.append({
             "gym_id": gym_id,
             "gym_name": gym.name,
             "grades": grade_data,
-            "user_totals": user_totals
+            "user_totals": user_totals,
         })
-    
+
     return {"gyms": result}
 
 
