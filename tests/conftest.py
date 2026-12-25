@@ -11,12 +11,12 @@ import pytest
 import secrets
 from datetime import date, datetime, timedelta
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.main import app
-from app.db.base import Base, get_db
+from app.db.base import Base, configure_sqlite_connection, get_db
 from app.core.security import get_password_hash, create_access_token, hash_token
 from app.models.user import User
 from app.models.gym import Gym, GradingSystemType
@@ -35,6 +35,7 @@ engine = create_engine(
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+event.listen(engine, "connect", configure_sqlite_connection)
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
