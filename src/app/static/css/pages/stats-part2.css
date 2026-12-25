@@ -1,0 +1,148 @@
+@layer base, page, theme;
+
+@layer page {
+.gym-card {
+    background: white;
+    border-radius: 16px;
+    padding: 1.25rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    margin-bottom: 1.5rem;
+}
+.gym-card h3 {
+    color: var(--dark);
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #E5E7EB;
+}
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+}
+.legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+.legend-name {
+    color: var(--dark);
+    font-weight: 500;
+}
+.legend-name.is-me {
+    color: var(--primary);
+    font-weight: 600;
+}
+.grade-chart-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+.grade-label-box {
+    min-width: 55px;
+    height: 26px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: white;
+    font-size: 0.7rem;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    margin-right: 0.75rem;
+    flex-shrink: 0;
+}
+.bars-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.user-bar-row {
+    display: flex;
+    align-items: center;
+    height: 16px;
+}
+.user-bar-track {
+    flex: 1;
+    height: 18px;
+    background: #F0F0F0;
+    overflow: hidden;
+}
+.user-bar-fill {
+    height: 100%;
+    min-width: 2px;
+    transition: width 0.3s ease;
+}
+.user-bar-count {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--dark);
+    min-width: 28px;
+    text-align: right;
+}
+.totals-section {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #E5E7EB;
+}
+.totals-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 0.5rem;
+}
+.total-row {
+    display: flex;
+    align-items: center;
+    padding: 0.4rem 0;
+}
+.total-rank {
+    width: 24px;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+.total-rank.r1 { color: #F59E0B; }
+.total-rank.r2 { color: #9CA3AF; }
+.total-rank.r3 { color: #B45309; }
+.total-user {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.total-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.65rem;
+    color: white;
+}
+.total-name {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+.total-name.is-me {
+    color: var(--primary);
+    font-weight: 600;
+}
+.total-value {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--dark);
+}
+}

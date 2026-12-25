@@ -1,3 +1,6 @@
+@layer base, page, theme;
+
+@layer base {
 /* =============================================
    App Shell - Estilos compartidos para Chalkin
    Header superior + Bottom Navigation (estilo app móvil)
@@ -409,4 +412,5 @@ body.has-active-session {
     }
     .android-app-banner-copy span { font-size: 0.7rem; }
     .android-app-banner-cta { padding: 0.45rem 0.65rem; font-size: 0.72rem; }
+}
 }

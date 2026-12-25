@@ -1,3 +1,6 @@
+@layer base, page, theme;
+
+@layer base {
 /* cards.css - Estilos compartidos para cards de sesiones y feed */
 
 /* Reset básico */
@@ -402,4 +405,5 @@ body {
 
 .load-more:hover {
     background: var(--primary-dark, #5a6fd6);
+}
 }

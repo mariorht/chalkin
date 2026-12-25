@@ -1,3 +1,6 @@
+@layer base, page, theme;
+
+@layer theme {
 /* =============================================
    Chalkin - Tema "Flat-Editorial" (experimento)
    Hoja de overrides cargada DESPUÉS del <style> de cada plantilla.
@@ -8,14 +11,14 @@
 /* --- Fondo continuo --- */
 body,
 body.has-app-shell {
-    background: var(--surface) !important;
+    background: var(--surface);
     color: var(--ink);
 }
 .main-container,
 .container,
 .app-container,
 .app-main {
-    background: transparent !important;
+    background: transparent;
 }
 
 /* --- 1. Quitar tarjetas: sin fondo, sombra, borde ni radio --- */
@@ -43,10 +46,10 @@ body.has-app-shell {
 .sense-box,
 .gym-option,
 .friend-request-item {
-    background: transparent !important;
-    box-shadow: none !important;
-    border: none !important;
-    border-radius: 0 !important;
+    background: transparent;
+    box-shadow: none;
+    border: none;
+    border-radius: 0;
 }
 
 /* --- 2. Números héroes y etiquetas --- */
@@ -55,50 +58,50 @@ body.has-app-shell {
 .stat-value,
 .stat-card .stat-value,
 .stat .stat-value {
-    font-size: 2.3rem !important;
-    font-weight: 800 !important;
-    line-height: 1.05 !important;
-    color: var(--ink) !important;
-    letter-spacing: -0.03em !important;
+    font-size: 2.3rem;
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--ink);
+    letter-spacing: -0.03em;
 }
 
 .stat-label,
 .stat-card .stat-label,
 .stat .stat-label {
-    font-size: 0.72rem !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.07em !important;
-    color: var(--muted) !important;
-    font-weight: 600 !important;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    font-weight: 600;
 }
 
 /* La "tarjeta destacada" deja de ser bloque naranja: solo el número */
 .stat-card.highlight {
-    background: transparent !important;
-    color: var(--ink) !important;
-    border: none !important;
+    background: transparent;
+    color: var(--ink);
+    border: none;
 }
-.stat-card.highlight .stat-value { color: var(--primary) !important; }
-.stat-card.highlight .stat-label { color: var(--muted) !important; }
+.stat-card.highlight .stat-value { color: var(--primary); }
+.stat-card.highlight .stat-label { color: var(--muted); }
 
 /* --- 3. Iconos flotantes (sin fondo ni círculo) --- */
 .stat-icon,
 .stat-card .stat-icon,
 .gym-icon {
-    background: none !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-    width: auto !important;
-    height: auto !important;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    width: auto;
+    height: auto;
 }
-.stat-icon svg { width: 22px !important; height: 22px !important; }
+.stat-icon svg { width: 22px; height: 22px; }
 /* Icono del tipo de ejercicio: 20px fijos (antes se estiraba a pantalla completa) */
 .exercise-item .exercise-type svg {
-    background: none !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-    width: 20px !important;
-    height: 20px !important;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    width: 20px;
+    height: 20px;
     flex: 0 0 auto;
 }
 
@@ -111,33 +114,33 @@ body.has-app-shell {
 .welcome-section h1,
 .profile-username,
 .page-header h1 {
-    color: var(--ink) !important;
-    font-weight: 800 !important;
+    color: var(--ink);
+    font-weight: 800;
     letter-spacing: -0.02em;
 }
 .welcome-section p,
-.page-header p { color: var(--muted) !important; }
+.page-header p { color: var(--muted); }
 
 /* --- 5. Feed: separación por hairline y espacio negativo --- */
 .feed-card {
-    border-bottom: var(--hairline) !important;
-    padding: 1.15rem 0 !important;
-    margin: 0 !important;
+    border-bottom: var(--hairline);
+    padding: 1.15rem 0;
+    margin: 0;
 }
-.feed-card:last-child { border-bottom: none !important; }
-.feed-stats .stat-value { font-size: 1.4rem !important; }
-.feed-stats .stat-label { font-size: 0.68rem !important; }
+.feed-card:last-child { border-bottom: none; }
+.feed-stats .stat-value { font-size: 1.4rem; }
+.feed-stats .stat-label { font-size: 0.68rem; }
 
 /* --- 6. Indicadores de grado planos (texto/dot, sin contenedor) --- */
 .grade,
 .badge,
 .friendship-badge,
 .badge-pending {
-    background: transparent !important;
-    color: inherit !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
+    background: transparent;
+    color: inherit;
+    border: none;
+    border-radius: 0;
+    padding: 0;
 }
 
 /* --- 7. Botones planos --- */
@@ -147,22 +150,22 @@ body.has-app-shell {
 .btn-generate-invitation,
 .end-session-btn,
 button.btn {
-    box-shadow: none !important;
+    box-shadow: none;
     text-transform: none;
 }
 .btn-primary,
 button.btn.primary {
-    background: var(--primary) !important;
-    color: #fff !important;
-    border: none !important;
-    border-radius: 8px !important;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
 }
 .btn-secondary,
 button.btn.ghost {
-    background: transparent !important;
-    border: var(--hairline) !important;
-    color: var(--ink) !important;
-    border-radius: 8px !important;
+    background: transparent;
+    border: var(--hairline);
+    color: var(--ink);
+    border-radius: 8px;
 }
 
 /* --- 8. Badges de color: planos --- */
@@ -170,25 +173,25 @@ button.btn.ghost {
 .date-badge,
 .period-btn.active,
 .status-btn {
-    box-shadow: none !important;
+    box-shadow: none;
 }
 
 /* --- 9. Calendario: celdas planas --- */
 .calendar-day,
 .calendar-nav-btn {
-    border-radius: 0 !important;
-    box-shadow: none !important;
+    border-radius: 0;
+    box-shadow: none;
 }
 
 /* --- 10. Inputs planos --- */
 input, select, textarea {
-    box-shadow: none !important;
+    box-shadow: none;
 }
 
 /* --- 11. Patrón de "stat" y separación de secciones --- */
 .stat-card {
-    display: block !important;
-    padding: 0 !important;
+    display: block;
+    padding: 0;
 }
 
 .stat-head {
@@ -199,26 +202,26 @@ input, select, textarea {
 }
 
 .stat-head .stat-icon {
-    display: inline-flex !important;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 16px !important;
-    height: 16px !important;
-    margin: 0 !important;
+    width: 16px;
+    height: 16px;
+    margin: 0;
 }
 
 .stat-head .stat-icon svg {
-    width: 16px !important;
-    height: 16px !important;
-    fill: var(--muted) !important;
+    width: 16px;
+    height: 16px;
+    fill: var(--muted);
 }
 
 .stat-card.highlight .stat-head .stat-icon svg {
-    fill: var(--primary) !important;
+    fill: var(--primary);
 }
 
 .stat-head .stat-label {
-    margin: 0 !important;
+    margin: 0;
 }
 
 /* Rótulo de sección */
@@ -233,10 +236,10 @@ input, select, textarea {
 
 /* Ritmo vertical y separación entre secciones */
 .stats-grid {
-    gap: 1.35rem 1.5rem !important;
+    gap: 1.35rem 1.5rem;
     padding-bottom: 1.5rem;
     border-bottom: var(--hairline);
-    margin-bottom: 1.5rem !important;
+    margin-bottom: 1.5rem;
 }
 
 .activity-calendar-section,
@@ -248,7 +251,7 @@ input, select, textarea {
 /* En pantallas amplias: stats en una sola fila de 4 (más editorial) */
 @media (min-width: 700px) {
     .stats-grid {
-        grid-template-columns: repeat(4, 1fr) !important;
+        grid-template-columns: repeat(4, 1fr);
     }
 }
 
@@ -265,36 +268,36 @@ input, select, textarea {
 
 /* --- 12. Feed: cada actividad claramente separada --- */
 .feed-card {
-    padding: 1.5rem 0 !important;
-    margin: 0 !important;
-    border: none !important;
+    padding: 1.5rem 0;
+    margin: 0;
+    border: none;
 }
 /* Sin separador entre actividades: solo el aire/espacio negativo,
    igual que en la "actividad reciente" del dashboard. */
 .feed-header {
-    align-items: flex-start !important;
+    align-items: flex-start;
     gap: 0.75rem;
 }
 /* Hairline fina entre la cabecera y el resumen de la actividad */
 .feed-stats {
-    margin-top: 1.1rem !important;
-    padding-top: 0.9rem !important;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
     border-top: 1px solid #F3F4F6;
-    gap: 2.25rem !important;
-    justify-content: flex-start !important;
+    gap: 2.25rem;
+    justify-content: flex-start;
 }
 .feed-stats .stat-value {
-    font-size: 1.5rem !important;
-    font-weight: 800 !important;
-    color: var(--ink) !important;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--ink);
     letter-spacing: -0.02em;
 }
 .feed-stats .stat-value.flash,
 .feed-stats .stat-value.send {
-    color: var(--ink) !important;
+    color: var(--ink);
 }
 .feed-stats .stat-label {
-    font-size: 0.66rem !important;
+    font-size: 0.66rem;
 }
 .activity-tag {
     display: inline-block;
@@ -306,7 +309,7 @@ input, select, textarea {
     margin-top: 1px;
 }
 .avatar {
-    box-shadow: none !important;
+    box-shadow: none;
 }
 
 /* Acciones de la sesión (Compartir / Strava / Editar / Eliminar) */
@@ -366,18 +369,18 @@ input, select, textarea {
     margin-bottom: 1.75rem;
 }
 .tab-btn {
-    background: transparent !important;
-    border: none !important;
-    border-bottom: 2px solid transparent !important;
-    border-radius: 0 !important;
-    padding: 0.6rem 0 !important;
-    color: var(--muted) !important;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 0.6rem 0;
+    color: var(--muted);
     font-weight: 600;
-    box-shadow: none !important;
+    box-shadow: none;
 }
 .tab-btn.active {
-    color: var(--ink) !important;
-    border-bottom-color: var(--primary) !important;
+    color: var(--ink);
+    border-bottom-color: var(--primary);
 }
 
 .stats-section {
@@ -393,63 +396,63 @@ input, select, textarea {
 .stats-section h2 {
     display: flex;
     align-items: center;
-    font-size: 1.05rem !important;
-    color: var(--ink) !important;
-    font-weight: 700 !important;
-    padding-bottom: 0.6rem !important;
-    margin-bottom: 1rem !important;
-    border-bottom: 1px solid #E5E7EB !important;
+    font-size: 1.05rem;
+    color: var(--ink);
+    font-weight: 700;
+    padding-bottom: 0.6rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid #E5E7EB;
     gap: 0.5rem;
 }
 .stats-section h2 svg {
-    fill: var(--muted) !important;
-    width: 20px !important;
-    height: 20px !important;
-    margin-right: 0 !important;
+    fill: var(--muted);
+    width: 20px;
+    height: 20px;
+    margin-right: 0;
     flex: 0 0 auto;
 }
 .stats-section .stat-card {
-    display: block !important;
-    padding: 0 !important;
+    display: block;
+    padding: 0;
 }
 .stats-section .stat-card .value {
-    font-size: 2.3rem !important;
-    font-weight: 800 !important;
-    color: var(--ink) !important;
+    font-size: 2.3rem;
+    font-weight: 800;
+    color: var(--ink);
     letter-spacing: -0.03em;
-    line-height: 1.05 !important;
+    line-height: 1.05;
 }
 .stats-section .stat-card.highlight .value {
-    color: var(--primary) !important;
+    color: var(--primary);
 }
 .stats-section .stat-card .label {
-    font-size: 0.72rem !important;
+    font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.07em;
-    color: var(--muted) !important;
+    color: var(--muted);
     font-weight: 600;
 }
 
 .period-toggle {
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
     display: flex;
     gap: 1.5rem;
 }
 .period-btn {
-    background: transparent !important;
-    border: none !important;
-    border-bottom: 2px solid transparent !important;
-    border-radius: 0 !important;
-    color: var(--muted) !important;
-    box-shadow: none !important;
-    padding: 0.5rem 0 !important;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--muted);
+    box-shadow: none;
+    padding: 0.5rem 0;
 }
 .period-btn.active {
-    color: var(--ink) !important;
-    border-bottom-color: var(--primary) !important;
+    color: var(--ink);
+    border-bottom-color: var(--primary);
 }
 
 /* --- 14. Stats: grados, chips y tablas planas --- */
@@ -465,21 +468,21 @@ input, select, textarea {
 }
 /* Barras de grado: etiqueta estrecha para empezar más a la izquierda */
 .grade-bar-container {
-    gap: 0.5rem !important;
+    gap: 0.5rem;
 }
 .grade-count {
-    min-width: 28px !important;
+    min-width: 28px;
 }
 .grade-group-title {
-    font-size: 1rem !important;
-    color: var(--ink) !important;
-    font-weight: 700 !important;
+    font-size: 1rem;
+    color: var(--ink);
+    font-weight: 700;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding-bottom: 0.6rem !important;
-    margin-bottom: 0.85rem !important;
-    border-bottom: 1px solid #E5E7EB !important;
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid #E5E7EB;
 }
 .grade-dot {
     display: inline-block;
@@ -490,120 +493,120 @@ input, select, textarea {
     vertical-align: middle;
 }
 .grade-color {
-    background: transparent !important;
-    color: var(--ink) !important;
-    text-shadow: none !important;
-    border-radius: 0 !important;
-    width: 84px !important;
-    min-width: 84px !important;
-    flex: 0 0 84px !important;
-    height: auto !important;
-    justify-content: flex-start !important;
-    font-weight: 600 !important;
-    margin-right: 0.75rem !important;
-    font-size: 0.85rem !important;
+    background: transparent;
+    color: var(--ink);
+    text-shadow: none;
+    border-radius: 0;
+    width: 84px;
+    min-width: 84px;
+    flex: 0 0 84px;
+    height: auto;
+    justify-content: flex-start;
+    font-weight: 600;
+    margin-right: 0.75rem;
+    font-size: 0.85rem;
 }
 .grade-label-box {
-    background: transparent !important;
-    color: var(--ink) !important;
-    text-shadow: none !important;
-    border-radius: 0 !important;
-    width: 84px !important;
-    min-width: 84px !important;
-    flex: 0 0 84px !important;
-    height: auto !important;
-    padding: 0 !important;
-    display: inline-flex !important;
+    background: transparent;
+    color: var(--ink);
+    text-shadow: none;
+    border-radius: 0;
+    width: 84px;
+    min-width: 84px;
+    flex: 0 0 84px;
+    height: auto;
+    padding: 0;
+    display: inline-flex;
     align-items: center;
-    justify-content: flex-start !important;
-    font-weight: 600 !important;
+    justify-content: flex-start;
+    font-weight: 600;
 }
 .grade-bar {
-    background: #F0F0F0 !important;
-    height: 18px !important;
-    border-radius: 0 !important;
+    background: #F0F0F0;
+    height: 18px;
+    border-radius: 0;
 }
 .grade-bar-container,
 .grade-bar-fill {
-    border-radius: 0 !important;
+    border-radius: 0;
 }
 
 .comparison-table {
-    border: none !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     width: 100%;
 }
 .comparison-table th {
     text-align: left;
-    color: var(--muted) !important;
+    color: var(--muted);
     font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    border-bottom: var(--hairline) !important;
-    background: transparent !important;
+    border-bottom: var(--hairline);
+    background: transparent;
 }
 .comparison-table td {
-    border-bottom: var(--hairline) !important;
-    color: var(--ink) !important;
-    background: transparent !important;
+    border-bottom: var(--hairline);
+    color: var(--ink);
+    background: transparent;
 }
 .comparison-table td.stat-value {
-    font-size: 1.25rem !important;
-    font-weight: 800 !important;
+    font-size: 1.25rem;
+    font-weight: 800;
 }
 .gym-card h3 svg {
-    fill: #2EC4B6 !important;
-    width: 20px !important;
-    height: 20px !important;
-    margin-right: 0 !important;
+    fill: #2EC4B6;
+    width: 20px;
+    height: 20px;
+    margin-right: 0;
     flex: 0 0 auto;
 }
 /* Mismo estilo de título que las stats individuales */
 .gym-card h3 {
-    font-size: 1.05rem !important;
-    color: var(--ink) !important;
-    font-weight: 700 !important;
+    font-size: 1.05rem;
+    color: var(--ink);
+    font-weight: 700;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding-bottom: 0.6rem !important;
-    margin-bottom: 1rem !important;
-    border-bottom: 1px solid #E5E7EB !important;
+    padding-bottom: 0.6rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid #E5E7EB;
 }
 /* La leyenda ya no necesita su propia línea: la del título basta */
 .chart-legend {
-    border-bottom: none !important;
-    padding-bottom: 0 !important;
+    border-bottom: none;
+    padding-bottom: 0;
 }
 
 /* --- 15. Fechas y badges de color: texto plano --- */
 .date-badge {
-    background: transparent !important;
-    color: var(--muted) !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 0;
+    padding: 0;
     font-weight: 600;
 }
 
 /* --- 16. Session detail: ejercicios separados por hairline --- */
 .exercise-item {
-    background: transparent !important;
-    border-radius: 0 !important;
-    padding: 1rem 0 !important;
-    border-bottom: var(--hairline) !important;
+    background: transparent;
+    border-radius: 0;
+    padding: 1rem 0;
+    border-bottom: var(--hairline);
 }
 .exercise-item:last-child {
-    border-bottom: none !important;
+    border-bottom: none;
 }
 
 /* --- 17. Gimnasios: chips de grado como dot + texto --- */
 .grade-pill {
-    background: transparent !important;
-    color: var(--ink) !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
+    background: transparent;
+    color: var(--ink);
+    border-radius: 0;
+    padding: 0;
     display: inline-flex;
     align-items: center;
     font-size: 0.82rem;
@@ -613,114 +616,114 @@ input, select, textarea {
 
 /* --- 18. Profile: resumen plano y selects claros --- */
 .stat-item {
-    background: transparent !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
 }
 .stat-item .value {
-    font-size: 2rem !important;
-    font-weight: 800 !important;
-    color: var(--ink) !important;
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--ink);
 }
 .stat-item .label {
-    font-size: 0.7rem !important;
+    font-size: 0.7rem;
     text-transform: uppercase;
     letter-spacing: 0.07em;
-    color: var(--muted) !important;
+    color: var(--muted);
 }
 select {
-    background: #fff !important;
-    color: var(--ink) !important;
+    background: #fff;
+    color: var(--ink);
 }
 
 /* --- 19. Amigos/usuarios: filas separadas por hairline --- */
 .user-item,
 .friend-item,
 .request-item {
-    background: transparent !important;
-    border-radius: 0 !important;
-    border-bottom: var(--hairline) !important;
-    padding: 0.9rem 0 !important;
+    background: transparent;
+    border-radius: 0;
+    border-bottom: var(--hairline);
+    padding: 0.9rem 0;
 }
 .user-item:last-child,
 .friend-item:last-child,
 .request-item:last-child {
-    border-bottom: none !important;
+    border-bottom: none;
 }
 
 /* --- 20. Comparativa amigos (stats): separación clara entre gimnasios --- */
 .gym-card {
-    border-top: 3px solid var(--border) !important;
-    padding-top: 1.75rem !important;
-    margin-top: 2rem !important;
-    margin-bottom: 0 !important;
+    border-top: 3px solid var(--border);
+    padding-top: 1.75rem;
+    margin-top: 2rem;
+    margin-bottom: 0;
 }
 .gym-card:first-child {
-    border-top: none !important;
-    margin-top: 0 !important;
-    padding-top: 0 !important;
+    border-top: none;
+    margin-top: 0;
+    padding-top: 0;
 }
 /* La etiqueta del grado mantiene el mismo ancho fijo que en las stats
    individuales, para que todas las barras empiecen en el mismo eje. */
 .grade-label-box {
-    width: 84px !important;
-    min-width: 84px !important;
-    flex: 0 0 84px !important;
-    justify-content: flex-start !important;
+    width: 84px;
+    min-width: 84px;
+    flex: 0 0 84px;
+    justify-content: flex-start;
 }
 .bars-container {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    gap: 4px !important;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 4px;
 }
 /* Barras por usuario con EL MISMO patrón que las barras de bloques por
    grado en las stats individuales: track gris de 18px + relleno de color
    + número a la derecha del track, alineado con el de "Total". */
 .user-bar-row {
-    display: flex !important;
-    align-items: center !important;
-    height: auto !important;
-    background: transparent !important;
-    gap: 0.5rem !important;
+    display: flex;
+    align-items: center;
+    height: auto;
+    background: transparent;
+    gap: 0.5rem;
 }
 .user-bar-track {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-    height: 18px !important;
-    background: #F0F0F0 !important;
-    border-radius: 0 !important;
-    overflow: hidden !important;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 18px;
+    background: #F0F0F0;
+    border-radius: 0;
+    overflow: hidden;
 }
 .user-bar-fill {
-    height: 100% !important;
-    border-radius: 0 !important;
+    height: 100%;
+    border-radius: 0;
     transition: width 0.3s ease;
 }
 .user-bar-count {
-    min-width: 28px !important;
-    text-align: right !important;
-    font-size: 0.8rem !important;
-    font-weight: 600 !important;
-    color: var(--ink) !important;
+    min-width: 28px;
+    text-align: right;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink);
 }
 
 /* --- 19. Gimnasios: alta y edición --- */
 /* Las dos pantallas de gimnasio mantienen su propio CSS antiguo (tarjetas,
    sombras, inputs gruesos). Aquí se aplanan y se arregla el móvil. */
 .gym-form .page-header h1 {
-    font-size: 1.5rem !important;
+    font-size: 1.5rem;
     letter-spacing: -0.02em;
 }
 
 .gym-form .form-section h2 {
-    font-size: 0.72rem !important;
+    font-size: 0.72rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--muted) !important;
-    border-bottom: var(--hairline) !important;
-    padding-bottom: 0.5rem !important;
-    margin-bottom: 1rem !important;
+    color: var(--muted);
+    border-bottom: var(--hairline);
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
 }
 
 .gym-form .form-group label {
@@ -733,11 +736,11 @@ select {
 .gym-form .form-group textarea,
 .gym-form .grade-item input,
 .gym-form .map-search-container input {
-    border-width: 1px !important;
-    border-color: var(--border) !important;
-    border-radius: 8px !important;
-    background: var(--surface) !important;
-    box-shadow: none !important;
+    border-width: 1px;
+    border-color: var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: none;
 }
 
 .gym-form .form-group input:focus,
@@ -745,17 +748,17 @@ select {
 .gym-form .form-group textarea:focus,
 .gym-form .grade-item input:focus,
 .gym-form .map-search-container input:focus {
-    border-color: var(--primary) !important;
-    box-shadow: none !important;
+    border-color: var(--primary);
+    box-shadow: none;
 }
 
 /* Escala de grados: sección plana, sin tarjeta gris */
 .gym-form .grades-section {
-    background: transparent !important;
-    border-radius: 0 !important;
-    padding: 1rem 0 0 !important;
+    background: transparent;
+    border-radius: 0;
+    padding: 1rem 0 0;
     border-top: var(--hairline);
-    margin-top: 0.5rem !important;
+    margin-top: 0.5rem;
 }
 
 .gym-form .grades-header {
@@ -763,17 +766,17 @@ select {
 }
 
 .gym-form .grades-header h3 {
-    font-size: 0.95rem !important;
+    font-size: 0.95rem;
 }
 
 /* Cada grado: fila con hairline en vez de tarjeta con sombra */
 .gym-form .grade-item {
-    background: transparent !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
     border-bottom: var(--hairline);
-    padding: 0.7rem 0 !important;
-    margin-bottom: 0 !important;
+    padding: 0.7rem 0;
+    margin-bottom: 0;
     gap: 0.75rem;
 }
 
@@ -782,19 +785,19 @@ select {
 }
 
 .gym-form .grade-color-picker {
-    flex: 0 0 48px !important;
-    width: 48px !important;
-    height: 48px !important;
-    border-radius: 8px !important;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
 }
 
 .gym-form .grade-item .grade-difficulty {
-    flex: 0 0 80px !important;
-    width: 80px !important;
+    flex: 0 0 80px;
+    width: 80px;
 }
 
 .gym-form .grade-labels {
-    padding: 0 !important;
+    padding: 0;
     gap: 0.75rem;
 }
 
@@ -804,14 +807,14 @@ select {
 
 /* Coordenadas: sin tarjeta y sin apretar el texto */
 .gym-form .coords-display {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: 0.35rem 1rem !important;
-    background: transparent !important;
-    border-radius: 0 !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    background: transparent;
+    border-radius: 0;
     border-top: var(--hairline);
-    padding: 0.6rem 0 !important;
-    margin-top: 0.6rem !important;
+    padding: 0.6rem 0;
+    margin-top: 0.6rem;
 }
 
 .gym-form .coords-display span {
@@ -824,24 +827,24 @@ select {
 }
 
 .gym-form #map {
-    border: var(--hairline) !important;
-    border-radius: 8px !important;
+    border: var(--hairline);
+    border-radius: 8px;
 }
 
 /* Avisos: planos, con barra lateral en vez de tarjeta */
 .gym-form .gym-status {
-    background: transparent !important;
-    border-radius: 0 !important;
+    background: transparent;
+    border-radius: 0;
     border-left: 3px solid currentColor;
-    padding: 0.6rem 0 0.6rem 0.8rem !important;
+    padding: 0.6rem 0 0.6rem 0.8rem;
 }
 
 .gym-form .readonly-notice {
-    background: transparent !important;
-    border: none !important;
-    border-left: 3px solid var(--primary) !important;
-    border-radius: 0 !important;
-    padding: 0.6rem 0 0.6rem 0.8rem !important;
+    background: transparent;
+    border: none;
+    border-left: 3px solid var(--primary);
+    border-radius: 0;
+    padding: 0.6rem 0 0.6rem 0.8rem;
 }
 
 @media (max-width: 600px) {
@@ -862,11 +865,11 @@ select {
 
     /* Las etiquetas de columna ya no aplican: en móvil es una rejilla */
     .gym-form .grade-labels {
-        display: none !important;
+        display: none;
     }
 
     .gym-form .grade-item {
-        display: grid !important;
+        display: grid;
         grid-template-columns: 48px minmax(0, 1fr) auto;
         grid-template-areas:
             "color name remove"
@@ -878,8 +881,8 @@ select {
 
     .gym-form .grade-color-picker {
         grid-area: color;
-        width: 48px !important;
-        height: 48px !important;
+        width: 48px;
+        height: 48px;
         min-height: 0;
         align-self: center;
     }
@@ -891,8 +894,8 @@ select {
 
     .gym-form .grade-item .grade-difficulty {
         grid-area: diff;
-        width: 100% !important;
-        flex: 1 1 auto !important;
+        width: 100%;
+        flex: 1 1 auto;
     }
 
     .gym-form .grade-item .btn-remove-grade {
@@ -988,4 +991,5 @@ select {
 .gym-form .archived-restore:hover {
     border-color: var(--primary);
     color: var(--primary);
+}
 }
