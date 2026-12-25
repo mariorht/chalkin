@@ -487,15 +487,16 @@ class TestUserProfile:
         )
         session_id = session_response.json()["id"]
         
-        # Add an ascent
-        ascent_response = client.post(
-            f"/api/sessions/{session_id}/ascents",
-            headers=other_headers,
-            json={"grade_id": grade_id, "status": "send"}
-        )
-        assert ascent_response.status_code == 201
+        # Add multiple ascents on the same grade (2 sends + 1 flash + 1 repeat)
+        for ascent_status in ("send", "send", "flash", "repeat"):
+            ascent_response = client.post(
+                f"/api/sessions/{session_id}/ascents",
+                headers=other_headers,
+                json={"grade_id": grade_id, "status": ascent_status}
+            )
+            assert ascent_response.status_code == 201
         
-        # Get profile
+        # Get profile: unique sends counts SEND + FLASH (3), not distinct grades (1) or REPEAT
         response = client.get(
             f"/api/social/users/{other_user.id}",
             headers=auth_headers
@@ -503,7 +504,8 @@ class TestUserProfile:
         assert response.status_code == 200
         data = response.json()
         assert data["total_sessions"] == 1
-        assert data["total_sends"] == 1
+        assert data["total_sends"] == 3
+        assert data["max_grade_label"] == "Test Grade"
 
     def test_user_profile_hides_recent_sessions_from_non_friends(self, client: TestClient, auth_headers, create_user, create_gym):
         """Non-friends must not receive another user's recent session details."""

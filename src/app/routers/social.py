@@ -4,7 +4,7 @@ Social router - friends, search, and activity feed.
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_, desc
+from sqlalchemy import or_, and_, desc, func
 
 from app.db.base import get_db
 from app.core.deps import get_current_user
@@ -477,34 +477,45 @@ def get_user_profile(
                 friendship_status = "pending_received"  # They sent me a request
     
     # Get user stats
-    sessions = db.query(ClimbingSession).filter(ClimbingSession.user_id == user_id).all()
-    total_sessions = len(sessions)
-    
-    # Count sends
+    total_sessions = (
+        db.query(func.count(ClimbingSession.id))
+        .filter(ClimbingSession.user_id == user_id)
+        .scalar()
+        or 0
+    )
+
+    # Count unique boulder sends (SEND + FLASH, excluding REPEAT/PROJECT/ATTEMPT)
     total_sends = 0
     max_grade_label = None
-    if sessions:
-        session_ids = [s.id for s in sessions]
-        ascents = db.query(Ascent).join(
-            Grade, Ascent.grade_id == Grade.id
-        ).filter(
-            Ascent.session_id.in_(session_ids),
-            Ascent.status.in_([AscentStatus.SEND, AscentStatus.FLASH]),
-            Grade.discipline == Discipline.BOULDER,
-        ).all()
-        
-        # Get unique sends (by grade_id)
-        unique_grades = set(a.grade_id for a in ascents)
-        total_sends = len(unique_grades)
-        
-        # Get max grade
-        if ascents:
-            grade_ids = [a.grade_id for a in ascents]
-            max_grade = db.query(Grade).filter(
-                Grade.id.in_(grade_ids)
-            ).order_by(desc(Grade.relative_difficulty)).first()
+    if total_sessions:
+        total_sends = (
+            db.query(func.count(Ascent.id))
+            .join(ClimbingSession, Ascent.session_id == ClimbingSession.id)
+            .join(Grade, Ascent.grade_id == Grade.id)
+            .filter(
+                ClimbingSession.user_id == user_id,
+                Ascent.status.in_([AscentStatus.SEND, AscentStatus.FLASH]),
+                Grade.discipline == Discipline.BOULDER,
+            )
+            .scalar()
+            or 0
+        )
+
+        if total_sends:
+            max_grade = (
+                db.query(Grade.label)
+                .join(Ascent, Ascent.grade_id == Grade.id)
+                .join(ClimbingSession, Ascent.session_id == ClimbingSession.id)
+                .filter(
+                    ClimbingSession.user_id == user_id,
+                    Ascent.status.in_([AscentStatus.SEND, AscentStatus.FLASH]),
+                    Grade.discipline == Discipline.BOULDER,
+                )
+                .order_by(desc(Grade.relative_difficulty))
+                .first()
+            )
             if max_grade:
-                max_grade_label = max_grade.label
+                max_grade_label = max_grade[0]
     
     # Only self and accepted friends may see recent session details
     can_view_sessions = (user_id == current_user.id) or (friendship_status == "accepted")
