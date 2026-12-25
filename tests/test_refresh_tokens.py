@@ -87,3 +87,48 @@ def test_legacy_access_token_without_version_is_rejected(client, test_user):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 401
+
+
+def test_password_change_revokes_existing_refresh_tokens(client, test_user):
+    login = _login(client).json()
+    access = login["access_token"]
+    refresh = login["refresh_token"]
+
+    res = client.patch(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {access}"},
+        json={"current_password": "testpass123", "password": "newPassword456"},
+    )
+    assert res.status_code == 200
+
+    refreshed = client.post("/api/auth/refresh", json={"refresh_token": refresh})
+    assert refreshed.status_code == 401
+
+
+def test_password_reset_revokes_existing_refresh_tokens(client, db, test_user):
+    from datetime import datetime, timedelta
+    from app.core.security import hash_token
+    from app.models.password_reset import PasswordResetToken
+
+    login = _login(client).json()
+    refresh = login["refresh_token"]
+
+    raw_reset = "test-reset-token-revoke-refresh"
+    db.add(
+        PasswordResetToken(
+            user_id=test_user.id,
+            token_hash=hash_token(raw_reset),
+            expires_at=datetime.utcnow() + timedelta(hours=1),
+            used=False,
+        )
+    )
+    db.commit()
+
+    res = client.post(
+        "/api/auth/reset-password",
+        json={"token": raw_reset, "new_password": "resetPassword789"},
+    )
+    assert res.status_code == 200
+
+    refreshed = client.post("/api/auth/refresh", json={"refresh_token": refresh})
+    assert refreshed.status_code == 401

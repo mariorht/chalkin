@@ -47,8 +47,16 @@ def get_current_user(
             detail="Invalid token payload",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    try:
+        parsed_user_id = int(user_id)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token payload",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = db.query(User).filter(User.id == parsed_user_id).first()
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -100,18 +108,27 @@ def get_optional_user(
     token = credentials.credentials
     payload = decode_token(token)
     
-    if payload is None:
+    if payload is None or payload.get("v") != 2:
         return None
-    
-    if payload.get("v") != 2:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session expired. Please sign in again.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
 
     user_id = payload.get("sub")
     if user_id is None:
         return None
-    
-    return db.query(User).filter(User.id == int(user_id)).first()
+    try:
+        parsed_user_id = int(user_id)
+    except (TypeError, ValueError):
+        return None
+
+    user = db.query(User).filter(User.id == parsed_user_id).first()
+    if user is None:
+        return None
+
+    issued_at = payload.get("iat")
+    if issued_at is not None and user.password_changed_at is not None:
+        changed_at = user.password_changed_at
+        if changed_at.tzinfo is None:
+            changed_at = changed_at.replace(tzinfo=timezone.utc)
+        if float(issued_at) < changed_at.timestamp():
+            return None
+
+    return user

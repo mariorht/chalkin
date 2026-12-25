@@ -305,6 +305,17 @@ def refresh_session(
             detail="User not found",
         )
 
+    if user.password_changed_at is not None:
+        created_at = stored.created_at.replace(tzinfo=None)
+        changed_at = user.password_changed_at.replace(tzinfo=None)
+        if created_at < changed_at:
+            stored.revoked = True
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Refresh token invalidated by a password change",
+            )
+
     stored.revoked = True
     stored.last_used_at = now
     db.commit()
@@ -384,8 +395,12 @@ def reset_password(data: PasswordResetRequest, db: Session = Depends(get_db)):
 
     now = datetime.utcnow()
     user.password_hash = get_password_hash(data.new_password)
-    # Invalidate any JWT issued before this change
+    # Invalidate any JWT and refresh token issued before this change
     user.password_changed_at = now
+    db.query(RefreshToken).filter(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked == False,  # noqa: E712
+    ).update({"revoked": True}, synchronize_session=False)
 
     reset_token.used = True
     reset_token.used_at = now
@@ -442,8 +457,12 @@ def update_profile(
                 detail="Current password is required and must be correct"
             )
         update_data["password_hash"] = get_password_hash(update_data.pop("password"))
-        # Invalidate all JWTs issued before this change (the user re-logs in).
+        # Invalidate all JWTs and refresh tokens issued before this change.
         current_user.password_changed_at = datetime.utcnow()
+        db.query(RefreshToken).filter(
+            RefreshToken.user_id == current_user.id,
+            RefreshToken.revoked == False,  # noqa: E712
+        ).update({"revoked": True}, synchronize_session=False)
     
     for field, value in update_data.items():
         setattr(current_user, field, value)
