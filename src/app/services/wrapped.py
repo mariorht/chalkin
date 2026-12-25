@@ -360,14 +360,19 @@ def build(db: Session, user: User, year: Optional[int] = None) -> dict:
 
     # ---- consistency ---------------------------------------------------
     days_active = len({s.date for s in sessions})
-    week_numbers = sorted(
-        {
-            s.date.isocalendar()[1]
-            for s in sessions
-            if s.date.isocalendar()[0] == year
-        }
-    )
     iso_weeks = date(year, 12, 28).isocalendar()[1]
+    week_number_set = set()
+    for s in sessions:
+        iso_year, iso_week, _ = s.date.isocalendar()
+        if iso_year == year:
+            week_number_set.add(iso_week)
+        elif iso_year < year:
+            # Early Jan days belonging to previous ISO year map to week 1
+            week_number_set.add(1)
+        else:
+            # Late Dec days belonging to next ISO year map to last week
+            week_number_set.add(iso_weeks)
+    week_numbers = sorted(week_number_set)
 
     # ---- tribe (accepted friends only) ---------------------------------
     tribe = _build_tribe(db, user, start, end)
@@ -455,11 +460,13 @@ def _build_tribe(
     block_rows = (
         db.query(ClimbingSession.user_id, func.count(Ascent.id))
         .join(Ascent, Ascent.session_id == ClimbingSession.id)
+        .join(Grade, Ascent.grade_id == Grade.id)
         .filter(
             ClimbingSession.user_id.in_(user_ids),
             ClimbingSession.date >= start,
             ClimbingSession.date <= end,
             Ascent.status.in_(SEND_STATUSES),
+            or_(Grade.discipline == Discipline.BOULDER, Grade.discipline.is_(None)),
         )
         .group_by(ClimbingSession.user_id)
         .all()

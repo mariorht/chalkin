@@ -98,7 +98,11 @@ def _accumulate(rows, points_by_grade: dict[int, int], competition: Competition)
     return totals
 
 
-def standings(db: Session, competition: Competition) -> dict:
+def standings(
+    db: Session,
+    competition: Competition,
+    points_by_grade: Optional[dict[int, int]] = None,
+) -> dict:
     """
     Build the full standings for a competition.
 
@@ -106,7 +110,8 @@ def standings(db: Session, competition: Competition) -> dict:
     - ``overall``: {user_id: {"points", "scored", "by_grade"}}
     - ``weekly``: {week_number: {user_id: {"points", "scored", "by_grade"}}}
     """
-    points_by_grade = competition_points_map(db, competition.id)
+    if points_by_grade is None:
+        points_by_grade = competition_points_map(db, competition.id)
     query = scoring_ascents_query(db, competition.id)
     rows = query.all() if query is not None else []
 

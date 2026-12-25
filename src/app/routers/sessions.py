@@ -132,7 +132,7 @@ def _discipline_breakdown_from_grades(ascents, grades: dict[int, Grade]) -> dict
         else:
             breakdown["boulder_ascents"] += 1
 
-        if ascent.status == AscentStatus.PROJECT:
+        if ascent.status in (AscentStatus.PROJECT, AscentStatus.ATTEMPT):
             continue
         difficulty = grade.relative_difficulty or 0
         if best[discipline] is None or difficulty > best_difficulty[discipline]:

@@ -260,24 +260,35 @@ def get_my_stats(
         if board_ascents else []
     )
     
-    # Gym breakdown
+    # Gym breakdown (pre-grouped O(S+A) + single batched Gym query)
     gym_breakdown = []
-    gym_session_counts = {}
-    gym_ascent_counts = {}
-    
+    gym_session_counts: dict[int, int] = {}
+    gym_ascent_counts: dict[int, int] = {}
+    ascent_counts_by_session: dict[int, int] = {}
+    for ascent in ascents:
+        ascent_counts_by_session[ascent.session_id] = (
+            ascent_counts_by_session.get(ascent.session_id, 0) + 1
+        )
+
     for session in sessions:
         gid = session.gym_id
+        if gid is None:
+            continue
         gym_session_counts[gid] = gym_session_counts.get(gid, 0) + 1
-        session_ascents = [a for a in ascents if a.session_id == session.id]
-        gym_ascent_counts[gid] = gym_ascent_counts.get(gid, 0) + len(session_ascents)
-    
-    for gym_id in gym_session_counts:
-        gym = db.query(Gym).filter(Gym.id == gym_id).first()
+        gym_ascent_counts[gid] = gym_ascent_counts.get(gid, 0) + ascent_counts_by_session.get(session.id, 0)
+
+    gyms_by_id = (
+        {g.id: g for g in db.query(Gym).filter(Gym.id.in_(list(gym_session_counts.keys()))).all()}
+        if gym_session_counts
+        else {}
+    )
+    for gym_id, session_count in gym_session_counts.items():
+        gym = gyms_by_id.get(gym_id)
         if gym:
             gym_breakdown.append(GymStats(
                 gym_id=gym_id,
                 gym_name=gym.name,
-                total_sessions=gym_session_counts[gym_id],
+                total_sessions=session_count,
                 total_ascents=gym_ascent_counts.get(gym_id, 0)
             ))
     
@@ -486,16 +497,26 @@ def get_yearly_stats(
             max_grade = max_g.label
             max_difficulty = max_g.relative_difficulty
     
-    # Monthly breakdown
+    # Monthly breakdown (12 real calendar months covering the full year without gaps)
     monthly_stats = []
+    ascents_by_session: dict[int, list[Ascent]] = {}
+    for a in ascents:
+        ascents_by_session.setdefault(a.session_id, []).append(a)
+
     for i in range(12):
-        month_end = today - timedelta(days=i * 30)
-        month_start = month_end - timedelta(days=29)
-        
+        # Step back i calendar months from today's month
+        total_months = today.year * 12 + (today.month - 1) - i
+        m_year, m_zero = divmod(total_months, 12)
+        m_month = m_zero + 1
+        month_start = date(m_year, m_month, 1)
+        if m_month == 12:
+            month_end = date(m_year, 12, 31)
+        else:
+            month_end = date(m_year, m_month + 1, 1) - timedelta(days=1)
+
         month_sessions = [s for s in sessions if month_start <= s.date <= month_end]
-        month_session_ids = [s.id for s in month_sessions]
-        month_ascents = [a for a in ascents if a.session_id in month_session_ids]
-        month_unique_ascents = [a for a in month_ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH]]  # For graphs
+        month_ascents = [a for s in month_sessions for a in ascents_by_session.get(s.id, [])]
+        month_unique_ascents = [a for a in month_ascents if a.status in [AscentStatus.SEND, AscentStatus.FLASH]]
         month_sends = [a for a in month_ascents if a.status in [AscentStatus.SEND, AscentStatus.REPEAT, AscentStatus.FLASH]]
         month_flashes = [a for a in month_ascents if a.status == AscentStatus.FLASH]
         
@@ -855,24 +876,29 @@ def get_available_gyms_for_leaderboard(
         else:
             friend_ids.append(f.user_id)
     
-    # Get unique gyms from all sessions
-    gym_ids = db.query(ClimbingSession.gym_id).filter(
-        ClimbingSession.user_id.in_(friend_ids)
-    ).distinct().all()
-    
-    gyms = []
-    for (gym_id,) in gym_ids:
-        gym = db.query(Gym).filter(Gym.id == gym_id).first()
-        if gym:
-            gyms.append({"id": gym.id, "name": gym.name})
-    
-    return gyms
+    # Get unique gyms from all sessions (batched)
+    gym_ids = [
+        gid
+        for (gid,) in db.query(ClimbingSession.gym_id)
+        .filter(
+            ClimbingSession.user_id.in_(friend_ids),
+            ClimbingSession.gym_id.isnot(None),
+        )
+        .distinct()
+        .all()
+    ]
+    if not gym_ids:
+        return []
+    return [
+        {"id": gym.id, "name": gym.name}
+        for gym in db.query(Gym).filter(Gym.id.in_(gym_ids)).all()
+    ]
 
 
 @router.get("/activity-calendar")
 def get_activity_calendar(
-    year: int = Query(None, description="Year to display (default: current year)"),
-    month: int = Query(None, description="Month to display (1-12, default: current month)"),
+    year: Optional[int] = Query(None, ge=2000, le=2100, description="Year to display (default: current year)"),
+    month: Optional[int] = Query(None, ge=1, le=12, description="Month to display (1-12, default: current month)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):

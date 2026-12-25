@@ -278,8 +278,19 @@ def leaderboard(
             detail="Only participants can see the leaderboard",
         )
 
-    users = {u.id: u for u in comp_service.participant_users(db, competition_id)}
-    data = comp_service.standings(db, competition)
+    users = (
+        {
+            u.id: u
+            for u in db.query(User)
+            .filter(User.id.in_(participant_ids))
+            .order_by(User.username.asc())
+            .all()
+        }
+        if participant_ids
+        else {}
+    )
+    points_by_grade = comp_service.competition_points_map(db, competition.id)
+    data = comp_service.standings(db, competition, points_by_grade=points_by_grade)
     overall = data["overall"]
     weekly = data["weekly"]
 
@@ -288,7 +299,6 @@ def leaderboard(
         g.id: g
         for g in db.query(Grade).filter(Grade.gym_id == competition.gym_id).all()
     }
-    points_by_grade = comp_service.competition_points_map(db, competition.id)
 
     def breakdown_for(values: dict) -> List[GradeBreakdown]:
         items = []
