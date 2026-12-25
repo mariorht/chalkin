@@ -70,12 +70,13 @@ class WorkoutTimerManager @Inject constructor(
     private var loudTone: ToneGenerator? = null
     private var vibrator: Vibrator? = null
 
+    private val stateLock = Any()
     private val blockStats = mutableMapOf<Int, WorkoutBlockStats>()
     private val savedBlocks = mutableSetOf<Int>()
-    private var senseCapture = false
-    private var senseSamples = mutableListOf<SenseProtocol.ForceSample>()
-    private var lastBeepSecond = -1
-    private var finishing = false
+    @Volatile private var senseCapture = false
+    private val senseSamples = mutableListOf<SenseProtocol.ForceSample>()
+    @Volatile private var lastBeepSecond = -1
+    @Volatile private var finishing = false
 
     init {
         scope.launch {
@@ -87,9 +88,13 @@ class WorkoutTimerManager @Inject constructor(
         }
         scope.launch {
             sense.frames.collect { frame ->
-                if (senseCapture) {
+                val latestKg = synchronized(stateLock) {
+                    if (!senseCapture) return@synchronized null
                     senseSamples.addAll(frame.samples)
-                    frame.samples.lastOrNull()?.let { _senseForce.value = it.kg }
+                    frame.samples.lastOrNull()?.kg
+                }
+                if (latestKg != null) {
+                    _senseForce.value = latestKg
                 }
             }
         }
@@ -97,9 +102,11 @@ class WorkoutTimerManager @Inject constructor(
 
     fun start(workout: WorkoutDto, sessionLocalId: Long, standalone: Boolean) {
         stopInternal()
-        finishing = false
-        blockStats.clear()
-        savedBlocks.clear()
+        synchronized(stateLock) {
+            finishing = false
+            blockStats.clear()
+            savedBlocks.clear()
+        }
         val steps = buildTimerSteps(workout)
         val first = steps.firstOrNull()
         _state.value = WorkoutTimerState(
@@ -159,7 +166,10 @@ class WorkoutTimerManager @Inject constructor(
             finish(aborted = false)
             return
         }
-        if (blockStats[blockIndex]?.completedReps ?: 0 > 0) {
+        val hasCompleted = synchronized(stateLock) {
+            (blockStats[blockIndex]?.completedReps ?: 0) > 0
+        }
+        if (hasCompleted) {
             requestSave(blockIndex)
         }
         val next = current.steps[nextIndex]
@@ -244,20 +254,23 @@ class WorkoutTimerManager @Inject constructor(
         val step = current.currentStep ?: return
 
         if (step.isWork) {
-            val stats = statsFor(step.blockIndex)
-            if (natural) {
-                stats.completedReps += 1
-                if (step.repIndex == (step.block?.reps ?: 0)) {
-                    stats.completedSets += 1
+            val shouldSave = synchronized(stateLock) {
+                val stats = statsForLocked(step.blockIndex)
+                if (natural) {
+                    stats.completedReps += 1
+                    if (step.repIndex == (step.block?.reps ?: 0)) {
+                        stats.completedSets += 1
+                    }
+                    stopSenseCaptureLocked(step)
+                } else {
+                    senseCapture = false
+                    senseSamples.clear()
                 }
-                stopSenseCapture(step)
-            } else {
-                senseCapture = false
-                senseSamples.clear()
+                val isLastRep = step.repIndex == (step.block?.reps ?: 0)
+                val isLastSet = step.setIndex == (step.block?.sets ?: 0)
+                natural && isLastRep && isLastSet
             }
-            val isLastRep = step.repIndex == (step.block?.reps ?: 0)
-            val isLastSet = step.setIndex == (step.block?.sets ?: 0)
-            if (natural && isLastRep && isLastSet) {
+            if (shouldSave) {
                 requestSave(step.blockIndex)
             }
         }
@@ -288,22 +301,30 @@ class WorkoutTimerManager @Inject constructor(
     private fun addWorkTime(ms: Long) {
         val step = _state.value.currentStep ?: return
         if (!step.isWork) return
-        statsFor(step.blockIndex).actualWorkMs += ms.coerceAtLeast(0)
+        synchronized(stateLock) {
+            statsForLocked(step.blockIndex).actualWorkMs += ms.coerceAtLeast(0)
+        }
     }
 
-    private fun statsFor(blockIndex: Int): WorkoutBlockStats =
+    private fun statsForLocked(blockIndex: Int): WorkoutBlockStats =
         blockStats.getOrPut(blockIndex) { WorkoutBlockStats() }
 
     private fun startSenseCapture(step: TimerStep) {
         if (!_state.value.senseConnected || !step.isWork) return
-        senseCapture = true
-        senseSamples.clear()
+        synchronized(stateLock) {
+            senseCapture = true
+            senseSamples.clear()
+        }
     }
 
     private fun stopSenseCapture(step: TimerStep? = null) {
+        synchronized(stateLock) { stopSenseCaptureLocked(step) }
+    }
+
+    private fun stopSenseCaptureLocked(step: TimerStep? = null) {
         if (!senseCapture) return
         senseCapture = false
-        val values = senseSamples.mapNotNull { it.kg }
+        val values = senseSamples.map { it.kg }
         if (step != null && step.isWork && values.isNotEmpty()) {
             val peak = values.maxOrNull() ?: 0.0
             val mean = values.average()
@@ -312,7 +333,7 @@ class WorkoutTimerManager @Inject constructor(
             } else {
                 0.0
             }
-            statsFor(step.blockIndex).senseReps += SenseRepInput(
+            statsForLocked(step.blockIndex).senseReps += SenseRepInput(
                 setIndex = step.setIndex,
                 repIndex = step.repIndex,
                 peakForceKg = peak,
@@ -327,16 +348,42 @@ class WorkoutTimerManager @Inject constructor(
         scope.launch { saveBlock(blockIndex) }
     }
 
+    private data class BlockSaveSnapshot(
+        val completedSets: Int,
+        val completedReps: Int,
+        val actualWorkSeconds: Int,
+        val senseReps: List<SenseRepInput>,
+    )
+
     private suspend fun saveBlock(blockIndex: Int) {
-        if (savedBlocks.contains(blockIndex)) return
-        val stats = blockStats[blockIndex] ?: return
-        if (stats.completedReps <= 0) return
-        val step = _state.value.steps.firstOrNull {
-            it.isWork && it.blockIndex == blockIndex
+        val snapshot = synchronized(stateLock) {
+            if (savedBlocks.contains(blockIndex)) return@synchronized null
+            val stats = blockStats[blockIndex] ?: return@synchronized null
+            if (stats.completedReps <= 0) return@synchronized null
+            savedBlocks.add(blockIndex)
+            BlockSaveSnapshot(
+                completedSets = stats.completedSets,
+                completedReps = stats.completedReps,
+                actualWorkSeconds = (stats.actualWorkMs / 1000).toInt(),
+                senseReps = stats.senseReps.toList(),
+            )
         } ?: return
-        val block = step.block ?: return
-        val sessionLocalId = _state.value.sessionLocalId ?: return
-        savedBlocks.add(blockIndex)
+
+        val stateSnapshot = _state.value
+        val step = stateSnapshot.steps.firstOrNull {
+            it.isWork && it.blockIndex == blockIndex
+        } ?: run {
+            synchronized(stateLock) { savedBlocks.remove(blockIndex) }
+            return
+        }
+        val block = step.block ?: run {
+            synchronized(stateLock) { savedBlocks.remove(blockIndex) }
+            return
+        }
+        val sessionLocalId = stateSnapshot.sessionLocalId ?: run {
+            synchronized(stateLock) { savedBlocks.remove(blockIndex) }
+            return
+        }
 
         try {
             val exerciseId = sessions.addExercise(
@@ -352,18 +399,18 @@ class WorkoutTimerManager @Inject constructor(
                 grip = block.grip,
                 addedWeightKg = block.addedWeightKg,
                 bodyWeightKg = block.bodyWeightKg,
-                workoutId = _state.value.workout?.id,
+                workoutId = stateSnapshot.workout?.id,
                 workoutBlockId = block.id,
-                workoutName = _state.value.workout?.name,
-                completedSets = stats.completedSets,
-                completedReps = stats.completedReps,
-                actualWorkSeconds = (stats.actualWorkMs / 1000).toInt(),
+                workoutName = stateSnapshot.workout?.name,
+                completedSets = snapshot.completedSets,
+                completedReps = snapshot.completedReps,
+                actualWorkSeconds = snapshot.actualWorkSeconds,
             )
-            if (stats.senseReps.isNotEmpty()) {
-                sessions.addSenseReps(sessionLocalId, exerciseId, stats.senseReps)
+            if (snapshot.senseReps.isNotEmpty()) {
+                sessions.addSenseReps(sessionLocalId, exerciseId, snapshot.senseReps)
             }
         } catch (error: Exception) {
-            savedBlocks.remove(blockIndex)
+            synchronized(stateLock) { savedBlocks.remove(blockIndex) }
             _state.update {
                 it.copy(error = error.message ?: "No se pudo guardar el bloque")
             }
@@ -371,9 +418,10 @@ class WorkoutTimerManager @Inject constructor(
     }
 
     private suspend fun saveAllBlocks() {
-        blockStats.keys
-            .filter { !savedBlocks.contains(it) }
-            .forEach { saveBlock(it) }
+        val pendingIndices = synchronized(stateLock) {
+            blockStats.keys.filter { !savedBlocks.contains(it) }
+        }
+        pendingIndices.forEach { saveBlock(it) }
     }
 
     private fun cueCountdown() {
@@ -465,9 +513,11 @@ class WorkoutTimerManager @Inject constructor(
     private fun stopInternal() {
         tickerJob?.cancel()
         tickerJob = null
-        finishing = false
-        senseCapture = false
-        senseSamples.clear()
+        synchronized(stateLock) {
+            finishing = false
+            senseCapture = false
+            senseSamples.clear()
+        }
         stopAudio()
         WorkoutTimerService.stop(context)
         _state.value = WorkoutTimerState()

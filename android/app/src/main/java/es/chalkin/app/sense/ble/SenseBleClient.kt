@@ -79,17 +79,19 @@ class SenseBleClient(private val context: Context) {
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
 
+    private val lock = Any()
+
     private var scannerCallback: ScanCallback? = null
     private var scanTimeoutJob: Job? = null
     private var connectionTimeoutJob: Job? = null
     private var notificationsFallbackJob: Job? = null
 
-    private var gatt: BluetoothGatt? = null
-    private var forceCharacteristic: BluetoothGattCharacteristic? = null
-    private var ctrlCharacteristic: BluetoothGattCharacteristic? = null
-    private var mtu = 23
-    private var notificationsRequested = false
-    private var connectedEmitted = false
+    @Volatile private var gatt: BluetoothGatt? = null
+    @Volatile private var forceCharacteristic: BluetoothGattCharacteristic? = null
+    @Volatile private var ctrlCharacteristic: BluetoothGattCharacteristic? = null
+    @Volatile private var mtu = 23
+    @Volatile private var notificationsRequested = false
+    @Volatile private var connectedEmitted = false
     private var lastSeq: Int? = null
 
     private val commandQueue = ArrayDeque<ByteArray>()
@@ -309,17 +311,20 @@ class SenseBleClient(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun disconnectInternal(close: Boolean, updateState: Boolean = true) {
-        notificationsFallbackJob?.cancel()
-        notificationsFallbackJob = null
-        commandQueue.clear()
-        commandInFlight = false
-        forceCharacteristic = null
-        ctrlCharacteristic = null
-        notificationsRequested = false
-        connectedEmitted = false
-        lastSeq = null
-        val current = gatt
-        gatt = null
+        val current = synchronized(lock) {
+            notificationsFallbackJob?.cancel()
+            notificationsFallbackJob = null
+            commandQueue.clear()
+            commandInFlight = false
+            forceCharacteristic = null
+            ctrlCharacteristic = null
+            notificationsRequested = false
+            connectedEmitted = false
+            lastSeq = null
+            val prev = gatt
+            gatt = null
+            prev
+        }
         try {
             current?.disconnect()
             if (close) current?.close()
@@ -334,11 +339,18 @@ class SenseBleClient(private val context: Context) {
     fun sendCommand(command: String) {
         val clean = command.trim()
         if (clean.isEmpty()) return
-        if (gatt == null || ctrlCharacteristic == null) {
+        val ready = synchronized(lock) {
+            if (gatt == null || ctrlCharacteristic == null) {
+                false
+            } else {
+                commandQueue.add(SenseProtocol.encodeCommand(clean))
+                true
+            }
+        }
+        if (!ready) {
             emitError(context.getString(es.chalkin.app.R.string.log_not_connected))
             return
         }
-        commandQueue.add(SenseProtocol.encodeCommand(clean))
         pumpCommandQueue()
     }
 
@@ -359,11 +371,15 @@ class SenseBleClient(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun pumpCommandQueue() {
-        if (commandInFlight) return
-        val currentGatt = gatt ?: return
-        val characteristic = ctrlCharacteristic ?: return
-        val bytes = commandQueue.removeFirstOrNull() ?: return
-        commandInFlight = true
+        val next = synchronized(lock) {
+            if (commandInFlight) return
+            val currentGatt = gatt ?: return
+            val characteristic = ctrlCharacteristic ?: return
+            val bytes = commandQueue.removeFirstOrNull() ?: return
+            commandInFlight = true
+            Triple(currentGatt, characteristic, bytes)
+        }
+        val (currentGatt, characteristic, bytes) = next
         characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         characteristic.value = bytes
         val started = try {
@@ -372,7 +388,7 @@ class SenseBleClient(private val context: Context) {
             false
         }
         if (!started) {
-            commandInFlight = false
+            synchronized(lock) { commandInFlight = false }
             emitError(context.getString(es.chalkin.app.R.string.ble_send_failed))
         }
     }
@@ -445,8 +461,12 @@ class SenseBleClient(private val context: Context) {
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                this@SenseBleClient.mtu = mtu
+            synchronized(lock) {
+                notificationsFallbackJob?.cancel()
+                notificationsFallbackJob = null
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    this@SenseBleClient.mtu = mtu
+                }
             }
             enableNotifications(gatt)
         }
@@ -502,7 +522,7 @@ class SenseBleClient(private val context: Context) {
             status: Int,
         ) {
             if (characteristic.uuid == SenseProtocol.CTRL_CHAR_UUID) {
-                commandInFlight = false
+                synchronized(lock) { commandInFlight = false }
                 pumpCommandQueue()
             }
         }
@@ -510,10 +530,14 @@ class SenseBleClient(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun enableNotifications(gatt: BluetoothGatt) {
-        if (notificationsRequested) return
-        val force = forceCharacteristic ?: return
-        val ctrl = ctrlCharacteristic ?: return
-        notificationsRequested = true
+        val chars = synchronized(lock) {
+            if (notificationsRequested) return
+            val force = forceCharacteristic ?: return
+            val ctrl = ctrlCharacteristic ?: return
+            notificationsRequested = true
+            force to ctrl
+        }
+        val (force, ctrl) = chars
 
         gatt.setCharacteristicNotification(force, true)
         gatt.setCharacteristicNotification(ctrl, true)
@@ -548,16 +572,18 @@ class SenseBleClient(private val context: Context) {
     }
 
     private fun markConnected() {
-        if (connectedEmitted) return
-        connectedEmitted = true
-        connectionTimeoutJob?.cancel()
-        connectionTimeoutJob = null
-        val name = try {
-            gatt?.device?.name
-        } catch (_: SecurityException) {
-            null
-        } ?: SenseProtocol.DEVICE_NAME
-        _state.value = SenseConnectionState.Connected(name, mtu)
+        val currentName = synchronized(lock) {
+            if (connectedEmitted) return
+            connectedEmitted = true
+            connectionTimeoutJob?.cancel()
+            connectionTimeoutJob = null
+            try {
+                gatt?.device?.name
+            } catch (_: SecurityException) {
+                null
+            } ?: SenseProtocol.DEVICE_NAME
+        }
+        _state.value = SenseConnectionState.Connected(currentName, mtu)
     }
 
     private fun handleCharacteristic(
@@ -572,8 +598,11 @@ class SenseBleClient(private val context: Context) {
                     emitError(context.getString(es.chalkin.app.R.string.ble_protocol_error, error.message))
                     return
                 }
-                val gap = SenseProtocol.sequenceGap(lastSeq, frame.seq)
-                lastSeq = frame.seq
+                val gap = synchronized(lock) {
+                    val g = SenseProtocol.sequenceGap(lastSeq, frame.seq)
+                    lastSeq = frame.seq
+                    g
+                }
                 _frames.tryEmit(frame.copy(gap = gap))
             }
 
