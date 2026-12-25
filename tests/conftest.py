@@ -55,12 +55,33 @@ app.dependency_overrides[get_db] = override_get_db
 
 @pytest.fixture(autouse=True)
 def _reset_login_limiter():
-    """Keep the in-memory login rate limiter from leaking across tests."""
-    from app.routers.auth import _login_limiter
+    """Keep in-memory rate limiters from leaking across tests."""
+    from app.routers.auth import (
+        _login_ip_limiter,
+        _login_limiter,
+        _refresh_limiter,
+        _register_limiter,
+        _reset_limiter,
+    )
+    from app.routers.invitations import (
+        _invite_generate_limiter,
+        _invite_validate_limiter,
+    )
 
-    _login_limiter.clear()
+    limiters = (
+        _login_limiter,
+        _login_ip_limiter,
+        _register_limiter,
+        _reset_limiter,
+        _refresh_limiter,
+        _invite_validate_limiter,
+        _invite_generate_limiter,
+    )
+    for lim in limiters:
+        lim.clear()
     yield
-    _login_limiter.clear()
+    for lim in limiters:
+        lim.clear()
 
 
 @pytest.fixture(scope="function")

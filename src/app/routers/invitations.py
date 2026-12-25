@@ -4,17 +4,30 @@ Invitations router - for invitation-only registration system.
 import secrets
 from datetime import datetime, timedelta
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
 from app.core.deps import get_current_user
+from app.core.ratelimit import SlidingWindowLimiter
 from app.core.security import hash_token
 from app.models.user import User
 from app.models.invitation import Invitation
 from app.schemas.invitation import InvitationCreate, InvitationResponse, InvitationLink
 
 router = APIRouter(prefix="/invitations", tags=["Invitations"])
+
+_invite_validate_limiter = SlidingWindowLimiter(max_attempts=30, window_seconds=900)
+_invite_generate_limiter = SlidingWindowLimiter(max_attempts=20, window_seconds=3600)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.headers.get("x-real-ip") or (
+        request.client.host if request.client else "unknown"
+    )
 
 
 @router.post("/generate", response_model=InvitationLink, status_code=status.HTTP_201_CREATED)
@@ -26,6 +39,11 @@ def generate_invitation(
     Generate a new invitation link valid for 24 hours.
     Only authenticated users can generate invitations.
     """
+    if not _invite_generate_limiter.allow(str(current_user.id)):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many invitations generated. Please try again later.",
+        )
     # Generate a secure random token
     token = secrets.token_urlsafe(32)
     
@@ -56,11 +74,16 @@ def generate_invitation(
 
 
 @router.get("/validate/{token}", response_model=dict)
-def validate_invitation(token: str, db: Session = Depends(get_db)):
+def validate_invitation(token: str, request: Request, db: Session = Depends(get_db)):
     """
     Validate if an invitation token is valid and unused.
     Returns basic info about the invitation status.
     """
+    if not _invite_validate_limiter.allow(_client_ip(request)):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many validation attempts. Please try again later.",
+        )
     invitation = db.query(Invitation).filter(Invitation.token == hash_token(token)).first()
     
     if not invitation:
