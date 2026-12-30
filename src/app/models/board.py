@@ -20,6 +20,7 @@ class BoardType(str, enum.Enum):
     MOONBOARD = "moonboard"
     TENSION = "tension"
     SHINY_WALL = "shiny_wall"
+    QUANTUM = "quantum"
     OTHER = "other"
 
 
@@ -43,6 +44,7 @@ DEFAULT_BOARD_GRADING = {
     BoardType.TENSION: BoardGradingSystem.V_SCALE,
     BoardType.MOONBOARD: BoardGradingSystem.FONT_SCALE,
     BoardType.SHINY_WALL: BoardGradingSystem.FONT_SCALE,
+    BoardType.QUANTUM: BoardGradingSystem.V_SCALE,
     BoardType.OTHER: BoardGradingSystem.V_SCALE,
 }
 

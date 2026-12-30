@@ -811,6 +811,7 @@ private fun boardLabel(boardType: String): String = when (boardType) {
     "moonboard" -> "MoonBoard"
     "tension" -> "Tension"
     "shiny_wall" -> "Shiny Wall"
+    "quantum" -> "Quantum Board"
     else -> "Otra placa"
 }
 

@@ -138,6 +138,25 @@ class TestGymDisciplines:
         assert all(g["board_type"] == "shiny_wall" for g in grades)
         assert all(g["color_hex"] for g in grades)
 
+    def test_quantum_board_uses_v_scale(self, client, auth_headers, test_gym):
+        response = client.post(
+            f"/api/gyms/{test_gym.id}/boards",
+            headers=auth_headers,
+            json={"board_type": "quantum"},
+        )
+        assert response.status_code == 201
+        data = response.json()
+        assert data["board_type"] == "quantum"
+        assert data["grading_system"] == "v-scale"
+
+        grades = client.get(
+            f"/api/gyms/{test_gym.id}/grades?discipline=board&board_type=quantum"
+        ).json()
+        labels = [g["label"] for g in grades]
+        assert "V0" in labels
+        assert "V1" in labels
+        assert all(g["board_type"] == "quantum" for g in grades)
+
     def test_readding_board_restores_its_grades(
         self, client, auth_headers, test_gym
     ):

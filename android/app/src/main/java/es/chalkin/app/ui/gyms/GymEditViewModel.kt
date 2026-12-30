@@ -222,8 +222,13 @@ class GymEditViewModel @Inject constructor(
             return
         }
         val value = difficulty.replace(',', '.').toDoubleOrNull()
+        val normalizedColor = normalizeColor(color)
         if (label.isBlank() || value == null) {
             _ui.value = state.copy(error = "Indica nombre y dificultad del grado.")
+            return
+        }
+        if (normalizedColor == null) {
+            _ui.value = state.copy(error = "El color debe tener formato #RRGGBB.")
             return
         }
         if (discipline == "board" && boardType.isNullOrBlank()) {
@@ -237,7 +242,7 @@ class GymEditViewModel @Inject constructor(
                     GradeCreateDto(
                         gymId = gymId,
                         label = label.trim(),
-                        colorHex = normalizeColor(color),
+                        colorHex = normalizedColor,
                         relativeDifficulty = value,
                         order = state.grades.size,
                         discipline = discipline,
@@ -259,10 +264,26 @@ class GymEditViewModel @Inject constructor(
         }
     }
 
-    fun updateGrade(grade: GradeDto, label: String, color: String, difficulty: String) {
+    fun updateGrade(
+        grade: GradeDto,
+        label: String,
+        color: String,
+        difficulty: String,
+        discipline: String = grade.discipline,
+        boardType: String? = grade.boardType,
+    ) {
         val value = difficulty.replace(',', '.').toDoubleOrNull()
+        val normalizedColor = normalizeColor(color)
         if (label.isBlank() || value == null) {
             _ui.value = _ui.value.copy(error = "Indica nombre y dificultad del grado.")
+            return
+        }
+        if (normalizedColor == null) {
+            _ui.value = _ui.value.copy(error = "El color debe tener formato #RRGGBB.")
+            return
+        }
+        if (discipline == "board" && boardType.isNullOrBlank()) {
+            _ui.value = _ui.value.copy(error = "Elige la placa del grado.")
             return
         }
         _ui.value = _ui.value.copy(saving = true, error = null)
@@ -272,11 +293,11 @@ class GymEditViewModel @Inject constructor(
                     grade.id,
                     GradeUpdateDto(
                         label = label.trim(),
-                        colorHex = normalizeColor(color),
+                        colorHex = normalizedColor,
                         relativeDifficulty = value,
                         order = grade.order,
-                        discipline = grade.discipline,
-                        boardType = grade.boardType,
+                        discipline = discipline,
+                        boardType = boardType.takeIf { discipline == "board" },
                     ),
                 )
             }.onSuccess { updated ->
@@ -422,8 +443,9 @@ class GymEditViewModel @Inject constructor(
         }
 
     private fun normalizeColor(value: String): String? {
-        val trimmed = value.trim()
+        val trimmed = value.trim().uppercase()
         if (trimmed.isBlank()) return null
-        return if (trimmed.startsWith("#")) trimmed.uppercase() else "#$trimmed".uppercase()
+        val hex = if (trimmed.startsWith("#")) trimmed else "#$trimmed"
+        return if (Regex("^#[0-9A-F]{6}$").matches(hex)) hex else null
     }
 }

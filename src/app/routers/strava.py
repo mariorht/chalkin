@@ -792,6 +792,7 @@ def build_ascent_summary(ascents) -> str:
             "moonboard": "MoonBoard",
             "tension": "Tension",
             "shiny_wall": "Shiny Wall",
+            "quantum": "Quantum Board",
             "other": "Otra placa",
         }
         grouped = {}
