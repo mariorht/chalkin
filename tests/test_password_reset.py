@@ -184,3 +184,81 @@ class TestPasswordResetFlow:
 
         after = client.get("/api/auth/me", headers=auth_headers)
         assert after.status_code == 401
+
+
+class TestPasswordResetEmail:
+    def test_send_email_requires_admin(self, client, auth_headers, test_user):
+        response = client.post(
+            f"/api/admin/users/{test_user.id}/password-reset/email",
+            headers=auth_headers,
+        )
+        assert response.status_code == 403
+
+    def test_send_email_missing_user(self, client, admin_headers):
+        response = client.post(
+            "/api/admin/users/99999/password-reset/email",
+            headers=admin_headers,
+        )
+        assert response.status_code == 404
+
+    def test_send_email_delivers_reset_link(
+        self, client, admin_headers, test_user, monkeypatch
+    ):
+        from app.core.config import settings
+        from app.routers import admin as admin_router
+
+        sent = {}
+
+        def fake_send_email(**kwargs):
+            sent.update(kwargs)
+            return "email_test_123"
+
+        monkeypatch.setattr(admin_router, "send_email", fake_send_email)
+        monkeypatch.setattr(settings, "app_public_url", "https://chalkin.es")
+
+        response = client.post(
+            f"/api/admin/users/{test_user.id}/password-reset/email",
+            headers=admin_headers,
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["email_sent"] is True
+        assert data["sent_to"] == test_user.email
+        assert "{link}" in data["email_body"]
+
+        reset_url = f"https://chalkin.es{data['reset_path']}"
+        assert sent["to"] == test_user.email
+        assert sent["subject"] == data["email_subject"]
+        assert reset_url in sent["text"]
+        assert "{link}" not in sent["text"]
+        assert reset_url in sent["html"]
+
+        # The emailed token is valid and can be used to set a new password.
+        reset = client.post("/api/auth/reset-password", json={
+            "token": data["token"], "new_password": "newpass123"
+        })
+        assert reset.status_code == 200
+
+    def test_send_email_not_configured(self, client, admin_headers, test_user, monkeypatch):
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "email_enabled", False)
+        response = client.post(
+            f"/api/admin/users/{test_user.id}/password-reset/email",
+            headers=admin_headers,
+        )
+        assert response.status_code == 503
+
+    def test_send_email_provider_failure(self, client, admin_headers, test_user, monkeypatch):
+        from app.routers import admin as admin_router
+        from app.services.email import EmailDeliveryError
+
+        def fake_send_email(**kwargs):
+            raise EmailDeliveryError("provider down")
+
+        monkeypatch.setattr(admin_router, "send_email", fake_send_email)
+        response = client.post(
+            f"/api/admin/users/{test_user.id}/password-reset/email",
+            headers=admin_headers,
+        )
+        assert response.status_code == 502

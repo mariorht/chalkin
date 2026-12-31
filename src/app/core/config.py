@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     strava_client_id: Optional[str] = None
     strava_client_secret: Optional[str] = None
     strava_redirect_uri: Optional[str] = None  # e.g., https://yourdomain.com/api/strava/callback
+
+    # Transactional email (Nightmail)
+    email_enabled: bool = False
+    nightmail_api_key: Optional[str] = None
+    nightmail_api_url: str = "https://nightmail.dev/v1/emails/send"
+    email_from: str = "Chalkin <no-reply@chalkin.es>"
+    email_reply_to: Optional[str] = None
+    app_public_url: str = "http://localhost:8001"
     
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

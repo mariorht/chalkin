@@ -29,6 +29,13 @@ services:
       - STRAVA_CLIENT_ID=${STRAVA_CLIENT_ID}
       - STRAVA_CLIENT_SECRET=${STRAVA_CLIENT_SECRET}
       - STRAVA_REDIRECT_URI=${STRAVA_REDIRECT_URI:-https://www.chalkin.es/api/strava/callback}
+      # Transactional email (Nightmail)
+      - "EMAIL_ENABLED=${EMAIL_ENABLED:-false}"
+      - "NIGHTMAIL_API_KEY=${NIGHTMAIL_API_KEY:-}"
+      - "NIGHTMAIL_API_URL=${NIGHTMAIL_API_URL:-https://nightmail.dev/v1/emails/send}"
+      - "EMAIL_FROM=${EMAIL_FROM:-Chalkin <no-reply@chalkin.es>}"
+      - "EMAIL_REPLY_TO=${EMAIL_REPLY_TO:-}"
+      - "APP_PUBLIC_URL=${APP_PUBLIC_URL:-https://chalkin.es}"
     volumes:
       - chalkin_data:/app/data
     restart: unless-stopped

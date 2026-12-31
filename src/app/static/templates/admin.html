@@ -24,7 +24,7 @@
         <div id="adminContent" style="display:none;">
             <div class="page-header">
                 <h1>Administración</h1>
-                <p>Busca un usuario y genera un enlace para que restablezca su contraseña</p>
+                <p>Busca un usuario, genera un enlace o envíale el correo para que restablezca su contraseña</p>
             </div>
 
             <div class="card">
@@ -136,6 +136,7 @@
                     <button class="btn btn-copy" style="margin-top:0.5rem;" onclick="copyValue('emailBody', 'Mensaje copiado')">Copiar mensaje</button>
                 </div>
 
+                <button class="btn btn-send" id="sendEmailBtn" onclick="sendResetEmail(this)">Enviar por email</button>
                 <button class="btn btn-mail" id="mailtoBtn">Abrir cliente de correo</button>
             </div>
         </div>
@@ -151,6 +152,7 @@
         const token = AppShell.token;
         const alert = document.getElementById('alert');
         const userEmails = {};
+        let currentResetUserId = null;
 
         function showAlert(message, type = 'error') {
             alert.textContent = message;
@@ -221,6 +223,25 @@
             }
         }
 
+        function renderResetResult(data, recipient) {
+            const resetUrl = `${window.location.origin}${data.reset_path}`;
+            const emailBody = data.email_body.replace('{link}', resetUrl);
+
+            document.getElementById('resetUrl').value = resetUrl;
+            document.getElementById('emailSubject').value = data.email_subject;
+            document.getElementById('emailBody').value = emailBody;
+            document.getElementById('mailtoBtn').onclick = () => {
+                const mailto = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(data.email_subject)}&body=${encodeURIComponent(emailBody)}`;
+                window.location.href = mailto;
+            };
+
+            const expires = new Date(data.expires_at.endsWith('Z') ? data.expires_at : data.expires_at + 'Z');
+            document.getElementById('resultExpiry').textContent =
+                `Válido hasta ${expires.toLocaleString('es-ES')}`;
+
+            document.getElementById('result').classList.add('show');
+        }
+
         async function generateReset(userId, btn) {
             const original = btn.textContent;
             btn.disabled = true;
@@ -234,24 +255,36 @@
                     return;
                 }
 
-                const resetUrl = `${window.location.origin}${data.reset_path}`;
-                const emailBody = data.email_body.replace('{link}', resetUrl);
-
-                document.getElementById('resetUrl').value = resetUrl;
-                document.getElementById('emailSubject').value = data.email_subject;
-                document.getElementById('emailBody').value = emailBody;
-                const recipient = userEmails[userId] || '';
-                document.getElementById('mailtoBtn').onclick = () => {
-                    const mailto = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(data.email_subject)}&body=${encodeURIComponent(emailBody)}`;
-                    window.location.href = mailto;
-                };
-
-                const expires = new Date(data.expires_at.endsWith('Z') ? data.expires_at : data.expires_at + 'Z');
-                document.getElementById('resultExpiry').textContent =
-                    `Válido hasta ${expires.toLocaleString('es-ES')}`;
-
-                document.getElementById('result').classList.add('show');
+                currentResetUserId = userId;
+                renderResetResult(data, userEmails[userId] || '');
                 showAlert('Enlace generado. Envíalo al usuario.', 'success');
+            } catch (e) {
+                showAlert('Error de conexión');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = original;
+            }
+        }
+
+        async function sendResetEmail(btn) {
+            if (!currentResetUserId) return;
+            const original = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+
+            try {
+                const response = await authFetch(
+                    `${API_URL}/admin/users/${currentResetUserId}/password-reset/email`,
+                    { method: 'POST' }
+                );
+                const data = await response.json();
+                if (!response.ok) {
+                    showAlert(data.detail || 'No se pudo enviar el email');
+                    return;
+                }
+
+                renderResetResult(data, data.sent_to || userEmails[currentResetUserId] || '');
+                showAlert(`Email enviado a ${data.sent_to}`, 'success');
             } catch (e) {
                 showAlert('Error de conexión');
             } finally {

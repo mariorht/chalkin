@@ -29,6 +29,12 @@ class PasswordResetLink(BaseModel):
     email_body: str
 
 
+class PasswordResetEmailResult(PasswordResetLink):
+    """Reset link that has also been emailed to the user."""
+    email_sent: bool = True
+    sent_to: str
+
+
 class PasswordResetRequest(BaseModel):
     """Payload for the public reset endpoint."""
     token: str = Field(..., min_length=1)
