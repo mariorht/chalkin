@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -151,6 +153,24 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Text(
+                        "He olvidado mi contraseña",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ChalkinOrange,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clickable(enabled = !state.loading) {
+                                viewModel.openForgotPassword()
+                            }
+                            .padding(vertical = 4.dp),
+                    )
+                }
+
                 state.error?.let {
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -216,7 +236,100 @@ fun LoginScreen(
                 }
             }
         }
+
+        if (state.forgotVisible) {
+            ForgotPasswordDialog(
+                state = state,
+                onEmailChange = viewModel::setForgotEmail,
+                onSend = viewModel::sendForgotPassword,
+                onDismiss = viewModel::dismissForgotPassword,
+            )
+        }
     }
+}
+
+@Composable
+private fun ForgotPasswordDialog(
+    state: LoginUiState,
+    onEmailChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!state.forgotLoading) onDismiss() },
+        title = { Text("Recuperar contraseña") },
+        text = {
+            Column {
+                if (state.forgotMessage != null) {
+                    Text(
+                        state.forgotMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else {
+                    Text(
+                        "Escribe tu email y te enviaremos un enlace para restablecerla.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ChalkinMuted,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = state.forgotEmail,
+                        onValueChange = onEmailChange,
+                        placeholder = { Text("tu@email.com") },
+                        singleLine = true,
+                        enabled = !state.forgotLoading,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Done,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    state.forgotError?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (state.forgotMessage != null) {
+                TextButton(onClick = onDismiss) {
+                    Text("Entendido", color = ChalkinOrange)
+                }
+            } else {
+                Button(
+                    onClick = onSend,
+                    enabled = !state.forgotLoading && state.forgotEmail.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = ChalkinOrange),
+                ) {
+                    if (state.forgotLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White,
+                        )
+                    } else {
+                        Text("Enviar enlace", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            if (state.forgotMessage == null) {
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = !state.forgotLoading,
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        },
+    )
 }
 
 @Composable

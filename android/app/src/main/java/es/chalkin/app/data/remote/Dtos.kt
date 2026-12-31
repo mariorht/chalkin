@@ -32,6 +32,16 @@ data class RefreshRequest(
 )
 
 @Serializable
+data class ForgotPasswordRequest(
+    val email: String,
+)
+
+@Serializable
+data class ForgotPasswordResponse(
+    val message: String,
+)
+
+@Serializable
 data class UserDto(
     val id: Int,
     val username: String,

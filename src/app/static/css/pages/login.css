@@ -199,6 +199,22 @@ header {
     to { transform: rotate(360deg); }
 }
 
+.forgot-link-row {
+    text-align: right;
+    margin: -0.75rem 0 1.25rem;
+}
+
+.forgot-link {
+    color: var(--primary);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.forgot-link:hover {
+    text-decoration: underline;
+}
+
 @media (max-width: 480px) {
     .auth-card {
         padding: 2rem;

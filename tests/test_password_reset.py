@@ -209,11 +209,11 @@ class TestPasswordResetEmail:
 
         sent = {}
 
-        def fake_send_email(**kwargs):
-            sent.update(kwargs)
+        def fake_deliver(user, reset_url):
+            sent.update(user=user, reset_url=reset_url)
             return "email_test_123"
 
-        monkeypatch.setattr(admin_router, "send_email", fake_send_email)
+        monkeypatch.setattr(admin_router, "deliver_reset_email", fake_deliver)
         monkeypatch.setattr(settings, "app_public_url", "https://chalkin.es")
 
         response = client.post(
@@ -227,11 +227,8 @@ class TestPasswordResetEmail:
         assert "{link}" in data["email_body"]
 
         reset_url = f"https://chalkin.es{data['reset_path']}"
-        assert sent["to"] == test_user.email
-        assert sent["subject"] == data["email_subject"]
-        assert reset_url in sent["text"]
-        assert "{link}" not in sent["text"]
-        assert reset_url in sent["html"]
+        assert sent["user"].email == test_user.email
+        assert sent["reset_url"] == reset_url
 
         # The emailed token is valid and can be used to set a new password.
         reset = client.post("/api/auth/reset-password", json={
@@ -253,10 +250,10 @@ class TestPasswordResetEmail:
         from app.routers import admin as admin_router
         from app.services.email import EmailDeliveryError
 
-        def fake_send_email(**kwargs):
+        def fake_deliver(user, reset_url):
             raise EmailDeliveryError("provider down")
 
-        monkeypatch.setattr(admin_router, "send_email", fake_send_email)
+        monkeypatch.setattr(admin_router, "deliver_reset_email", fake_deliver)
         response = client.post(
             f"/api/admin/users/{test_user.id}/password-reset/email",
             headers=admin_headers,

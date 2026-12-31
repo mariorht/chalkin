@@ -73,6 +73,19 @@ class RefreshRequest(BaseModel):
     refresh_token: Optional[str] = None
 
 
+class ForgotPasswordRequest(BaseModel):
+    """Request a password reset link by email."""
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    """Generic response that doesn't reveal whether the email exists."""
+    message: str = (
+        "Si existe una cuenta con ese correo, recibirás un enlace para "
+        "restablecer la contraseña."
+    )
+
+
 class DeleteAccountRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=100)
     confirmation: str = Field(..., min_length=1, max_length=50)

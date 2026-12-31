@@ -19,6 +19,9 @@ interface ChalkinApi {
     @POST("api/auth/refresh")
     suspend fun refresh(@Body body: RefreshRequest): LoginResponse
 
+    @POST("api/auth/forgot-password")
+    suspend fun forgotPassword(@Body body: ForgotPasswordRequest): ForgotPasswordResponse
+
     @POST("api/auth/logout")
     suspend fun logout(@Body body: RefreshRequest)
 

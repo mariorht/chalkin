@@ -1,12 +1,14 @@
 """
 Authentication router - register, login, profile.
 """
+import logging
 import os
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
 from urllib.parse import urlsplit
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, UploadFile, File, Request, Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
@@ -29,6 +31,14 @@ from app.models.push_subscription import PushSubscription
 from app.models.strava_connection import StravaConnection
 from app.models.achievement import UserAchievement
 from app.services.achievements import safe_sync_user_achievements
+from app.services.email import EmailDeliveryError, EmailNotConfiguredError, send_email
+from app.services.password_reset import (
+    issue_reset_token,
+    reset_email_body,
+    reset_email_html,
+    reset_email_subject,
+    reset_url_for,
+)
 from app.schemas.user import (
     UserCreate,
     UserResponse,
@@ -37,8 +47,12 @@ from app.schemas.user import (
     UserUpdate,
     RefreshRequest,
     DeleteAccountRequest,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
 )
 from app.schemas.admin import PasswordResetRequest, PasswordResetResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -85,6 +99,8 @@ _login_ip_limiter = SlidingWindowLimiter(max_attempts=30, window_seconds=900)
 _register_limiter = SlidingWindowLimiter(max_attempts=10, window_seconds=3600)
 _reset_limiter = SlidingWindowLimiter(max_attempts=10, window_seconds=900)
 _refresh_limiter = SlidingWindowLimiter(max_attempts=60, window_seconds=300)
+_forgot_ip_limiter = SlidingWindowLimiter(max_attempts=10, window_seconds=900)
+_forgot_email_limiter = SlidingWindowLimiter(max_attempts=3, window_seconds=900)
 
 
 REFRESH_COOKIE = "chalkin_refresh"
@@ -392,6 +408,54 @@ def logout(
     response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
+
+
+def _deliver_password_reset_email(to_email: str, username: str, reset_url: str) -> None:
+    """Send a reset email; failures are logged without revealing account state."""
+    try:
+        send_email(
+            to=to_email,
+            subject=reset_email_subject(),
+            text=reset_email_body(username).replace("{link}", reset_url),
+            html=reset_email_html(username, reset_url),
+        )
+    except EmailNotConfiguredError:
+        logger.warning("Password reset requested but email delivery is not configured")
+    except EmailDeliveryError as exc:
+        logger.error("Password reset email delivery failed: %s", exc)
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    data: ForgotPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """
+    Email a single-use password reset link if the account exists.
+
+    The response is always the same so callers cannot enumerate accounts.
+    """
+    ip = _client_ip(request)
+    email = str(data.email).strip().lower()
+    if not _forgot_ip_limiter.allow(ip) or not _forgot_email_limiter.allow(email):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Demasiadas solicitudes. Inténtalo de nuevo más tarde.",
+        )
+
+    user = db.query(User).filter(func.lower(User.email) == email).first()
+    if user:
+        _, _, reset_path = issue_reset_token(db, user, None)
+        background_tasks.add_task(
+            _deliver_password_reset_email,
+            user.email,
+            user.username,
+            reset_url_for(reset_path),
+        )
+
+    return ForgotPasswordResponse()
 
 
 @router.post("/reset-password", response_model=PasswordResetResponse)

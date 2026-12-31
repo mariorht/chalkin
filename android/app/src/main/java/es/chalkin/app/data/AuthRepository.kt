@@ -1,6 +1,7 @@
 package es.chalkin.app.data
 
 import es.chalkin.app.data.remote.ChalkinApi
+import es.chalkin.app.data.remote.ForgotPasswordRequest
 import es.chalkin.app.data.remote.LoginRequest
 import es.chalkin.app.data.remote.RefreshRequest
 import javax.inject.Inject
@@ -46,6 +47,17 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    suspend fun forgotPassword(email: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val response = api.forgotPassword(ForgotPasswordRequest(email.trim()))
+            Result.success(
+                response.message.ifBlank { DEFAULT_FORGOT_PASSWORD_MESSAGE }
+            )
+        } catch (error: Exception) {
+            Result.failure(Exception(forgotPasswordErrorMessage(error), error))
+        }
+    }
+
     suspend fun refreshProfile(force: Boolean = false): Result<Unit> = profileMutex.withLock {
         val now = System.currentTimeMillis()
         if (!force && now - lastProfileRefreshMs < PROFILE_REFRESH_TTL_MS && store.username() != null) {
@@ -72,6 +84,8 @@ class AuthRepository @Inject constructor(
 
     private companion object {
         const val PROFILE_REFRESH_TTL_MS = 10_000L
+        const val DEFAULT_FORGOT_PASSWORD_MESSAGE =
+            "Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña."
     }
 
     suspend fun revokeSession(refreshToken: String?) {
@@ -88,5 +102,16 @@ class AuthRepository @Inject constructor(
             }
         }
         return error.message ?: "No se pudo conectar con el servidor"
+    }
+
+    private fun forgotPasswordErrorMessage(error: Exception): String {
+        if (error is HttpException) {
+            return when (error.code()) {
+                429 -> "Demasiados intentos. Espera unos minutos."
+                422 -> "Escribe un correo válido"
+                else -> "No se pudo enviar el correo. Inténtalo de nuevo."
+            }
+        }
+        return "No se pudo conectar con el servidor"
     }
 }

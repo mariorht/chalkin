@@ -69,6 +69,8 @@ def _reset_login_limiter():
         _refresh_limiter,
         _register_limiter,
         _reset_limiter,
+        _forgot_ip_limiter,
+        _forgot_email_limiter,
     )
     from app.routers.invitations import (
         _invite_generate_limiter,
@@ -81,6 +83,8 @@ def _reset_login_limiter():
         _register_limiter,
         _reset_limiter,
         _refresh_limiter,
+        _forgot_ip_limiter,
+        _forgot_email_limiter,
         _invite_validate_limiter,
         _invite_generate_limiter,
     )

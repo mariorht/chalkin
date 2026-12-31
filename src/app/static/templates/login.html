@@ -28,32 +28,60 @@
 
     <main class="main-container">
         <div class="auth-card">
-            <h1>Bienvenido</h1>
-            <p class="subtitle">Inicia sesión para registrar tus encadenados</p>
+            <div id="loginSection">
+                <h1>Bienvenido</h1>
+                <p class="subtitle">Inicia sesión para registrar tus encadenados</p>
 
-            <div id="alert" class="alert"></div>
+                <div id="alert" class="alert"></div>
 
-            <form id="loginForm">
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input type="email" id="email" name="email" required placeholder="tu@email.com">
-                </div>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email" name="email" required placeholder="tu@email.com">
+                    </div>
 
-                <div class="form-group">
-                    <label for="password">Contraseña</label>
-                    <input type="password" id="password" name="password" required placeholder="••••••••">
-                </div>
+                    <div class="form-group">
+                        <label for="password">Contraseña</label>
+                        <input type="password" id="password" name="password" required placeholder="••••••••">
+                    </div>
 
-                <button type="submit" class="btn btn-primary" id="submitBtn">
-                    Iniciar Sesión
-                </button>
-            </form>
+                    <div class="forgot-link-row">
+                        <a href="#" id="showForgotLink" class="forgot-link">He olvidado mi contraseña</a>
+                    </div>
 
-            <div class="divider">o</div>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        Iniciar Sesión
+                    </button>
+                </form>
 
-            <p class="auth-link">
-                ¿No tienes cuenta? <a href="/register">Regístrate</a>
-            </p>
+                <div class="divider">o</div>
+
+                <p class="auth-link">
+                    ¿No tienes cuenta? <a href="/register">Regístrate</a>
+                </p>
+            </div>
+
+            <div id="forgotSection" style="display:none;">
+                <h1>Recuperar contraseña</h1>
+                <p class="subtitle">Escribe tu email y te enviaremos un enlace para restablecerla</p>
+
+                <div id="forgotAlert" class="alert"></div>
+
+                <form id="forgotForm">
+                    <div class="form-group">
+                        <label for="forgotEmail">Email</label>
+                        <input type="email" id="forgotEmail" name="email" required placeholder="tu@email.com">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="forgotSubmitBtn">
+                        Enviar enlace
+                    </button>
+                </form>
+
+                <p class="auth-link">
+                    <a href="#" id="backToLoginLink">Volver al inicio de sesión</a>
+                </p>
+            </div>
         </div>
     </main>
 
@@ -63,6 +91,12 @@
         const form = document.getElementById('loginForm');
         const alert = document.getElementById('alert');
         const submitBtn = document.getElementById('submitBtn');
+        const loginSection = document.getElementById('loginSection');
+        const forgotSection = document.getElementById('forgotSection');
+        const forgotForm = document.getElementById('forgotForm');
+        const forgotAlert = document.getElementById('forgotAlert');
+        const forgotEmail = document.getElementById('forgotEmail');
+        const forgotSubmitBtn = document.getElementById('forgotSubmitBtn');
 
         function showAlert(message, type = 'error') {
             alert.textContent = message;
@@ -71,6 +105,15 @@
 
         function hideAlert() {
             alert.className = 'alert';
+        }
+
+        function showForgotAlert(message, type = 'error') {
+            forgotAlert.textContent = message;
+            forgotAlert.className = `alert alert-${type} show`;
+        }
+
+        function hideForgotAlert() {
+            forgotAlert.className = 'alert';
         }
 
         function setLoading(loading) {
@@ -82,6 +125,65 @@
                 submitBtn.textContent = 'Iniciar Sesión';
             }
         }
+
+        function setForgotLoading(loading) {
+            if (loading) {
+                forgotSubmitBtn.disabled = true;
+                forgotSubmitBtn.innerHTML = '<span class="spinner"></span>Enviando...';
+            } else {
+                forgotSubmitBtn.disabled = false;
+                forgotSubmitBtn.textContent = 'Enviar enlace';
+            }
+        }
+
+        document.getElementById('showForgotLink').addEventListener('click', (e) => {
+            e.preventDefault();
+            hideAlert();
+            hideForgotAlert();
+            const email = document.getElementById('email').value.trim();
+            if (email) forgotEmail.value = email;
+            loginSection.style.display = 'none';
+            forgotSection.style.display = 'block';
+            forgotEmail.focus();
+        });
+
+        document.getElementById('backToLoginLink').addEventListener('click', (e) => {
+            e.preventDefault();
+            hideForgotAlert();
+            forgotSection.style.display = 'none';
+            loginSection.style.display = 'block';
+        });
+
+        forgotForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideForgotAlert();
+            setForgotLoading(true);
+
+            try {
+                const response = await fetch(`${API_URL}/auth/forgot-password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: forgotEmail.value.trim() }),
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    showForgotAlert(
+                        data.message || 'Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña.',
+                        'success'
+                    );
+                } else {
+                    const detail = Array.isArray(data.detail)
+                        ? data.detail.map(err => err.msg || 'Datos inválidos').join('. ')
+                        : data.detail;
+                    showForgotAlert(detail || 'No se pudo enviar el correo. Inténtalo de nuevo.');
+                }
+            } catch (error) {
+                showForgotAlert('Error de conexión. Intenta de nuevo.');
+            } finally {
+                setForgotLoading(false);
+            }
+        });
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
